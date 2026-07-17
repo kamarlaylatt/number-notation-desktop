@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { DownloadIcon, FileTextIcon, FolderOpenIcon } from "lucide-react";
+import { DownloadIcon, FilePlusIcon, FileTextIcon, FolderOpenIcon } from "lucide-react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { invoke } from "@tauri-apps/api/core";
@@ -351,6 +351,13 @@ export function ChordBuilderEditor() {
               placeholder="Untitled song"
               className="flex-1 min-w-0 bg-transparent text-base font-semibold placeholder:text-muted-foreground outline-none"
             />
+            <button
+              onClick={guardedNew}
+              title="New song"
+              className="text-sm p-1.5 rounded-md border border-border hover:bg-muted transition-colors shrink-0"
+            >
+              <FilePlusIcon className="size-3.5" />
+            </button>
             <button
               onClick={guardedOpen}
               title="Open song"
