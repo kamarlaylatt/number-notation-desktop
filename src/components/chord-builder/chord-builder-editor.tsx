@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { DownloadIcon, FileTextIcon, FolderOpenIcon } from "lucide-react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { toast } from "sonner";
 
 import {
@@ -20,7 +22,17 @@ import { nextIdFor, parseSongFile, serializeSongFile } from "@/lib/song-file";
 import ArrangementStrip from "@/components/chord-builder/arrangement-strip";
 import PreviewPanel from "@/components/chord-builder/preview-panel";
 import SectionCard from "@/components/chord-builder/section-card";
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogPortal,
+  AlertDialogPopup,
+  AlertDialogTitle,
+  AlertDialogDescription,
+} from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
+
+type DiscardChoice = "save" | "discard" | "cancel";
 
 export function ChordBuilderEditor() {
   // Draft state lives in the Zustand store (persisted to localStorage).
@@ -28,10 +40,15 @@ export function ChordBuilderEditor() {
   const tempo = useEditorStore((s) => s.tempo);
   const structure = useEditorStore((s) => s.structure);
   const nextSectionId = useEditorStore((s) => s.nextSectionId);
+  const currentFilePath = useEditorStore((s) => s.currentFilePath);
+  const savedSnapshot = useEditorStore((s) => s.savedSnapshot);
   const setTitle = useEditorStore((s) => s.setTitle);
   const setTempo = useEditorStore((s) => s.setTempo);
   const setStructure = useEditorStore((s) => s.setStructure);
   const setNextSectionId = useEditorStore((s) => s.setNextSectionId);
+  const setCurrentFilePath = useEditorStore((s) => s.setCurrentFilePath);
+  const setSavedSnapshot = useEditorStore((s) => s.setSavedSnapshot);
+  const resetDraft = useEditorStore((s) => s.resetDraft);
 
   const [tab, setTab] = useState<"edit" | "preview">("preview");
 
@@ -139,18 +156,57 @@ export function ChordBuilderEditor() {
   // ── save / open (native local files) ────────────────────────────────────────
 
   const baseName = title.trim() || "song";
+  const isDirty = useMemo(
+    () => serializeSongFile(title, tempo, structure) !== savedSnapshot,
+    [title, tempo, structure, savedSnapshot]
+  );
 
-  async function saveJson() {
+  function rememberRecent(path: string) {
+    invoke("add_recent_file", { path }).catch(() => {});
+  }
+
+  async function writeSongTo(path: string) {
+    const snapshot = serializeSongFile(title, tempo, structure);
+    await writeTextFile(path, snapshot);
+    setCurrentFilePath(path);
+    setSavedSnapshot(snapshot);
+    rememberRecent(path);
+    toast.success("Song saved");
+  }
+
+  /** Smart save: writes silently once a path is known. Returns whether it's
+   *  now safe to proceed with a destructive action (false = cancelled/failed). */
+  async function saveJson(): Promise<boolean> {
+    try {
+      if (currentFilePath) {
+        await writeSongTo(currentFilePath);
+        return true;
+      }
+      const path = await save({
+        defaultPath: `${baseName}.json`,
+        filters: [{ name: "Song", extensions: ["json"] }],
+      });
+      if (!path) return false; // user cancelled
+      await writeSongTo(path);
+      return true;
+    } catch (err) {
+      toast.error(`Could not save song: ${String(err)}`);
+      return false;
+    }
+  }
+
+  async function saveJsonAs(): Promise<boolean> {
     try {
       const path = await save({
         defaultPath: `${baseName}.json`,
         filters: [{ name: "Song", extensions: ["json"] }],
       });
-      if (!path) return; // user cancelled
-      await writeTextFile(path, serializeSongFile(title, tempo, structure));
-      toast.success("Song saved");
+      if (!path) return false; // user cancelled
+      await writeSongTo(path);
+      return true;
     } catch (err) {
       toast.error(`Could not save song: ${String(err)}`);
+      return false;
     }
   }
 
@@ -168,29 +224,114 @@ export function ChordBuilderEditor() {
     }
   }
 
-  async function openFile() {
+  async function loadSongFromPath(path: string) {
     try {
-      const selected = await open({
-        multiple: false,
-        filters: [{ name: "Song", extensions: ["json"] }],
-      });
-      if (!selected) return; // user cancelled
-      const text = await readTextFile(selected as string);
+      const text = await readTextFile(path);
       const parsed = parseSongFile(text);
       setTitle(parsed.title);
       setTempo(parsed.tempo);
       setStructure(parsed.structure);
       setNextSectionId(nextIdFor(parsed.structure));
+      setCurrentFilePath(path);
+      setSavedSnapshot(serializeSongFile(parsed.title, parsed.tempo, parsed.structure));
+      rememberRecent(path);
       toast.success("Song opened");
     } catch (err) {
       toast.error(`Could not open song: ${String(err)}`);
     }
   }
 
+  async function openFile() {
+    const selected = await open({
+      multiple: false,
+      filters: [{ name: "Song", extensions: ["json"] }],
+    });
+    if (!selected) return; // user cancelled
+    await loadSongFromPath(selected as string);
+  }
+
+  function doNew() {
+    resetDraft();
+    toast.success("New song created");
+  }
+
+  // ── unsaved-changes guard ────────────────────────────────────────────────
+
+  const [discardDialogOpen, setDiscardDialogOpen] = useState(false);
+  const discardResolveRef = useRef<((choice: DiscardChoice) => void) | null>(null);
+
+  function confirmDiscardIfDirty(): Promise<DiscardChoice> {
+    if (!isDirty) return Promise.resolve("discard");
+    return new Promise((resolve) => {
+      discardResolveRef.current = resolve;
+      setDiscardDialogOpen(true);
+    });
+  }
+
+  function resolveDiscardDialog(choice: DiscardChoice) {
+    setDiscardDialogOpen(false);
+    discardResolveRef.current?.(choice);
+    discardResolveRef.current = null;
+  }
+
+  /** Runs `action` only after confirming it's safe to discard unsaved changes
+   *  (prompting to save first if there are any). */
+  async function withDiscardGuard(action: () => void | Promise<void>) {
+    const choice = await confirmDiscardIfDirty();
+    if (choice === "cancel") return;
+    if (choice === "save") {
+      const saved = await saveJson();
+      if (!saved) return; // user backed out of the save dialog too
+    }
+    await action();
+  }
+
+  const guardedNew = () => withDiscardGuard(doNew);
+  const guardedOpen = () => withDiscardGuard(openFile);
+  const guardedLoadRecent = (path: string) => withDiscardGuard(() => loadSongFromPath(path));
+
+  // ── native "File" menu wiring ────────────────────────────────────────────
+
+  useEffect(() => {
+    const unlistens = [
+      listen("menu-new", () => guardedNew()),
+      listen("menu-save", () => saveJson()),
+      listen("menu-save-as", () => saveJsonAs()),
+      listen("menu-open", () => guardedOpen()),
+      listen("menu-export-pdf", () => savePdf()),
+      listen<string>("menu-open-recent", (event) => guardedLoadRecent(event.payload)),
+    ];
+    return () => {
+      unlistens.forEach((p) => p.then((unlisten) => unlisten()));
+    };
+  }, [title, tempo, structure, currentFilePath, savedSnapshot, isDirty]);
+
   // ── render ────────────────────────────────────────────────────────────────
 
   return (
     <div className="flex flex-col">
+      <AlertDialog open={discardDialogOpen} onOpenChange={(open) => { if (!open) resolveDiscardDialog("cancel"); }}>
+        <AlertDialogPortal>
+          <AlertDialogPopup>
+            <AlertDialogTitle>Unsaved changes</AlertDialogTitle>
+            <AlertDialogDescription>
+              Do you want to save changes to “{title.trim() || "Untitled song"}” before continuing?
+            </AlertDialogDescription>
+            <div className="mt-4 flex justify-end gap-2">
+              <Button variant="outline" size="sm" onClick={() => resolveDiscardDialog("cancel")}>
+                Cancel
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => resolveDiscardDialog("discard")}>
+                Don't Save
+              </Button>
+              <Button size="sm" onClick={() => resolveDiscardDialog("save")}>
+                Save
+              </Button>
+            </div>
+          </AlertDialogPopup>
+        </AlertDialogPortal>
+      </AlertDialog>
+
       {/* Toolbar — sticks just below the SiteHeader (h-14) */}
       <div className="sticky top-14 z-30 border-b bg-background">
         <div className="mx-auto max-w-lg px-4 py-2 space-y-1.5">
@@ -204,7 +345,7 @@ export function ChordBuilderEditor() {
               className="flex-1 min-w-0 bg-transparent text-base font-semibold placeholder:text-muted-foreground outline-none"
             />
             <button
-              onClick={openFile}
+              onClick={guardedOpen}
               title="Open song"
               className="text-sm p-1.5 rounded-md border border-border hover:bg-muted transition-colors shrink-0"
             >
