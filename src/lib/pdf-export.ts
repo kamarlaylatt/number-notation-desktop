@@ -6,7 +6,7 @@ const LINE_HEIGHT = 18;
 const SECTION_GAP = 10;
 const BODY_FONT_SIZE = 11;
 
-export function exportSongPdf(title: string, structure: MusicStructure) {
+export function buildSongPdf(title: string, structure: MusicStructure): Uint8Array {
   const { key, arrangement, sections } = structure.data;
   const defaultTimeSig: [number, number] = structure.data.defaultTimeSig ?? [4, 4];
   const sectionById = Object.fromEntries(sections.map((s) => [s.id, s]));
@@ -42,8 +42,7 @@ export function exportSongPdf(title: string, structure: MusicStructure) {
     doc.setFont("helvetica", "italic");
     addLine(LINE_HEIGHT);
     doc.text("(no arrangement yet)", PAGE_MARGIN, y);
-    doc.save(`${title.trim() || "music"}.pdf`);
-    return;
+    return new Uint8Array(doc.output("arraybuffer"));
   }
 
   // ── body ────────────────────────────────────────────────────────────────
@@ -100,5 +99,5 @@ export function exportSongPdf(title: string, structure: MusicStructure) {
     y += SECTION_GAP;
   }
 
-  doc.save(`${title.trim() || "music"}.pdf`);
+  return new Uint8Array(doc.output("arraybuffer"));
 }

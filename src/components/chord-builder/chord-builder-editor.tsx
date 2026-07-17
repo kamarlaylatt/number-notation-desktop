@@ -1,5 +1,8 @@
 import { useState } from "react";
-import { DownloadIcon, FileTextIcon } from "lucide-react";
+import { DownloadIcon, FileTextIcon, FolderOpenIcon } from "lucide-react";
+import { open, save } from "@tauri-apps/plugin-dialog";
+import { readTextFile, writeFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import { toast } from "sonner";
 
 import {
   type Chord,
@@ -11,7 +14,8 @@ import {
   emptyBar,
 } from "@/lib/music";
 import { useEditorStore } from "@/store/editor-store";
-import { exportSongPdf } from "@/lib/pdf-export";
+import { buildSongPdf } from "@/lib/pdf-export";
+import { nextIdFor, parseSongFile, serializeSongFile } from "@/lib/song-file";
 
 import ArrangementStrip from "@/components/chord-builder/arrangement-strip";
 import PreviewPanel from "@/components/chord-builder/preview-panel";
@@ -21,9 +25,11 @@ import { cn } from "@/lib/utils";
 export function ChordBuilderEditor() {
   // Draft state lives in the Zustand store (persisted to localStorage).
   const title = useEditorStore((s) => s.title);
+  const tempo = useEditorStore((s) => s.tempo);
   const structure = useEditorStore((s) => s.structure);
   const nextSectionId = useEditorStore((s) => s.nextSectionId);
   const setTitle = useEditorStore((s) => s.setTitle);
+  const setTempo = useEditorStore((s) => s.setTempo);
   const setStructure = useEditorStore((s) => s.setStructure);
   const setNextSectionId = useEditorStore((s) => s.setNextSectionId);
 
@@ -130,20 +136,55 @@ export function ChordBuilderEditor() {
     updateData({ arrangement: arrangement.filter((_, i) => i !== index) });
   }
 
-  // ── export ────────────────────────────────────────────────────────────────
+  // ── save / open (native local files) ────────────────────────────────────────
 
-  function exportJson() {
-    const blob = new Blob([JSON.stringify(structure, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${title.trim() || "music"}_structure.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const baseName = title.trim() || "song";
+
+  async function saveJson() {
+    try {
+      const path = await save({
+        defaultPath: `${baseName}.json`,
+        filters: [{ name: "Song", extensions: ["json"] }],
+      });
+      if (!path) return; // user cancelled
+      await writeTextFile(path, serializeSongFile(title, tempo, structure));
+      toast.success("Song saved");
+    } catch (err) {
+      toast.error(`Could not save song: ${String(err)}`);
+    }
   }
 
-  function exportPdf() {
-    exportSongPdf(title, structure);
+  async function savePdf() {
+    try {
+      const path = await save({
+        defaultPath: `${baseName}.pdf`,
+        filters: [{ name: "PDF", extensions: ["pdf"] }],
+      });
+      if (!path) return; // user cancelled
+      await writeFile(path, buildSongPdf(title, structure));
+      toast.success("PDF exported");
+    } catch (err) {
+      toast.error(`Could not export PDF: ${String(err)}`);
+    }
+  }
+
+  async function openFile() {
+    try {
+      const selected = await open({
+        multiple: false,
+        filters: [{ name: "Song", extensions: ["json"] }],
+      });
+      if (!selected) return; // user cancelled
+      const text = await readTextFile(selected as string);
+      const parsed = parseSongFile(text);
+      setTitle(parsed.title);
+      setTempo(parsed.tempo);
+      setStructure(parsed.structure);
+      setNextSectionId(nextIdFor(parsed.structure));
+      toast.success("Song opened");
+    } catch (err) {
+      toast.error(`Could not open song: ${String(err)}`);
+    }
   }
 
   // ── render ────────────────────────────────────────────────────────────────
@@ -163,7 +204,14 @@ export function ChordBuilderEditor() {
               className="flex-1 min-w-0 bg-transparent text-base font-semibold placeholder:text-muted-foreground outline-none"
             />
             <button
-              onClick={exportPdf}
+              onClick={openFile}
+              title="Open song"
+              className="text-sm p-1.5 rounded-md border border-border hover:bg-muted transition-colors shrink-0"
+            >
+              <FolderOpenIcon className="size-3.5" />
+            </button>
+            <button
+              onClick={savePdf}
               title="Export PDF"
               className="text-sm p-1.5 rounded-md border border-border hover:bg-muted transition-colors shrink-0"
             >
@@ -178,8 +226,8 @@ export function ChordBuilderEditor() {
                   + Section
                 </button>
                 <button
-                  onClick={exportJson}
-                  title="Export JSON"
+                  onClick={saveJson}
+                  title="Save JSON"
                   className="text-sm p-1.5 rounded-md border border-border hover:bg-muted transition-colors"
                 >
                   <DownloadIcon className="size-3.5" />
