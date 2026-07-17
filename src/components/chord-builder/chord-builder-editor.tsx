@@ -179,8 +179,15 @@ export function ChordBuilderEditor() {
   async function saveJson(): Promise<boolean> {
     try {
       if (currentFilePath) {
-        await writeSongTo(currentFilePath);
-        return true;
+        try {
+          await writeSongTo(currentFilePath);
+          return true;
+        } catch {
+          // The remembered path may no longer be writable (e.g. an Android
+          // content:// URI whose grant expired) — fall back to Save As.
+          setCurrentFilePath(null);
+          toast.info("Couldn't save to the previous location — choose where to save.");
+        }
       }
       const path = await save({
         defaultPath: `${baseName}.json`,
