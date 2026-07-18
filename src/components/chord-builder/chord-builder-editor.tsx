@@ -62,6 +62,14 @@ export function ChordBuilderEditor() {
     });
   }
 
+  function expandAllSections() {
+    setCollapsedSections(new Set());
+  }
+
+  function collapseAllSections() {
+    setCollapsedSections(new Set(sections.map((s) => s.id)));
+  }
+
   const { key, defaultTimeSig, arrangement, sections } = structure.data;
   const sectionById = Object.fromEntries(sections.map((s) => [s.id, s]));
 
@@ -501,6 +509,20 @@ export function ChordBuilderEditor() {
                 </div>
               ) : (
                 <>
+                  <div className="flex items-center justify-end gap-1.5">
+                    <button
+                      onClick={expandAllSections}
+                      className="text-xs px-2 py-1 rounded-md border border-border hover:bg-muted transition-colors text-muted-foreground"
+                    >
+                      Expand all
+                    </button>
+                    <button
+                      onClick={collapseAllSections}
+                      className="text-xs px-2 py-1 rounded-md border border-border hover:bg-muted transition-colors text-muted-foreground"
+                    >
+                      Collapse all
+                    </button>
+                  </div>
                   {sections.map((section) => (
                     <SectionCard
                       key={section.id}
