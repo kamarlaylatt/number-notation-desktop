@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { useSortable } from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
 import {
   Section, Chord, Degree, Quality, Accidental,
   DEGREES, QUALITIES, QUALITY_LABEL, TIME_SIGNATURES,
@@ -42,6 +44,16 @@ export default function SectionCard({
   const [nameVal, setNameVal] = useState(section.name)
   const [panel, setPanel] = useState<Panel | null>(null)
   const [closing, setClosing] = useState(false)
+
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: String(section.id),
+  })
+
+  const dragStyle = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  }
 
   function openPanel(p: Panel) {
     setClosing(false)
@@ -139,9 +151,22 @@ export default function SectionCard({
       : null
 
   return (
-    <div className="border rounded-lg overflow-visible">
+    <div ref={setNodeRef} style={dragStyle} className="border rounded-lg overflow-visible bg-card">
       {/* Header */}
       <div className={cn("flex items-center gap-2 px-4 py-2 bg-muted/30", !collapsed && "border-b")}>
+        <button
+          {...attributes}
+          {...listeners}
+          title="Drag to reorder"
+          className="text-muted-foreground hover:text-foreground transition-colors shrink-0 cursor-grab active:cursor-grabbing"
+          style={{ touchAction: 'none' }}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <circle cx="9" cy="6" r="1" /><circle cx="15" cy="6" r="1" />
+            <circle cx="9" cy="12" r="1" /><circle cx="15" cy="12" r="1" />
+            <circle cx="9" cy="18" r="1" /><circle cx="15" cy="18" r="1" />
+          </svg>
+        </button>
         <button
           onClick={onToggleCollapsed}
           className="text-muted-foreground hover:text-foreground transition-colors shrink-0"

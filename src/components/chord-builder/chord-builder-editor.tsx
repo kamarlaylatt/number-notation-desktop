@@ -5,6 +5,15 @@ import { readTextFile, writeFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { toast } from "sonner";
+import {
+  DndContext,
+  closestCenter,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 
 import {
   type Chord,
@@ -53,6 +62,15 @@ export function ChordBuilderEditor() {
 
   const [tab, setTab] = useState<"edit" | "preview">("preview");
   const [collapsedSections, setCollapsedSections] = useState<Set<number>>(new Set());
+  const sectionSensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
+  );
+
+  function handleSectionDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    reorderSections(Number(active.id), Number(over.id));
+  }
 
   function toggleSectionCollapsed(id: number) {
     setCollapsedSections((prev) => {
@@ -189,6 +207,16 @@ export function ChordBuilderEditor() {
     const [moved] = next.splice(from, 1);
     next.splice(to, 0, moved);
     updateData({ arrangement: next });
+  }
+
+  function reorderSections(fromId: number, toId: number) {
+    const fromIndex = sections.findIndex((s) => s.id === fromId);
+    const toIndex = sections.findIndex((s) => s.id === toId);
+    if (fromIndex === -1 || toIndex === -1) return;
+    const next = [...sections];
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moved);
+    updateData({ sections: next });
   }
 
   // ── save / open (native local files) ────────────────────────────────────────
@@ -536,6 +564,15 @@ export function ChordBuilderEditor() {
                       Collapse all
                     </button>
                   </div>
+                  <DndContext
+                    sensors={sectionSensors}
+                    collisionDetection={closestCenter}
+                    onDragEnd={handleSectionDragEnd}
+                  >
+                  <SortableContext
+                    items={sections.map((s) => String(s.id))}
+                    strategy={verticalListSortingStrategy}
+                  >
                   {sections.map((section) => (
                     <SectionCard
                       key={section.id}
@@ -556,6 +593,8 @@ export function ChordBuilderEditor() {
                       onAddToArrangement={() => addToArrangement(section.id)}
                     />
                   ))}
+                  </SortableContext>
+                  </DndContext>
                   <div className="flex items-center gap-2">
                     <button
                       onClick={addSection}
