@@ -392,12 +392,6 @@ export function ChordBuilderEditor() {
             {tab === "edit" && (
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
-                  onClick={addSection}
-                  className="text-sm px-2.5 py-1.5 rounded-md border border-border hover:bg-muted transition-colors"
-                >
-                  + Section
-                </button>
-                <button
                   onClick={saveJson}
                   title="Save JSON"
                   className="text-sm p-1.5 rounded-md border border-border hover:bg-muted transition-colors"
@@ -506,26 +500,34 @@ export function ChordBuilderEditor() {
                   </button>
                 </div>
               ) : (
-                sections.map((section) => (
-                  <SectionCard
-                    key={section.id}
-                    section={section}
-                    musicKey={key}
-                    collapsed={collapsedSections.has(section.id)}
-                    onToggleCollapsed={() => toggleSectionCollapsed(section.id)}
-                    onRename={(name) => renameSection(section.id, name)}
-                    onRemove={() => removeSection(section.id)}
-                    onAddBar={() => addBar(section.id)}
-                    onRemoveBar={(i) => removeBar(section.id, i)}
-                    onUpdateBeat={(barIndex, beatIndex, chord) =>
-                      updateBeat(section.id, barIndex, beatIndex, chord)
-                    }
-                    onUpdateTimeSig={(barIndex, ts) =>
-                      updateTimeSig(section.id, barIndex, ts)
-                    }
-                    onAddToArrangement={() => addToArrangement(section.id)}
-                  />
-                ))
+                <>
+                  {sections.map((section) => (
+                    <SectionCard
+                      key={section.id}
+                      section={section}
+                      musicKey={key}
+                      collapsed={collapsedSections.has(section.id)}
+                      onToggleCollapsed={() => toggleSectionCollapsed(section.id)}
+                      onRename={(name) => renameSection(section.id, name)}
+                      onRemove={() => removeSection(section.id)}
+                      onAddBar={() => addBar(section.id)}
+                      onRemoveBar={(i) => removeBar(section.id, i)}
+                      onUpdateBeat={(barIndex, beatIndex, chord) =>
+                        updateBeat(section.id, barIndex, beatIndex, chord)
+                      }
+                      onUpdateTimeSig={(barIndex, ts) =>
+                        updateTimeSig(section.id, barIndex, ts)
+                      }
+                      onAddToArrangement={() => addToArrangement(section.id)}
+                    />
+                  ))}
+                  <button
+                    onClick={addSection}
+                    className="w-full text-sm px-4 py-2 rounded-md border border-dashed border-border hover:bg-muted transition-colors text-muted-foreground"
+                  >
+                    + Add section
+                  </button>
+                </>
               )}
           </div>
         </div>
