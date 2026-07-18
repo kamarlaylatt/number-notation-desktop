@@ -158,7 +158,7 @@ export default function SectionCard({
           {...attributes}
           {...listeners}
           title="Drag to reorder"
-          className="text-muted-foreground hover:text-foreground transition-colors shrink-0 cursor-grab active:cursor-grabbing"
+          className="-m-1.5 p-1.5 text-muted-foreground hover:text-foreground transition-colors shrink-0 cursor-grab active:cursor-grabbing"
           style={{ touchAction: 'none' }}
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
