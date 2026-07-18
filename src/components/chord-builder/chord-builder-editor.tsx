@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { DownloadIcon, FilePlusIcon, FileTextIcon, FolderOpenIcon } from "lucide-react";
+import { DownloadIcon, FilePlusIcon, FileTextIcon, FolderOpenIcon, EllipsisVertical, ClipboardCopyIcon } from "lucide-react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { toast } from "sonner";
@@ -24,6 +25,7 @@ import {
   emptySection,
   emptyBar,
   cloneSection,
+  buildPreviewText,
 } from "@/lib/music";
 import { useEditorStore } from "@/store/editor-store";
 import { buildSongPdf } from "@/lib/pdf-export";
@@ -40,6 +42,12 @@ import {
   AlertDialogTitle,
   AlertDialogDescription,
 } from "@/components/ui/alert-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuPortal,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
 type DiscardChoice = "save" | "discard" | "cancel";
@@ -312,6 +320,20 @@ export function ChordBuilderEditor() {
     }
   }
 
+  async function copyPreviewText() {
+    const text = buildPreviewText(structure);
+    if (!text) {
+      toast.error("Nothing to copy yet");
+      return;
+    }
+    try {
+      await writeText(text);
+      toast.success("Preview copied");
+    } catch (err) {
+      toast.error(`Could not copy: ${String(err)}`);
+    }
+  }
+
   async function loadSongFromPath(path: string) {
     try {
       const text = await readTextFile(path);
@@ -432,38 +454,38 @@ export function ChordBuilderEditor() {
               placeholder="Untitled song"
               className="flex-1 min-w-0 bg-transparent text-base font-semibold placeholder:text-muted-foreground outline-none"
             />
-            <button
-              onClick={guardedNew}
-              title="New song"
-              className="text-sm p-1.5 rounded-md border border-border hover:bg-muted transition-colors shrink-0"
-            >
-              <FilePlusIcon className="size-3.5" />
-            </button>
-            <button
-              onClick={guardedOpen}
-              title="Open song"
-              className="text-sm p-1.5 rounded-md border border-border hover:bg-muted transition-colors shrink-0"
-            >
-              <FolderOpenIcon className="size-3.5" />
-            </button>
-            <button
-              onClick={savePdf}
-              title="Export PDF"
-              className="text-sm p-1.5 rounded-md border border-border hover:bg-muted transition-colors shrink-0"
-            >
-              <FileTextIcon className="size-3.5" />
-            </button>
-            {tab === "edit" && (
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  onClick={saveJson}
-                  title="Save JSON"
-                  className="text-sm p-1.5 rounded-md border border-border hover:bg-muted transition-colors"
-                >
-                  <DownloadIcon className="size-3.5" />
-                </button>
-              </div>
-            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                title="Menu"
+                className="text-sm p-1.5 rounded-md border border-border hover:bg-muted transition-colors shrink-0"
+              >
+                <EllipsisVertical className="size-3.5" />
+              </DropdownMenuTrigger>
+              <DropdownMenuPortal>
+                <DropdownMenuItem onClick={guardedNew}>
+                  <FilePlusIcon className="size-3.5" />
+                  New song
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={guardedOpen}>
+                  <FolderOpenIcon className="size-3.5" />
+                  Open song
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={savePdf}>
+                  <FileTextIcon className="size-3.5" />
+                  Export PDF
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={copyPreviewText}>
+                  <ClipboardCopyIcon className="size-3.5" />
+                  Copy text
+                </DropdownMenuItem>
+                {tab === "edit" && (
+                  <DropdownMenuItem onClick={saveJson}>
+                    <DownloadIcon className="size-3.5" />
+                    Save JSON
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuPortal>
+            </DropdownMenu>
           </div>
 
           {/* Row 2: key + time selectors */}

@@ -119,6 +119,35 @@ export function sameTimeSig(a: [number, number], b: [number, number]): boolean {
   return a[0] === b[0] && a[1] === b[1]
 }
 
+export function buildPreviewText(structure: MusicStructure): string {
+  const { key, arrangement, sections } = structure.data
+  const defaultTimeSig: [number, number] = structure.data.defaultTimeSig ?? [4, 4]
+  const sectionById = Object.fromEntries(sections.map((s) => [s.id, s]))
+
+  const blocks: string[] = []
+
+  for (const sectionId of arrangement) {
+    const section = sectionById[sectionId]
+    if (!section) continue
+
+    let prevTs: [number, number] = defaultTimeSig
+    const barParts: string[] = []
+
+    for (const bar of section.bars) {
+      const ts = bar.timeSignature
+      const tsLabel = !sameTimeSig(prevTs, ts) ? `(${ts[0]}/${ts[1]}) ` : ''
+      const chords = bar.notes.map((n) => renderChord(n.chord, key))
+      barParts.push(`${tsLabel}${chords.join(' ')}`)
+      prevTs = ts
+    }
+
+    const line = `|| ${barParts.join(' | ')} ||`
+    blocks.push(`${section.name}\n${line}`)
+  }
+
+  return blocks.join('\n\n')
+}
+
 export function emptyBar(beats = 4): Bar {
   return {
     timeSignature: [beats, 4],
