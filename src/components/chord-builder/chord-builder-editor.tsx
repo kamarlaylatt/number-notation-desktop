@@ -161,6 +161,21 @@ export function ChordBuilderEditor() {
     });
   }
 
+  function duplicateBar(sectionId: number, barIndex: number) {
+    updateData({
+      sections: sections.map((s) => {
+        if (s.id !== sectionId) return s;
+        const source = s.bars[barIndex];
+        if (!source) return s;
+        const copy = {
+          timeSignature: source.timeSignature,
+          notes: source.notes.map((noteWrap) => ({ chord: { ...noteWrap.chord } })),
+        };
+        return { ...s, bars: [...s.bars, copy] };
+      }),
+    });
+  }
+
   function updateTimeSig(sectionId: number, barIndex: number, ts: [number, number]) {
     updateData({
       sections: sections.map((s) => {
@@ -584,6 +599,7 @@ export function ChordBuilderEditor() {
                       onRemove={() => removeSection(section.id)}
                       onAddBar={() => addBar(section.id)}
                       onRemoveBar={(i) => removeBar(section.id, i)}
+                      onDuplicateBar={(i) => duplicateBar(section.id, i)}
                       onUpdateBeat={(barIndex, beatIndex, chord) =>
                         updateBeat(section.id, barIndex, beatIndex, chord)
                       }

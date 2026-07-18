@@ -22,6 +22,7 @@ interface Props {
   onRemove: () => void
   onAddBar: () => void
   onRemoveBar: (index: number) => void
+  onDuplicateBar: (index: number) => void
   onUpdateBeat: (barIndex: number, beatIndex: number, chord: Chord) => void
   onUpdateTimeSig: (barIndex: number, ts: [number, number]) => void
   onAddToArrangement: () => void
@@ -36,6 +37,7 @@ export default function SectionCard({
   onRemove,
   onAddBar,
   onRemoveBar,
+  onDuplicateBar,
   onUpdateBeat,
   onUpdateTimeSig,
   onAddToArrangement,
@@ -274,10 +276,21 @@ export default function SectionCard({
               )
             })}
 
+            <button
+              onClick={() => onDuplicateBar(barIndex)}
+              className="text-muted-foreground hover:text-foreground transition-colors ml-1 shrink-0"
+              title="Duplicate bar"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+              </svg>
+            </button>
+
             {section.bars.length > 1 && (
               <button
                 onClick={() => onRemoveBar(barIndex)}
-                className="text-sm text-muted-foreground hover:text-destructive transition-colors ml-1 shrink-0"
+                className="text-sm text-muted-foreground hover:text-destructive transition-colors shrink-0"
                 title="Remove bar"
               >
                 ✕
