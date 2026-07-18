@@ -489,7 +489,9 @@ export function ChordBuilderEditor() {
           <div className="mx-auto max-w-lg px-4 space-y-4">
             <ArrangementStrip
               arrangement={arrangement}
+              sections={sections}
               sectionById={sectionById}
+              onAdd={addToArrangement}
               onRemove={removeFromArrangement}
               onReorder={reorderArrangement}
             />

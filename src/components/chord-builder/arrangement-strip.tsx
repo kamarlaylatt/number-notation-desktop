@@ -16,7 +16,9 @@ import { Section } from '@/lib/music'
 
 interface Props {
   arrangement: number[]
+  sections: Section[]
   sectionById: Record<number, Section>
+  onAdd: (sectionId: number) => void
   onRemove: (index: number) => void
   onReorder: (from: number, to: number) => void
 }
@@ -59,7 +61,7 @@ function ArrangementPill({
   )
 }
 
-export default function ArrangementStrip({ arrangement, sectionById, onRemove, onReorder }: Props) {
+export default function ArrangementStrip({ arrangement, sections, sectionById, onAdd, onRemove, onReorder }: Props) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
   )
@@ -73,13 +75,37 @@ export default function ArrangementStrip({ arrangement, sectionById, onRemove, o
   return (
     <div className="border rounded-lg overflow-visible">
       <div className="flex flex-col gap-1.5 px-4 py-3">
-        <span className="text-sm font-medium text-muted-foreground uppercase tracking-wide">
-          Play order
-        </span>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm font-medium text-muted-foreground uppercase tracking-wide">
+            Play order
+          </span>
+          {sections.length > 0 && (
+            <select
+              value=""
+              onChange={(e) => {
+                const sectionId = Number(e.target.value)
+                if (sectionId) onAdd(sectionId)
+                e.target.value = ''
+              }}
+              className="text-sm border border-input rounded-md px-2 py-1 bg-background max-w-[10rem]"
+            >
+              <option value="" disabled>
+                + Add section
+              </option>
+              {sections.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
         <div className="flex items-center gap-2 flex-wrap min-h-[24px]">
           {arrangement.length === 0 ? (
             <span className="text-sm text-muted-foreground italic">
-              Click &quot;+ Arrange&quot; on a section to add it here
+              {sections.length === 0
+                ? 'Add a section below, then arrange it here'
+                : 'Pick a section above to add it here'}
             </span>
           ) : (
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
