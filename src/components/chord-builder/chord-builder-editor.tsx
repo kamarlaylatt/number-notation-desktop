@@ -51,6 +51,16 @@ export function ChordBuilderEditor() {
   const resetDraft = useEditorStore((s) => s.resetDraft);
 
   const [tab, setTab] = useState<"edit" | "preview">("preview");
+  const [collapsedSections, setCollapsedSections] = useState<Set<number>>(new Set());
+
+  function toggleSectionCollapsed(id: number) {
+    setCollapsedSections((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
 
   const { key, defaultTimeSig, arrangement, sections } = structure.data;
   const sectionById = Object.fromEntries(sections.map((s) => [s.id, s]));
@@ -491,6 +501,8 @@ export function ChordBuilderEditor() {
                     key={section.id}
                     section={section}
                     musicKey={key}
+                    collapsed={collapsedSections.has(section.id)}
+                    onToggleCollapsed={() => toggleSectionCollapsed(section.id)}
                     onRename={(name) => renameSection(section.id, name)}
                     onRemove={() => removeSection(section.id)}
                     onAddBar={() => addBar(section.id)}

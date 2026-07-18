@@ -14,6 +14,8 @@ type Panel =
 interface Props {
   section: Section
   musicKey: string
+  collapsed: boolean
+  onToggleCollapsed: () => void
   onRename: (name: string) => void
   onRemove: () => void
   onAddBar: () => void
@@ -26,6 +28,8 @@ interface Props {
 export default function SectionCard({
   section,
   musicKey,
+  collapsed,
+  onToggleCollapsed,
   onRename,
   onRemove,
   onAddBar,
@@ -34,7 +38,6 @@ export default function SectionCard({
   onUpdateTimeSig,
   onAddToArrangement,
 }: Props) {
-  const [collapsed, setCollapsed] = useState(false)
   const [editing, setEditing] = useState(false)
   const [nameVal, setNameVal] = useState(section.name)
   const [panel, setPanel] = useState<Panel | null>(null)
@@ -140,7 +143,7 @@ export default function SectionCard({
       {/* Header */}
       <div className={cn("flex items-center gap-2 px-4 py-2 bg-muted/30", !collapsed && "border-b")}>
         <button
-          onClick={() => setCollapsed(c => !c)}
+          onClick={onToggleCollapsed}
           className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
           title={collapsed ? 'Expand' : 'Collapse'}
         >
