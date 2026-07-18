@@ -77,7 +77,7 @@ export default function ArrangementStrip({ arrangement, sections, sectionById, o
       <div className="flex flex-col gap-1.5 px-4 py-3">
         <div className="flex items-center justify-between gap-2">
           <span className="text-sm font-medium text-muted-foreground uppercase tracking-wide">
-            Play order
+            Arrangement
           </span>
           {sections.length > 0 && (
             <select

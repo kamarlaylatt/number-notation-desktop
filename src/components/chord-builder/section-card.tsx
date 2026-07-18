@@ -25,7 +25,6 @@ interface Props {
   onDuplicateBar: (index: number) => void
   onUpdateBeat: (barIndex: number, beatIndex: number, chord: Chord) => void
   onUpdateTimeSig: (barIndex: number, ts: [number, number]) => void
-  onAddToArrangement: () => void
 }
 
 export default function SectionCard({
@@ -40,7 +39,6 @@ export default function SectionCard({
   onDuplicateBar,
   onUpdateBeat,
   onUpdateTimeSig,
-  onAddToArrangement,
 }: Props) {
   const [editing, setEditing] = useState(false)
   const [nameVal, setNameVal] = useState(section.name)
@@ -211,12 +209,6 @@ export default function SectionCard({
         )}
 
         <div className="ml-auto flex items-center gap-1">
-          <button
-            onClick={onAddToArrangement}
-            className="text-sm px-2 py-1 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-          >
-            + Arrange
-          </button>
           <button
             onClick={onAddBar}
             className="text-sm px-2 py-1 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"

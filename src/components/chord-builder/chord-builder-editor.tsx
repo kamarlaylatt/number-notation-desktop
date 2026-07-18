@@ -628,7 +628,6 @@ export function ChordBuilderEditor() {
                       onUpdateTimeSig={(barIndex, ts) =>
                         updateTimeSig(section.id, barIndex, ts)
                       }
-                      onAddToArrangement={() => addToArrangement(section.id)}
                     />
                   ))}
                   </SortableContext>
