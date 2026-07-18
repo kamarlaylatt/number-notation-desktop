@@ -163,6 +163,13 @@ export function ChordBuilderEditor() {
     updateData({ arrangement: arrangement.filter((_, i) => i !== index) });
   }
 
+  function reorderArrangement(from: number, to: number) {
+    const next = [...arrangement];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    updateData({ arrangement: next });
+  }
+
   // ── save / open (native local files) ────────────────────────────────────────
 
   const baseName = title.trim() || "song";
@@ -484,6 +491,7 @@ export function ChordBuilderEditor() {
               arrangement={arrangement}
               sectionById={sectionById}
               onRemove={removeFromArrangement}
+              onReorder={reorderArrangement}
             />
             {sections.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-20 gap-3 text-center">
