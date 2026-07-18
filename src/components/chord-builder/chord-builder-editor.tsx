@@ -14,6 +14,7 @@ import {
   TIME_SIGNATURES,
   emptySection,
   emptyBar,
+  cloneSection,
 } from "@/lib/music";
 import { useEditorStore } from "@/store/editor-store";
 import { buildSongPdf } from "@/lib/pdf-export";
@@ -106,6 +107,18 @@ export function ChordBuilderEditor() {
       sections: sections.filter((s) => s.id !== id),
       arrangement: arrangement.filter((a) => a !== id),
     });
+  }
+
+  function duplicateSection(id: number) {
+    const source = sections.find((s) => s.id === id);
+    if (!source) return;
+    const newId = nextSectionId;
+    setNextSectionId(nextSectionId + 1);
+    const copy = cloneSection(source, newId);
+    const index = sections.findIndex((s) => s.id === id);
+    const next = [...sections];
+    next.splice(index + 1, 0, copy);
+    updateData({ sections: next });
   }
 
   function renameSection(id: number, name: string) {
@@ -543,12 +556,32 @@ export function ChordBuilderEditor() {
                       onAddToArrangement={() => addToArrangement(section.id)}
                     />
                   ))}
-                  <button
-                    onClick={addSection}
-                    className="w-full text-sm px-4 py-2 rounded-md border border-dashed border-border hover:bg-muted transition-colors text-muted-foreground"
-                  >
-                    + Add section
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={addSection}
+                      className="flex-1 text-sm px-4 py-2 rounded-md border border-dashed border-border hover:bg-muted transition-colors text-muted-foreground"
+                    >
+                      + Add section
+                    </button>
+                    <select
+                      value=""
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        if (value) duplicateSection(Number(value));
+                        e.target.value = "";
+                      }}
+                      className="text-sm px-2 py-2 rounded-md border border-dashed border-border hover:bg-muted transition-colors text-muted-foreground bg-transparent max-w-[9rem]"
+                    >
+                      <option value="" disabled>
+                        Duplicate section
+                      </option>
+                      {sections.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </>
               )}
           </div>

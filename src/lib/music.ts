@@ -130,6 +130,17 @@ export function emptySection(id: number): Section {
   return { id, name: 'New Section', bars: [emptyBar()] }
 }
 
+export function cloneSection(section: Section, id: number): Section {
+  return {
+    id,
+    name: `${section.name} copy`,
+    bars: section.bars.map((bar) => ({
+      timeSignature: bar.timeSignature,
+      notes: bar.notes.map((noteWrap) => ({ chord: { ...noteWrap.chord } })),
+    })),
+  }
+}
+
 export function emptyStructure(): MusicStructure {
   return { version: 0.1, data: { key: 'C', defaultTimeSig: [4, 4], arrangement: [], sections: [] } }
 }
