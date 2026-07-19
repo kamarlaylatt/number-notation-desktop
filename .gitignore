@@ -22,3 +22,10 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Signing secrets — never commit (also covered in gen/android/.gitignore,
+# but that directory is regenerable so keep a root-level guard too)
+keystore.properties
+key.properties
+*.jks
+*.keystore

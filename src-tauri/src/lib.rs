@@ -1,6 +1,6 @@
 use std::fs;
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 
 #[cfg(desktop)]
 use std::path::Path;
@@ -13,8 +13,18 @@ use tauri::{Emitter, Wry};
 use tauri::{AppHandle, Manager, State};
 
 const MAX_RECENTS: usize = 10;
+/// Generous upper bound for stored paths (Linux PATH_MAX is 4096; Android
+/// content:// URIs are well under this).
+const MAX_PATH_LEN: usize = 4096;
 
 struct RecentFiles(Mutex<Vec<String>>);
+
+/// A poisoned lock only means another thread panicked mid-update; the list of
+/// recent paths can't be left logically invalid, so recover the inner value
+/// instead of propagating the panic.
+fn lock_recents(state: &RecentFiles) -> MutexGuard<'_, Vec<String>> {
+    state.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
 
 fn recents_file_path(app: &AppHandle) -> PathBuf {
     let dir = app
@@ -26,10 +36,14 @@ fn recents_file_path(app: &AppHandle) -> PathBuf {
 }
 
 fn load_recents(app: &AppHandle) -> Vec<String> {
-    fs::read_to_string(recents_file_path(app))
+    let mut recents: Vec<String> = fs::read_to_string(recents_file_path(app))
         .ok()
         .and_then(|contents| serde_json::from_str(&contents).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    // Defend against a tampered/corrupted recents.json.
+    recents.retain(|p| !p.is_empty() && p.len() <= MAX_PATH_LEN);
+    recents.truncate(MAX_RECENTS);
+    recents
 }
 
 fn persist_recents(app: &AppHandle, recents: &[String]) {
@@ -87,9 +101,23 @@ fn refresh_menu(app: &AppHandle, recents: &[String]) {
 }
 
 #[tauri::command]
-fn add_recent_file(app: AppHandle, state: State<RecentFiles>, path: String) {
+fn add_recent_file(app: AppHandle, state: State<RecentFiles>, path: String) -> Result<(), String> {
+    // Paths normally come from the dialog plugin, but the command is callable
+    // by any frontend code — reject junk before it reaches the menu or disk.
+    // No existence check: Android passes content:// URIs, not file paths.
+    let path = path.trim().to_string();
+    if path.is_empty() {
+        return Err("path must not be empty".into());
+    }
+    if path.len() > MAX_PATH_LEN {
+        return Err("path too long".into());
+    }
+    if path.chars().any(|c| c.is_control()) {
+        return Err("path contains control characters".into());
+    }
+
     let recents = {
-        let mut guard = state.0.lock().unwrap();
+        let mut guard = lock_recents(&state);
         guard.retain(|p| p != &path);
         guard.insert(0, path);
         guard.truncate(MAX_RECENTS);
@@ -98,12 +126,12 @@ fn add_recent_file(app: AppHandle, state: State<RecentFiles>, path: String) {
     persist_recents(&app, &recents);
     #[cfg(desktop)]
     refresh_menu(&app, &recents);
+    Ok(())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -149,7 +177,7 @@ pub fn run() {
                         "clear-recents" => {
                             let state = app_handle.state::<RecentFiles>();
                             let recents = {
-                                let mut guard = state.0.lock().unwrap();
+                                let mut guard = lock_recents(&state);
                                 guard.clear();
                                 guard.clone()
                             };
