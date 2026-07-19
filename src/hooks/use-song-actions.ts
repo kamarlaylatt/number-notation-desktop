@@ -18,6 +18,7 @@ export interface SectionActions {
   addBar: (id: number) => void;
   removeBar: (id: number, barIndex: number) => void;
   duplicateBar: (id: number, barIndex: number) => void;
+  reorderBar: (id: number, fromIndex: number, toIndex: number) => void;
   updateBeat: (id: number, barIndex: number, beatIndex: number, chord: Chord) => void;
   updateTimeSig: (id: number, barIndex: number, ts: [number, number]) => void;
 }
@@ -125,6 +126,18 @@ export function useSongActions() {
     });
   }
 
+  function reorderBar(sectionId: number, fromIndex: number, toIndex: number) {
+    updateData({
+      sections: sections.map((s) => {
+        if (s.id !== sectionId) return s;
+        const bars = [...s.bars];
+        const [moved] = bars.splice(fromIndex, 1);
+        bars.splice(toIndex, 0, moved);
+        return { ...s, bars };
+      }),
+    });
+  }
+
   function updateTimeSig(sectionId: number, barIndex: number, ts: [number, number]) {
     updateData({
       sections: sections.map((s) => {
@@ -197,6 +210,7 @@ export function useSongActions() {
     addBar,
     removeBar,
     duplicateBar,
+    reorderBar,
     updateBeat,
     updateTimeSig,
   };

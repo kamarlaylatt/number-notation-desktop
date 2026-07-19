@@ -1,11 +1,19 @@
 import { useState } from 'react'
-import { useSortable } from '@dnd-kit/sortable'
+import {
+  DndContext,
+  closestCenter,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core'
+import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import {
-  Section, Degree, Quality, Accidental,
+  Section, Bar, Degree, Quality, Accidental,
   renderChord,
 } from '@/lib/music'
-import { PANEL_CLOSE_ANIMATION_MS } from '@/lib/constants'
+import { DRAG_ACTIVATION_DISTANCE, PANEL_CLOSE_ANIMATION_MS } from '@/lib/constants'
 import type { SectionActions } from '@/hooks/use-song-actions'
 import ChordPickerSheet, { type Panel } from '@/components/chord-builder/chord-picker-sheet'
 import { cn } from '@/lib/utils'
@@ -38,6 +46,16 @@ export default function SectionCard({
     transform: CSS.Transform.toString(transform),
     transition,
     opacity: isDragging ? 0.5 : 1,
+  }
+
+  const barSensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: DRAG_ACTIVATION_DISTANCE } })
+  )
+
+  function handleBarDragEnd(event: DragEndEvent) {
+    const { active, over } = event
+    if (!over || active.id === over.id) return
+    actions.reorderBar(section.id, Number(active.id), Number(over.id))
   }
 
   function openPanel(p: Panel) {
@@ -221,70 +239,27 @@ export default function SectionCard({
 
       {/* Bars */}
       {!collapsed && <div className="px-4 py-3 space-y-2">
-        {section.bars.map((bar, barIndex) => (
-          <div key={barIndex} className="flex items-center gap-2 overflow-x-auto pb-0.5">
-            <button
-              onClick={() => toggleTimeSig(barIndex)}
-              className={cn(
-                'text-sm font-mono w-10 shrink-0 text-left transition-colors',
-                panel?.type === 'timesig' && panel.barIndex === barIndex
-                  ? 'text-primary font-semibold'
-                  : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              {bar.timeSignature[0]}/{bar.timeSignature[1]}
-            </button>
-
-            {bar.notes.map((noteWrap, beatIndex) => {
-              const isOpen =
-                panel?.type === 'chord' &&
-                panel.barIndex === barIndex &&
-                panel.beatIndex === beatIndex
-              const chord = noteWrap.chord
-              const label = renderChord(chord, musicKey)
-              const isRest = chord.note === '-'
-
-              return (
-                <div key={beatIndex} className="relative">
-                  <button
-                    onClick={() => toggleBeat(barIndex, beatIndex)}
-                    className={cn(
-                      'min-w-[3rem] px-2 py-1.5 rounded border text-sm font-mono font-medium text-center transition-colors',
-                      isOpen
-                        ? 'border-primary bg-primary text-primary-foreground'
-                        : isRest
-                        ? 'border-border bg-background text-muted-foreground hover:border-muted-foreground'
-                        : 'border-border bg-card text-foreground hover:border-primary/60'
-                    )}
-                  >
-                    {label}
-                  </button>
-                </div>
-              )
-            })}
-
-            <button
-              onClick={() => actions.duplicateBar(section.id, barIndex)}
-              className="text-muted-foreground hover:text-foreground transition-colors ml-1 shrink-0"
-              title="Duplicate bar"
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-              </svg>
-            </button>
-
-            {section.bars.length > 1 && (
-              <button
-                onClick={() => actions.removeBar(section.id, barIndex)}
-                className="text-sm text-muted-foreground hover:text-destructive transition-colors shrink-0"
-                title="Remove bar"
-              >
-                ✕
-              </button>
-            )}
-          </div>
-        ))}
+        <DndContext sensors={barSensors} collisionDetection={closestCenter} onDragEnd={handleBarDragEnd}>
+          <SortableContext
+            items={section.bars.map((_, barIndex) => String(barIndex))}
+            strategy={verticalListSortingStrategy}
+          >
+            {section.bars.map((bar, barIndex) => (
+              <BarRow
+                key={barIndex}
+                bar={bar}
+                barIndex={barIndex}
+                musicKey={musicKey}
+                canRemove={section.bars.length > 1}
+                panel={panel}
+                onToggleTimeSig={toggleTimeSig}
+                onToggleBeat={toggleBeat}
+                onDuplicate={() => actions.duplicateBar(section.id, barIndex)}
+                onRemove={() => actions.removeBar(section.id, barIndex)}
+              />
+            ))}
+          </SortableContext>
+        </DndContext>
         <button
           onClick={() => actions.addBar(section.id)}
           className="w-full text-sm px-4 py-2 rounded-md border border-dashed border-border hover:bg-muted transition-colors text-muted-foreground"
@@ -307,6 +282,119 @@ export default function SectionCard({
           onPickQuality={pickQuality}
           onPickTimeSig={pickTimeSig}
         />
+      )}
+    </div>
+  )
+}
+
+interface BarRowProps {
+  bar: Bar
+  barIndex: number
+  musicKey: string
+  canRemove: boolean
+  panel: Panel | null
+  onToggleTimeSig: (barIndex: number) => void
+  onToggleBeat: (barIndex: number, beatIndex: number) => void
+  onDuplicate: () => void
+  onRemove: () => void
+}
+
+function BarRow({
+  bar,
+  barIndex,
+  musicKey,
+  canRemove,
+  panel,
+  onToggleTimeSig,
+  onToggleBeat,
+  onDuplicate,
+  onRemove,
+}: BarRowProps) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: String(barIndex),
+  })
+
+  const dragStyle = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  }
+
+  return (
+    <div ref={setNodeRef} style={dragStyle} className="flex items-center gap-2 overflow-x-auto pb-0.5">
+      <button
+        {...attributes}
+        {...listeners}
+        title="Drag to reorder"
+        className="-m-1.5 p-1.5 text-muted-foreground hover:text-foreground transition-colors shrink-0 cursor-grab active:cursor-grabbing"
+        style={{ touchAction: 'none' }}
+      >
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+          <circle cx="9" cy="6" r="1" /><circle cx="15" cy="6" r="1" />
+          <circle cx="9" cy="12" r="1" /><circle cx="15" cy="12" r="1" />
+          <circle cx="9" cy="18" r="1" /><circle cx="15" cy="18" r="1" />
+        </svg>
+      </button>
+
+      <button
+        onClick={() => onToggleTimeSig(barIndex)}
+        className={cn(
+          'text-sm font-mono w-10 shrink-0 text-left transition-colors',
+          panel?.type === 'timesig' && panel.barIndex === barIndex
+            ? 'text-primary font-semibold'
+            : 'text-muted-foreground hover:text-foreground'
+        )}
+      >
+        {bar.timeSignature[0]}/{bar.timeSignature[1]}
+      </button>
+
+      {bar.notes.map((noteWrap, beatIndex) => {
+        const isOpen =
+          panel?.type === 'chord' &&
+          panel.barIndex === barIndex &&
+          panel.beatIndex === beatIndex
+        const chord = noteWrap.chord
+        const label = renderChord(chord, musicKey)
+        const isRest = chord.note === '-'
+
+        return (
+          <div key={beatIndex} className="relative">
+            <button
+              onClick={() => onToggleBeat(barIndex, beatIndex)}
+              className={cn(
+                'min-w-[3rem] px-2 py-1.5 rounded border text-sm font-mono font-medium text-center transition-colors',
+                isOpen
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : isRest
+                  ? 'border-border bg-background text-muted-foreground hover:border-muted-foreground'
+                  : 'border-border bg-card text-foreground hover:border-primary/60'
+              )}
+            >
+              {label}
+            </button>
+          </div>
+        )
+      })}
+
+      <button
+        onClick={onDuplicate}
+        className="text-muted-foreground hover:text-foreground transition-colors ml-1 shrink-0"
+        title="Duplicate bar"
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+        </svg>
+      </button>
+
+      {canRemove && (
+        <button
+          onClick={onRemove}
+          className="text-sm text-muted-foreground hover:text-destructive transition-colors shrink-0"
+          title="Remove bar"
+        >
+          ✕
+        </button>
       )}
     </div>
   )
