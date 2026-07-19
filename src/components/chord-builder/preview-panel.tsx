@@ -1,31 +1,19 @@
-import { MusicStructure, renderChord, sameTimeSig } from '@/lib/music'
+import { MusicStructure, renderArrangement } from '@/lib/music'
 
 interface Props {
   structure: MusicStructure
 }
 
 export default function PreviewPanel({ structure }: Props) {
-  const { key, arrangement, sections } = structure.data
-  const defaultTimeSig: [number, number] = structure.data.defaultTimeSig ?? [4, 4]
+  if (structure.data.arrangement.length === 0) return null
 
-  if (arrangement.length === 0) return null
-
-  const sectionById = Object.fromEntries(sections.map(s => [s.id, s]))
-
-  const lines = arrangement.map((sectionId, arrIndex) => {
-    const section = sectionById[sectionId]
-    if (!section) return null
-
-    let prevTs: [number, number] = defaultTimeSig
-    const barParts: string[] = []
-
-    for (const bar of section.bars) {
-      const ts = bar.timeSignature
-      const tsLabel = !prevTs || !sameTimeSig(prevTs, ts) ? `(${ts[0]}/${ts[1]}) ` : ''
-      const chords = bar.notes.map(n => renderChord(n.chord, key).padEnd(5))
-      barParts.push(`${tsLabel}${chords.join(' ')}`)
-      prevTs = ts
-    }
+  const lines = renderArrangement(structure).map((section, arrIndex) => {
+    const barParts = section.bars.map(
+      (bar) =>
+        `${bar.tsLabel ? `${bar.tsLabel} ` : ''}${bar.chords
+          .map((c) => c.padEnd(5))
+          .join(' ')}`,
+    )
 
     return (
       <div key={arrIndex} className="space-y-0.5">

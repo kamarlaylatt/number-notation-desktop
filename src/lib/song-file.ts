@@ -1,4 +1,22 @@
-import type { MusicStructure } from "@/lib/music";
+import {
+  DEGREES,
+  KEY_OPTIONS,
+  QUALITIES,
+  type Accidental,
+  type Bar,
+  type Chord,
+  type MusicStructure,
+  type NoteWrap,
+  type Quality,
+  type Section,
+} from "@/lib/music";
+import {
+  DEFAULT_TEMPO,
+  MAX_SONG_FILE_BYTES,
+  MAX_TITLE_LENGTH,
+  TEMPO_MAX,
+  TEMPO_MIN,
+} from "@/lib/constants";
 
 /** Self-contained on-disk song file. Opening one fully restores the draft. */
 export interface SongFile {
@@ -10,7 +28,6 @@ export interface SongFile {
 }
 
 const FORMAT = "number-notation-song";
-const DEFAULT_TEMPO = 120;
 
 export function serializeSongFile(
   title: string,
@@ -27,6 +44,46 @@ export function serializeSongFile(
   return JSON.stringify(file, null, 2);
 }
 
+function isTimeSignature(value: unknown): value is [number, number] {
+  return (
+    Array.isArray(value) &&
+    value.length === 2 &&
+    value.every((n) => Number.isInteger(n) && n > 0)
+  );
+}
+
+/** Keep valid chord fields, dropping unknown accidentals/qualities so the
+ *  renderer never sees values outside its lookup tables. */
+function sanitizeChord(value: unknown): Chord {
+  const raw = (value ?? {}) as Partial<Chord>;
+  const note = DEGREES.includes(raw.note as never) ? (raw.note as Chord["note"]) : "-";
+  const chord: Chord = { note };
+  if (raw.accidental === "#" || raw.accidental === "b") {
+    chord.accidental = raw.accidental as Accidental;
+  }
+  if (QUALITIES.includes(raw.quality as never)) {
+    chord.quality = raw.quality as Quality;
+  }
+  return chord;
+}
+
+function isSection(value: unknown): value is Section {
+  if (!value || typeof value !== "object") return false;
+  const s = value as Section;
+  return (
+    typeof s.id === "number" &&
+    typeof s.name === "string" &&
+    Array.isArray(s.bars) &&
+    s.bars.every(
+      (bar) =>
+        !!bar &&
+        typeof bar === "object" &&
+        isTimeSignature(bar.timeSignature) &&
+        Array.isArray(bar.notes)
+    )
+  );
+}
+
 function isMusicStructure(value: unknown): value is MusicStructure {
   if (!value || typeof value !== "object") return false;
   const data = (value as MusicStructure).data;
@@ -34,20 +91,58 @@ function isMusicStructure(value: unknown): value is MusicStructure {
     !!data &&
     typeof data === "object" &&
     Array.isArray(data.sections) &&
-    Array.isArray(data.arrangement)
+    Array.isArray(data.arrangement) &&
+    data.sections.every(isSection)
   );
+}
+
+/** Clamp scalar fields to known-good values without rejecting the file. */
+function normalizeStructure(structure: MusicStructure): MusicStructure {
+  const { data } = structure;
+  const sections: Section[] = data.sections.map((s) => ({
+    id: s.id,
+    name: s.name.slice(0, MAX_TITLE_LENGTH),
+    bars: s.bars.map(
+      (bar): Bar => ({
+        timeSignature: bar.timeSignature,
+        notes: bar.notes.map((n): NoteWrap => ({ chord: sanitizeChord((n as NoteWrap)?.chord) })),
+      })
+    ),
+  }));
+  const sectionIds = new Set(sections.map((s) => s.id));
+  return {
+    version: structure.version,
+    data: {
+      key: KEY_OPTIONS.includes(data.key as never) ? data.key : "C",
+      defaultTimeSig: isTimeSignature(data.defaultTimeSig) ? data.defaultTimeSig : [4, 4],
+      arrangement: data.arrangement.filter(
+        (id) => typeof id === "number" && sectionIds.has(id)
+      ),
+      sections,
+    },
+  };
+}
+
+function normalizeTempo(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return DEFAULT_TEMPO;
+  return Math.min(TEMPO_MAX, Math.max(TEMPO_MIN, Math.round(value)));
 }
 
 /**
  * Parse a song file. Accepts both the wrapped {@link SongFile} format and a
  * bare {@link MusicStructure} (older exports / other software), throwing a
- * clear error when the payload is neither.
+ * clear error when the payload is neither. Scalar fields (title, tempo, key,
+ * time signatures, chords) are normalized rather than rejected.
  */
 export function parseSongFile(text: string): {
   title: string;
   tempo: number;
   structure: MusicStructure;
 } {
+  if (text.length > MAX_SONG_FILE_BYTES) {
+    throw new Error("Song file is too large.");
+  }
+
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -63,15 +158,15 @@ export function parseSongFile(text: string): {
       throw new Error("Song file is missing a valid structure.");
     }
     return {
-      title: typeof obj.title === "string" ? obj.title : "",
-      tempo: typeof obj.tempo === "number" ? obj.tempo : DEFAULT_TEMPO,
-      structure: obj.structure,
+      title: typeof obj.title === "string" ? obj.title.slice(0, MAX_TITLE_LENGTH) : "",
+      tempo: normalizeTempo(obj.tempo),
+      structure: normalizeStructure(obj.structure),
     };
   }
 
   // Backward compatibility: a bare MusicStructure
   if (isMusicStructure(parsed)) {
-    return { title: "", tempo: DEFAULT_TEMPO, structure: parsed };
+    return { title: "", tempo: DEFAULT_TEMPO, structure: normalizeStructure(parsed) };
   }
 
   throw new Error("Unrecognized song file format.");

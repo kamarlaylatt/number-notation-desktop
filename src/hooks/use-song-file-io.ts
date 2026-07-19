@@ -1,0 +1,162 @@
+import { useMemo } from "react";
+import { open, save } from "@tauri-apps/plugin-dialog";
+import { readTextFile, writeFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import { writeText } from "@tauri-apps/plugin-clipboard-manager";
+import { invoke } from "@tauri-apps/api/core";
+import { toast } from "sonner";
+import { buildPreviewText } from "@/lib/music";
+import { buildSongPdf } from "@/lib/pdf-export";
+import { nextIdFor, parseSongFile, serializeSongFile } from "@/lib/song-file";
+import { useEditorStore } from "@/store/editor-store";
+
+/**
+ * Native save/open/export for the current draft. All Tauri file APIs live
+ * here; paths only ever come from the dialog plugin (which grants fs scope
+ * per picked path) or the recents menu.
+ */
+export function useSongFileIo() {
+  const title = useEditorStore((s) => s.title);
+  const tempo = useEditorStore((s) => s.tempo);
+  const structure = useEditorStore((s) => s.structure);
+  const currentFilePath = useEditorStore((s) => s.currentFilePath);
+  const savedSnapshot = useEditorStore((s) => s.savedSnapshot);
+  const setTitle = useEditorStore((s) => s.setTitle);
+  const setTempo = useEditorStore((s) => s.setTempo);
+  const setStructure = useEditorStore((s) => s.setStructure);
+  const setNextSectionId = useEditorStore((s) => s.setNextSectionId);
+  const setCurrentFilePath = useEditorStore((s) => s.setCurrentFilePath);
+  const setSavedSnapshot = useEditorStore((s) => s.setSavedSnapshot);
+  const resetDraft = useEditorStore((s) => s.resetDraft);
+
+  const baseName = title.trim() || "song";
+  const isDirty = useMemo(
+    () => serializeSongFile(title, tempo, structure) !== savedSnapshot,
+    [title, tempo, structure, savedSnapshot]
+  );
+
+  function rememberRecent(path: string) {
+    invoke("add_recent_file", { path }).catch(() => {});
+  }
+
+  async function writeSongTo(path: string) {
+    const snapshot = serializeSongFile(title, tempo, structure);
+    await writeTextFile(path, snapshot);
+    setCurrentFilePath(path);
+    setSavedSnapshot(snapshot);
+    rememberRecent(path);
+    toast.success("Song saved");
+  }
+
+  /** Smart save: writes silently once a path is known. Returns whether it's
+   *  now safe to proceed with a destructive action (false = cancelled/failed). */
+  async function saveJson(): Promise<boolean> {
+    try {
+      if (currentFilePath) {
+        try {
+          await writeSongTo(currentFilePath);
+          return true;
+        } catch {
+          // The remembered path may no longer be writable (e.g. an Android
+          // content:// URI whose grant expired) — fall back to Save As.
+          setCurrentFilePath(null);
+          toast.info("Couldn't save to the previous location — choose where to save.");
+        }
+      }
+      const path = await save({
+        defaultPath: `${baseName}.json`,
+        filters: [{ name: "Song", extensions: ["json"] }],
+      });
+      if (!path) return false; // user cancelled
+      await writeSongTo(path);
+      return true;
+    } catch (err) {
+      toast.error(`Could not save song: ${String(err)}`);
+      return false;
+    }
+  }
+
+  async function saveJsonAs(): Promise<boolean> {
+    try {
+      const path = await save({
+        defaultPath: `${baseName}.json`,
+        filters: [{ name: "Song", extensions: ["json"] }],
+      });
+      if (!path) return false; // user cancelled
+      await writeSongTo(path);
+      return true;
+    } catch (err) {
+      toast.error(`Could not save song: ${String(err)}`);
+      return false;
+    }
+  }
+
+  async function savePdf() {
+    try {
+      const path = await save({
+        defaultPath: `${baseName}.pdf`,
+        filters: [{ name: "PDF", extensions: ["pdf"] }],
+      });
+      if (!path) return; // user cancelled
+      await writeFile(path, buildSongPdf(title, structure));
+      toast.success("PDF exported");
+    } catch (err) {
+      toast.error(`Could not export PDF: ${String(err)}`);
+    }
+  }
+
+  async function copyPreviewText() {
+    const text = buildPreviewText(structure);
+    if (!text) {
+      toast.error("Nothing to copy yet");
+      return;
+    }
+    try {
+      await writeText(text);
+      toast.success("Preview copied");
+    } catch (err) {
+      toast.error(`Could not copy: ${String(err)}`);
+    }
+  }
+
+  async function loadSongFromPath(path: string) {
+    try {
+      const text = await readTextFile(path);
+      const parsed = parseSongFile(text);
+      setTitle(parsed.title);
+      setTempo(parsed.tempo);
+      setStructure(parsed.structure);
+      setNextSectionId(nextIdFor(parsed.structure));
+      setCurrentFilePath(path);
+      setSavedSnapshot(serializeSongFile(parsed.title, parsed.tempo, parsed.structure));
+      rememberRecent(path);
+      toast.success("Song opened");
+    } catch (err) {
+      toast.error(`Could not open song: ${String(err)}`);
+    }
+  }
+
+  async function openFile() {
+    const selected = await open({
+      multiple: false,
+      filters: [{ name: "Song", extensions: ["json"] }],
+    });
+    if (!selected) return; // user cancelled
+    await loadSongFromPath(selected as string);
+  }
+
+  function newSong() {
+    resetDraft();
+    toast.success("New song created");
+  }
+
+  return {
+    isDirty,
+    saveJson,
+    saveJsonAs,
+    savePdf,
+    copyPreviewText,
+    loadSongFromPath,
+    openFile,
+    newSong,
+  };
+}

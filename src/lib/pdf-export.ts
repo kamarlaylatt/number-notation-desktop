@@ -1,5 +1,5 @@
 import { jsPDF } from "jspdf";
-import { MusicStructure, renderChord, sameTimeSig } from "@/lib/music";
+import { MusicStructure, barText, renderArrangement } from "@/lib/music";
 
 const PAGE_MARGIN = 40;
 const LINE_HEIGHT = 18;
@@ -7,9 +7,8 @@ const SECTION_GAP = 10;
 const BODY_FONT_SIZE = 11;
 
 export function buildSongPdf(title: string, structure: MusicStructure): Uint8Array {
-  const { key, arrangement, sections } = structure.data;
+  const { key, arrangement } = structure.data;
   const defaultTimeSig: [number, number] = structure.data.defaultTimeSig ?? [4, 4];
-  const sectionById = Object.fromEntries(sections.map((s) => [s.id, s]));
 
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -48,20 +47,8 @@ export function buildSongPdf(title: string, structure: MusicStructure): Uint8Arr
   // ── body ────────────────────────────────────────────────────────────────
   doc.setFontSize(BODY_FONT_SIZE);
 
-  for (const sectionId of arrangement) {
-    const section = sectionById[sectionId];
-    if (!section) continue;
-
-    let prevTs: [number, number] = defaultTimeSig;
-    const barParts: string[] = [];
-
-    for (const bar of section.bars) {
-      const ts = bar.timeSignature;
-      const tsLabel = !sameTimeSig(prevTs, ts) ? `(${ts[0]}/${ts[1]}) ` : "";
-      const chords = bar.notes.map((n) => renderChord(n.chord, key));
-      barParts.push(`${tsLabel}${chords.join(" ")}`);
-      prevTs = ts;
-    }
+  for (const section of renderArrangement(structure)) {
+    const barParts = section.bars.map(barText);
 
     // section name
     doc.setFont("helvetica", "normal");
