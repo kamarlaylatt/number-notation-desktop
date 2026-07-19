@@ -51,7 +51,10 @@ export type Key = typeof KEYS[number]
 // 'Number' displays chords as scale degrees (1, 6m, ♭7, 57…) instead of note names
 export const KEY_OPTIONS = ['Number', ...KEYS] as const
 
-const MAJOR_SCALE = [0, 2, 4, 5, 7, 9, 11] as const
+// Semitone offset of each scale degree above the key's root
+const DEGREE_SEMITONE: Record<Exclude<Degree, '-'>, number> = {
+  '1': 0, '2': 2, '3': 4, '4': 5, '5': 7, '6': 9, '7': 11,
+}
 
 // Note names to use when deriving chords in a given key
 const NOTE_NAMES_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
@@ -94,7 +97,7 @@ export function degreeToNoteName(
 ): string {
   const keyIndex = KEY_SEMITONE[key]
   if (keyIndex === undefined) return '?'
-  let noteIndex = (keyIndex + MAJOR_SCALE[parseInt(degree) - 1]) % 12
+  let noteIndex = (keyIndex + DEGREE_SEMITONE[degree]) % 12
   if (accidental === '#') noteIndex = (noteIndex + 1) % 12
   if (accidental === 'b') noteIndex = (noteIndex + 11) % 12
   // b accidental → flat names; # accidental → sharp names; else follow the key
@@ -119,33 +122,52 @@ export function sameTimeSig(a: [number, number], b: [number, number]): boolean {
   return a[0] === b[0] && a[1] === b[1]
 }
 
-export function buildPreviewText(structure: MusicStructure): string {
+export interface RenderedBar {
+  /** "(3/4)" when the time signature changes from the previous bar, else null */
+  tsLabel: string | null
+  chords: string[]
+}
+
+export interface RenderedSection {
+  name: string
+  bars: RenderedBar[]
+}
+
+/**
+ * Render the arrangement into display-ready strings. Single source of truth
+ * for the preview panel, clipboard text and PDF export; arrangement entries
+ * without a matching section are skipped.
+ */
+export function renderArrangement(structure: MusicStructure): RenderedSection[] {
   const { key, arrangement, sections } = structure.data
   const defaultTimeSig: [number, number] = structure.data.defaultTimeSig ?? [4, 4]
-  const sectionById = Object.fromEntries(sections.map((s) => [s.id, s]))
+  const sectionById = new Map(sections.map((s) => [s.id, s]))
 
-  const blocks: string[] = []
-
+  const rendered: RenderedSection[] = []
   for (const sectionId of arrangement) {
-    const section = sectionById[sectionId]
+    const section = sectionById.get(sectionId)
     if (!section) continue
 
     let prevTs: [number, number] = defaultTimeSig
-    const barParts: string[] = []
-
-    for (const bar of section.bars) {
+    const bars: RenderedBar[] = section.bars.map((bar) => {
       const ts = bar.timeSignature
-      const tsLabel = !sameTimeSig(prevTs, ts) ? `(${ts[0]}/${ts[1]}) ` : ''
-      const chords = bar.notes.map((n) => renderChord(n.chord, key))
-      barParts.push(`${tsLabel}${chords.join(' ')}`)
+      const tsLabel = sameTimeSig(prevTs, ts) ? null : `(${ts[0]}/${ts[1]})`
       prevTs = ts
-    }
-
-    const line = `|| ${barParts.join(' | ')} ||`
-    blocks.push(`${section.name}\n${line}`)
+      return { tsLabel, chords: bar.notes.map((n) => renderChord(n.chord, key)) }
+    })
+    rendered.push({ name: section.name, bars })
   }
+  return rendered
+}
 
-  return blocks.join('\n\n')
+export function barText(bar: RenderedBar): string {
+  return `${bar.tsLabel ? `${bar.tsLabel} ` : ''}${bar.chords.join(' ')}`
+}
+
+export function buildPreviewText(structure: MusicStructure): string {
+  return renderArrangement(structure)
+    .map(({ name, bars }) => `${name}\n|| ${bars.map(barText).join(' | ')} ||`)
+    .join('\n\n')
 }
 
 export function emptyBar(beats = 4): Bar {

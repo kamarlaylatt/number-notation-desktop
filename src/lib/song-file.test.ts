@@ -1,0 +1,139 @@
+import { describe, expect, it } from "vitest";
+import { nextIdFor, parseSongFile, serializeSongFile } from "@/lib/song-file";
+import { emptyStructure, type MusicStructure, type Section } from "@/lib/music";
+import {
+  DEFAULT_TEMPO,
+  MAX_SONG_FILE_BYTES,
+  MAX_TITLE_LENGTH,
+  TEMPO_MAX,
+  TEMPO_MIN,
+} from "@/lib/constants";
+
+function sampleStructure(): MusicStructure {
+  const section: Section = {
+    id: 1,
+    name: "Verse",
+    bars: [
+      {
+        timeSignature: [4, 4],
+        notes: [
+          { chord: { note: "1" } },
+          { chord: { note: "6", quality: "min" } },
+          { chord: { note: "-" } },
+          { chord: { note: "5", quality: "dom7" } },
+        ],
+      },
+    ],
+  };
+  return {
+    version: 0.1,
+    data: { key: "C", defaultTimeSig: [4, 4], arrangement: [1], sections: [section] },
+  };
+}
+
+function wrapped(overrides: Record<string, unknown> = {}): string {
+  return JSON.stringify({
+    format: "number-notation-song",
+    version: 1,
+    title: "Test Song",
+    tempo: 120,
+    structure: sampleStructure(),
+    ...overrides,
+  });
+}
+
+describe("parseSongFile", () => {
+  it("round-trips serializeSongFile output", () => {
+    const structure = sampleStructure();
+    const parsed = parseSongFile(serializeSongFile("My Song", 90, structure));
+    expect(parsed.title).toBe("My Song");
+    expect(parsed.tempo).toBe(90);
+    expect(parsed.structure).toEqual(structure);
+  });
+
+  it("accepts a bare MusicStructure with defaults", () => {
+    const parsed = parseSongFile(JSON.stringify(sampleStructure()));
+    expect(parsed.title).toBe("");
+    expect(parsed.tempo).toBe(DEFAULT_TEMPO);
+    expect(parsed.structure.data.sections).toHaveLength(1);
+  });
+
+  it("throws clear errors for malformed input", () => {
+    expect(() => parseSongFile("not json")).toThrow("File is not valid JSON.");
+    expect(() => parseSongFile('{"foo": 1}')).toThrow("Unrecognized song file format.");
+    expect(() => parseSongFile(wrapped({ structure: { data: {} } }))).toThrow(
+      "Song file is missing a valid structure."
+    );
+  });
+
+  it("rejects oversized files", () => {
+    const huge = " ".repeat(MAX_SONG_FILE_BYTES + 1);
+    expect(() => parseSongFile(huge)).toThrow("Song file is too large.");
+  });
+
+  it("normalizes bad tempo values", () => {
+    expect(parseSongFile(wrapped({ tempo: "abc" })).tempo).toBe(DEFAULT_TEMPO);
+    expect(parseSongFile(wrapped({ tempo: Infinity })).tempo).toBe(DEFAULT_TEMPO);
+    expect(parseSongFile(wrapped({ tempo: 5 })).tempo).toBe(TEMPO_MIN);
+    expect(parseSongFile(wrapped({ tempo: 9999 })).tempo).toBe(TEMPO_MAX);
+  });
+
+  it("truncates overlong titles", () => {
+    const parsed = parseSongFile(wrapped({ title: "x".repeat(MAX_TITLE_LENGTH + 50) }));
+    expect(parsed.title).toHaveLength(MAX_TITLE_LENGTH);
+  });
+
+  it("falls back to C for unknown keys and keeps valid ones", () => {
+    const bad = sampleStructure();
+    bad.data.key = "H#";
+    expect(parseSongFile(wrapped({ structure: bad })).structure.data.key).toBe("C");
+
+    const number = sampleStructure();
+    number.data.key = "Number";
+    expect(parseSongFile(wrapped({ structure: number })).structure.data.key).toBe("Number");
+  });
+
+  it("drops arrangement ids without a matching section", () => {
+    const s = sampleStructure();
+    s.data.arrangement = [1, 99, 1];
+    const parsed = parseSongFile(wrapped({ structure: s }));
+    expect(parsed.structure.data.arrangement).toEqual([1, 1]);
+  });
+
+  it("rejects sections with a broken shape", () => {
+    const s = sampleStructure() as unknown as { data: { sections: unknown[] } };
+    s.data.sections = [{ id: "one", name: 5, bars: "nope" }];
+    expect(() => parseSongFile(wrapped({ structure: s }))).toThrow(
+      "Song file is missing a valid structure."
+    );
+  });
+
+  it("sanitizes unknown chord fields instead of rendering garbage", () => {
+    const s = sampleStructure();
+    s.data.sections[0].bars[0].notes[0] = {
+      chord: { note: "9", quality: "superchord", accidental: "x" },
+    } as never;
+    const parsed = parseSongFile(wrapped({ structure: s }));
+    const chord = parsed.structure.data.sections[0].bars[0].notes[0].chord;
+    expect(chord).toEqual({ note: "-" });
+  });
+
+  it("normalizes invalid default time signatures", () => {
+    const s = sampleStructure();
+    s.data.defaultTimeSig = [0, -1] as never;
+    const parsed = parseSongFile(wrapped({ structure: s }));
+    expect(parsed.structure.data.defaultTimeSig).toEqual([4, 4]);
+  });
+});
+
+describe("nextIdFor", () => {
+  it("returns 1 for an empty structure", () => {
+    expect(nextIdFor(emptyStructure())).toBe(1);
+  });
+
+  it("returns max id + 1", () => {
+    const s = sampleStructure();
+    s.data.sections.push({ ...s.data.sections[0], id: 7 });
+    expect(nextIdFor(s)).toBe(8);
+  });
+});
