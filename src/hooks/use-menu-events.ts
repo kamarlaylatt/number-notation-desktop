@@ -1,0 +1,38 @@
+import { useEffect, useRef } from "react";
+import { listen } from "@tauri-apps/api/event";
+
+export interface MenuEventHandlers {
+  onNew: () => void;
+  onSave: () => void;
+  onSaveAs: () => void;
+  onOpen: () => void;
+  onExportPdf: () => void;
+  onOpenRecent: (path: string) => void;
+}
+
+/**
+ * Wires the native "File" menu events to the given handlers. Subscribes once
+ * and dispatches through a ref, so handlers always see fresh state without
+ * re-subscribing on every render.
+ */
+export function useMenuEvents(handlers: MenuEventHandlers) {
+  const handlersRef = useRef(handlers);
+  handlersRef.current = handlers;
+
+  useEffect(() => {
+    const unlistens = [
+      listen("menu-new", () => handlersRef.current.onNew()),
+      listen("menu-save", () => handlersRef.current.onSave()),
+      listen("menu-save-as", () => handlersRef.current.onSaveAs()),
+      listen("menu-open", () => handlersRef.current.onOpen()),
+      listen("menu-export-pdf", () => handlersRef.current.onExportPdf()),
+      listen<string>("menu-open-recent", (event) =>
+        handlersRef.current.onOpenRecent(event.payload)
+      ),
+    ];
+    return () => {
+      // Unlisten once registration resolves, even if we unmounted first.
+      unlistens.forEach((p) => p.then((unlisten) => unlisten()));
+    };
+  }, []);
+}

@@ -2,29 +2,20 @@ import { useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import {
-  Section, Chord, Degree, Quality, Accidental,
-  DEGREES, QUALITIES, QUALITY_LABEL, TIME_SIGNATURES,
-  renderChord, degreeToNoteName,
+  Section, Degree, Quality, Accidental,
+  renderChord,
 } from '@/lib/music'
+import { PANEL_CLOSE_ANIMATION_MS } from '@/lib/constants'
+import type { SectionActions } from '@/hooks/use-song-actions'
+import ChordPickerSheet, { type Panel } from '@/components/chord-builder/chord-picker-sheet'
 import { cn } from '@/lib/utils'
-
-type Panel =
-  | { type: 'chord'; barIndex: number; beatIndex: number }
-  | { type: 'timesig'; barIndex: number }
-
 
 interface Props {
   section: Section
   musicKey: string
   collapsed: boolean
   onToggleCollapsed: () => void
-  onRename: (name: string) => void
-  onRemove: () => void
-  onAddBar: () => void
-  onRemoveBar: (index: number) => void
-  onDuplicateBar: (index: number) => void
-  onUpdateBeat: (barIndex: number, beatIndex: number, chord: Chord) => void
-  onUpdateTimeSig: (barIndex: number, ts: [number, number]) => void
+  actions: SectionActions
 }
 
 export default function SectionCard({
@@ -32,13 +23,7 @@ export default function SectionCard({
   musicKey,
   collapsed,
   onToggleCollapsed,
-  onRename,
-  onRemove,
-  onAddBar,
-  onRemoveBar,
-  onDuplicateBar,
-  onUpdateBeat,
-  onUpdateTimeSig,
+  actions,
 }: Props) {
   const [editing, setEditing] = useState(false)
   const [nameVal, setNameVal] = useState(section.name)
@@ -65,13 +50,20 @@ export default function SectionCard({
     setTimeout(() => {
       setPanel(null)
       setClosing(false)
-    }, 180)
+    }, PANEL_CLOSE_ANIMATION_MS)
+  }
+
+  function startEditing() {
+    // Re-seed from the live section name so an external change (e.g. a file
+    // opened since mount) isn't overwritten with a stale value.
+    setNameVal(section.name)
+    setEditing(true)
   }
 
   function commitRename() {
     setEditing(false)
     const trimmed = nameVal.trim()
-    if (trimmed) onRename(trimmed)
+    if (trimmed) actions.rename(section.id, trimmed)
     else setNameVal(section.name)
   }
 
@@ -91,55 +83,6 @@ export default function SectionCard({
     openPanel({ type: 'timesig', barIndex })
   }
 
-  function pickDegree(degree: Degree) {
-    if (panel?.type !== 'chord') return
-    const { barIndex, beatIndex } = panel
-    const current = section.bars[barIndex].notes[beatIndex].chord
-    if (degree === '-') {
-      onUpdateBeat(barIndex, beatIndex, { note: '-' })
-      closePanel()
-    } else {
-      onUpdateBeat(barIndex, beatIndex, {
-        note: degree,
-        accidental: current.note !== '-' ? current.accidental : undefined,
-        quality: current.note !== '-' ? current.quality ?? 'maj' : 'maj',
-      })
-    }
-  }
-
-  function pickAccidental(acc: Accidental | undefined) {
-    if (panel?.type !== 'chord') return
-    const { barIndex, beatIndex } = panel
-    const current = section.bars[barIndex].notes[beatIndex].chord
-    if (current.note !== '-') {
-      onUpdateBeat(barIndex, beatIndex, {
-        note: current.note,
-        accidental: acc,
-        quality: current.quality,
-      })
-    }
-  }
-
-  function pickQuality(quality: Quality) {
-    if (panel?.type !== 'chord') return
-    const { barIndex, beatIndex } = panel
-    const current = section.bars[barIndex].notes[beatIndex].chord
-    if (current.note !== '-') {
-      onUpdateBeat(barIndex, beatIndex, {
-        note: current.note,
-        accidental: current.accidental,
-        quality,
-      })
-    }
-    closePanel()
-  }
-
-  function pickTimeSig(ts: [number, number]) {
-    if (panel?.type !== 'timesig') return
-    onUpdateTimeSig(panel.barIndex, ts)
-    closePanel()
-  }
-
   const currentChord =
     panel?.type === 'chord'
       ? section.bars[panel.barIndex]?.notes[panel.beatIndex]?.chord ?? null
@@ -149,6 +92,52 @@ export default function SectionCard({
     panel?.type === 'timesig'
       ? section.bars[panel.barIndex]?.timeSignature ?? null
       : null
+
+  function pickDegree(degree: Degree) {
+    if (panel?.type !== 'chord' || !currentChord) return
+    const { barIndex, beatIndex } = panel
+    if (degree === '-') {
+      actions.updateBeat(section.id, barIndex, beatIndex, { note: '-' })
+      closePanel()
+    } else {
+      actions.updateBeat(section.id, barIndex, beatIndex, {
+        note: degree,
+        accidental: currentChord.note !== '-' ? currentChord.accidental : undefined,
+        quality: currentChord.note !== '-' ? currentChord.quality ?? 'maj' : 'maj',
+      })
+    }
+  }
+
+  function pickAccidental(acc: Accidental | undefined) {
+    if (panel?.type !== 'chord' || !currentChord) return
+    const { barIndex, beatIndex } = panel
+    if (currentChord.note !== '-') {
+      actions.updateBeat(section.id, barIndex, beatIndex, {
+        note: currentChord.note,
+        accidental: acc,
+        quality: currentChord.quality,
+      })
+    }
+  }
+
+  function pickQuality(quality: Quality) {
+    if (panel?.type !== 'chord' || !currentChord) return
+    const { barIndex, beatIndex } = panel
+    if (currentChord.note !== '-') {
+      actions.updateBeat(section.id, barIndex, beatIndex, {
+        note: currentChord.note,
+        accidental: currentChord.accidental,
+        quality,
+      })
+    }
+    closePanel()
+  }
+
+  function pickTimeSig(ts: [number, number]) {
+    if (panel?.type !== 'timesig') return
+    actions.updateTimeSig(section.id, panel.barIndex, ts)
+    closePanel()
+  }
 
   return (
     <div ref={setNodeRef} style={dragStyle} className="border rounded-lg overflow-visible bg-card">
@@ -196,7 +185,7 @@ export default function SectionCard({
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="text-base font-semibold truncate">{section.name}</span>
             <button
-              onClick={() => setEditing(true)}
+              onClick={startEditing}
               className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
               title="Rename"
             >
@@ -210,13 +199,13 @@ export default function SectionCard({
 
         <div className="ml-auto flex items-center gap-1">
           <button
-            onClick={onAddBar}
+            onClick={() => actions.addBar(section.id)}
             className="text-sm px-2 py-1 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
           >
             + Bar
           </button>
           <button
-            onClick={onRemove}
+            onClick={() => actions.remove(section.id)}
             className="text-sm px-2 py-1 rounded hover:bg-destructive/10 transition-colors text-muted-foreground hover:text-destructive"
           >
             Remove
@@ -269,7 +258,7 @@ export default function SectionCard({
             })}
 
             <button
-              onClick={() => onDuplicateBar(barIndex)}
+              onClick={() => actions.duplicateBar(section.id, barIndex)}
               className="text-muted-foreground hover:text-foreground transition-colors ml-1 shrink-0"
               title="Duplicate bar"
             >
@@ -281,7 +270,7 @@ export default function SectionCard({
 
             {section.bars.length > 1 && (
               <button
-                onClick={() => onRemoveBar(barIndex)}
+                onClick={() => actions.removeBar(section.id, barIndex)}
                 className="text-sm text-muted-foreground hover:text-destructive transition-colors shrink-0"
                 title="Remove bar"
               >
@@ -294,154 +283,18 @@ export default function SectionCard({
 
       {/* Bottom sheet */}
       {!collapsed && panel && (
-        <>
-          <div
-            className="fixed inset-0 z-40 bg-black/20"
-            onClick={closePanel}
-          />
-          <div className={cn(
-            'fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-lg z-50 bg-popover border-t rounded-t-2xl shadow-xl',
-            closing
-              ? 'animate-out slide-out-to-bottom duration-[180ms]'
-              : 'animate-in slide-in-from-bottom duration-[180ms]',
-          )}>
-            {/* Handle */}
-            <div className="flex justify-center pt-3 pb-1">
-              <div className="w-9 h-1 rounded-full bg-muted-foreground/25" />
-            </div>
-
-            <div className="px-5 pt-2 pb-8 space-y-4">
-              {/* Title row */}
-              <div className="flex items-center justify-between">
-                <span className="text-base text-muted-foreground">
-                  {panel.type === 'timesig'
-                    ? `Bar ${panel.barIndex + 1} · Time Signature`
-                    : `Bar ${panel.barIndex + 1} · Beat ${panel.beatIndex + 1}`}
-                </span>
-                <button
-                  onClick={closePanel}
-                  className="text-base font-medium text-primary px-1"
-                >
-                  Done
-                </button>
-              </div>
-
-              {/* Time signature picker */}
-              {panel.type === 'timesig' && currentTimeSig && (
-                <div>
-                  <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2">
-                    Time Signature
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {TIME_SIGNATURES.map(([n, d]) => (
-                      <button
-                        key={`${n}/${d}`}
-                        onClick={() => pickTimeSig([n, d])}
-                        className={cn(
-                          'px-3 py-1.5 rounded border text-sm font-mono transition-colors',
-                          currentTimeSig[0] === n && currentTimeSig[1] === d
-                            ? 'bg-primary text-primary-foreground border-primary'
-                            : 'bg-background hover:bg-muted border-border'
-                        )}
-                      >
-                        {n}/{d}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Chord picker */}
-              {panel.type === 'chord' && currentChord && (
-                <>
-                  {/* Degree */}
-                  <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2">
-                      Degree
-                    </p>
-                    <div className="flex gap-1.5 flex-wrap">
-                      {DEGREES.map(d => (
-                        <button
-                          key={d}
-                          onClick={() => pickDegree(d)}
-                          className={cn(
-                            'flex flex-col items-center min-w-[3rem] px-2 py-2 rounded border text-sm font-mono transition-colors',
-                            currentChord.note === d
-                              ? 'bg-primary text-primary-foreground border-primary'
-                              : 'bg-background hover:bg-muted border-border'
-                          )}
-                        >
-                          {d !== '-' && musicKey !== 'Number' ? (
-                            <>
-                              <span className="text-sm font-sans font-medium leading-none">
-                                {degreeToNoteName(d, musicKey)}
-                              </span>
-                              <span className="text-[10px] font-mono leading-none mt-0.5 opacity-50">
-                                {d}
-                              </span>
-                            </>
-                          ) : (
-                            <span>{d}</span>
-                          )}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Accidental */}
-                  {currentChord.note !== '-' && (
-                    <div>
-                      <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2">
-                        Accidental
-                      </p>
-                      <div className="flex gap-1.5">
-                        {([undefined, 'b', '#'] as const).map(acc => (
-                          <button
-                            key={acc ?? 'nat'}
-                            onClick={() => pickAccidental(acc)}
-                            className={cn(
-                              'px-3 py-1.5 rounded border text-sm font-mono transition-colors',
-                              currentChord.accidental === acc
-                                ? 'bg-primary text-primary-foreground border-primary'
-                                : 'bg-background hover:bg-muted border-border'
-                            )}
-                          >
-                            {acc === undefined ? '♮' : acc === 'b' ? '♭' : '♯'}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Quality */}
-                  {currentChord.note !== '-' && (
-                    <div>
-                      <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2">
-                        Quality
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {QUALITIES.map(q => (
-                          <button
-                            key={q}
-                            onClick={() => pickQuality(q)}
-                            className={cn(
-                              'px-2 py-1.5 rounded border text-sm transition-colors',
-                              currentChord.quality === q
-                                ? 'bg-primary text-primary-foreground border-primary'
-                                : 'bg-background hover:bg-muted border-border'
-                            )}
-                          >
-                            {QUALITY_LABEL[q]}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
-        </>
+        <ChordPickerSheet
+          panel={panel}
+          closing={closing}
+          currentChord={currentChord}
+          currentTimeSig={currentTimeSig}
+          musicKey={musicKey}
+          onClose={closePanel}
+          onPickDegree={pickDegree}
+          onPickAccidental={pickAccidental}
+          onPickQuality={pickQuality}
+          onPickTimeSig={pickTimeSig}
+        />
       )}
     </div>
   )

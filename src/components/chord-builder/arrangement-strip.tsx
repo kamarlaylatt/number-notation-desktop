@@ -13,6 +13,7 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Section } from '@/lib/music'
+import { DRAG_ACTIVATION_DISTANCE } from '@/lib/constants'
 
 interface Props {
   arrangement: number[]
@@ -63,7 +64,7 @@ function ArrangementPill({
 
 export default function ArrangementStrip({ arrangement, sections, sectionById, onAdd, onRemove, onReorder }: Props) {
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
+    useSensor(PointerSensor, { activationConstraint: { distance: DRAG_ACTIVATION_DISTANCE } })
   )
 
   function handleDragEnd(event: DragEndEvent) {
