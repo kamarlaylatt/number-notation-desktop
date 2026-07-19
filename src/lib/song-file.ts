@@ -5,6 +5,7 @@ import {
   type Accidental,
   type Bar,
   type Chord,
+  type LyricLine,
   type MusicStructure,
   type NoteWrap,
   type Quality,
@@ -12,6 +13,7 @@ import {
 } from "@/lib/music";
 import {
   DEFAULT_TEMPO,
+  MAX_LYRIC_LINE_LENGTH,
   MAX_SONG_FILE_BYTES,
   MAX_TITLE_LENGTH,
   TEMPO_MAX,
@@ -96,19 +98,53 @@ function isMusicStructure(value: unknown): value is MusicStructure {
   );
 }
 
-/** Clamp scalar fields to known-good values without rejecting the file. */
+/** Keep only bar ids present in barIds, dropping the whole link if none remain. */
+function sanitizeLyricLink(value: unknown, barIds: Set<number>): number[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const link = value.filter((id): id is number => typeof id === "number" && barIds.has(id));
+  return link.length ? link : undefined;
+}
+
+function sanitizeLyricLine(value: unknown, barIds: Set<number>): LyricLine | null {
+  if (!value || typeof value !== "object") return null;
+  const l = value as Partial<LyricLine>;
+  if (typeof l.id !== "number" || typeof l.text !== "string") return null;
+  const line: LyricLine = { id: l.id, text: l.text.slice(0, MAX_LYRIC_LINE_LENGTH) };
+  const link = sanitizeLyricLink(l.link, barIds);
+  if (link) {
+    line.link = link;
+    if (typeof l.anchorWordIndex === "number" && l.anchorWordIndex >= 0) {
+      line.anchorWordIndex = Math.floor(l.anchorWordIndex);
+    }
+  }
+  return line;
+}
+
+/** Clamp scalar fields to known-good values without rejecting the file.
+ *  Bars without a valid/unique id (pre-lyrics files) are re-indexed 1..N in
+ *  array order — safe because such files have no lyric links to preserve. */
 function normalizeStructure(structure: MusicStructure): MusicStructure {
   const { data } = structure;
-  const sections: Section[] = data.sections.map((s) => ({
-    id: s.id,
-    name: s.name.slice(0, MAX_TITLE_LENGTH),
-    bars: s.bars.map(
-      (bar): Bar => ({
-        timeSignature: bar.timeSignature,
-        notes: bar.notes.map((n): NoteWrap => ({ chord: sanitizeChord((n as NoteWrap)?.chord) })),
-      })
-    ),
-  }));
+  const sections: Section[] = data.sections.map((s) => {
+    const rawBars = s.bars as (Partial<Bar> | undefined)[];
+    const ids = rawBars.map((bar) => bar?.id);
+    const idsValid =
+      ids.every((id): id is number => typeof id === "number") && new Set(ids).size === ids.length;
+    const bars: Bar[] = rawBars.map((bar, i): Bar => ({
+      id: idsValid ? (ids[i] as number) : i + 1,
+      timeSignature: bar?.timeSignature as [number, number],
+      notes: (bar?.notes ?? []).map(
+        (n): NoteWrap => ({ chord: sanitizeChord((n as NoteWrap)?.chord) })
+      ),
+    }));
+    const barIds = new Set(bars.map((b) => b.id));
+    const lyrics: LyricLine[] = Array.isArray((s as Partial<Section>).lyrics)
+      ? ((s as Partial<Section>).lyrics as unknown[])
+          .map((line) => sanitizeLyricLine(line, barIds))
+          .filter((line): line is LyricLine => line !== null)
+      : [];
+    return { id: s.id, name: s.name.slice(0, MAX_TITLE_LENGTH), bars, lyrics };
+  });
   const sectionIds = new Set(sections.map((s) => s.id));
   return {
     version: structure.version,

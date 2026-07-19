@@ -7,7 +7,10 @@ import {
   KEYS,
   cloneSection,
   emptyBar,
+  emptyLyricLine,
   emptySection,
+  nextBarIdFor,
+  nextLyricLineIdFor,
 } from "@/lib/music";
 import { useEditorStore } from "@/store/editor-store";
 
@@ -21,6 +24,13 @@ export interface SectionActions {
   reorderBar: (id: number, fromIndex: number, toIndex: number) => void;
   updateBeat: (id: number, barIndex: number, beatIndex: number, chord: Chord) => void;
   updateTimeSig: (id: number, barIndex: number, ts: [number, number]) => void;
+  addLyricLine: (id: number) => void;
+  removeLyricLine: (id: number, lineId: number) => void;
+  updateLyricText: (id: number, lineId: number, text: string) => void;
+  reorderLyricLine: (id: number, fromIndex: number, toIndex: number) => void;
+  linkLyricLine: (id: number, lineId: number, link: number[]) => void;
+  unlinkLyricLine: (id: number, lineId: number) => void;
+  updateLyricAnchor: (id: number, lineId: number, wordIndex: number) => void;
 }
 
 /**
@@ -98,16 +108,26 @@ export function useSongActions() {
       sections: sections.map((s) => {
         if (s.id !== sectionId) return s;
         const beats = s.bars.at(-1)?.timeSignature[0] ?? 4;
-        return { ...s, bars: [...s.bars, emptyBar(beats)] };
+        return { ...s, bars: [...s.bars, emptyBar(beats, nextBarIdFor(s))] };
       }),
     });
   }
 
   function removeBar(sectionId: number, barIndex: number) {
     updateData({
-      sections: sections.map((s) =>
-        s.id === sectionId ? { ...s, bars: s.bars.filter((_, i) => i !== barIndex) } : s
-      ),
+      sections: sections.map((s) => {
+        if (s.id !== sectionId) return s;
+        const removedId = s.bars[barIndex]?.id;
+        const bars = s.bars.filter((_, i) => i !== barIndex);
+        const lyrics = s.lyrics.map((line) => {
+          if (!line.link || !line.link.includes(removedId)) return line;
+          const link = line.link.filter((id) => id !== removedId);
+          if (link.length) return { ...line, link };
+          const { link: _drop, anchorWordIndex: _dropAnchor, ...rest } = line;
+          return rest;
+        });
+        return { ...s, bars, lyrics };
+      }),
     });
   }
 
@@ -118,6 +138,7 @@ export function useSongActions() {
         const source = s.bars[barIndex];
         if (!source) return s;
         const copy = {
+          id: nextBarIdFor(s),
           timeSignature: source.timeSignature,
           notes: source.notes.map((noteWrap) => ({ chord: { ...noteWrap.chord } })),
         };
@@ -179,6 +200,92 @@ export function useSongActions() {
     });
   }
 
+  function addLyricLine(sectionId: number) {
+    updateData({
+      sections: sections.map((s) =>
+        s.id === sectionId
+          ? { ...s, lyrics: [...s.lyrics, emptyLyricLine(nextLyricLineIdFor(s))] }
+          : s
+      ),
+    });
+  }
+
+  function removeLyricLine(sectionId: number, lineId: number) {
+    updateData({
+      sections: sections.map((s) =>
+        s.id === sectionId
+          ? { ...s, lyrics: s.lyrics.filter((line) => line.id !== lineId) }
+          : s
+      ),
+    });
+  }
+
+  function updateLyricText(sectionId: number, lineId: number, text: string) {
+    updateData({
+      sections: sections.map((s) => {
+        if (s.id !== sectionId) return s;
+        return {
+          ...s,
+          lyrics: s.lyrics.map((line) => (line.id === lineId ? { ...line, text } : line)),
+        };
+      }),
+    });
+  }
+
+  function reorderLyricLine(sectionId: number, fromIndex: number, toIndex: number) {
+    updateData({
+      sections: sections.map((s) => {
+        if (s.id !== sectionId) return s;
+        const lyrics = [...s.lyrics];
+        const [moved] = lyrics.splice(fromIndex, 1);
+        lyrics.splice(toIndex, 0, moved);
+        return { ...s, lyrics };
+      }),
+    });
+  }
+
+  function linkLyricLine(sectionId: number, lineId: number, link: number[]) {
+    updateData({
+      sections: sections.map((s) => {
+        if (s.id !== sectionId) return s;
+        return {
+          ...s,
+          lyrics: s.lyrics.map((line) => (line.id === lineId ? { ...line, link } : line)),
+        };
+      }),
+    });
+  }
+
+  function unlinkLyricLine(sectionId: number, lineId: number) {
+    updateData({
+      sections: sections.map((s) => {
+        if (s.id !== sectionId) return s;
+        return {
+          ...s,
+          lyrics: s.lyrics.map((line) => {
+            if (line.id !== lineId) return line;
+            const { link: _drop, anchorWordIndex: _dropAnchor, ...rest } = line;
+            return rest;
+          }),
+        };
+      }),
+    });
+  }
+
+  function updateLyricAnchor(sectionId: number, lineId: number, wordIndex: number) {
+    updateData({
+      sections: sections.map((s) => {
+        if (s.id !== sectionId) return s;
+        return {
+          ...s,
+          lyrics: s.lyrics.map((line) =>
+            line.id === lineId ? { ...line, anchorWordIndex: wordIndex } : line
+          ),
+        };
+      }),
+    });
+  }
+
   function addToArrangement(sectionId: number) {
     updateData({ arrangement: [...arrangement, sectionId] });
   }
@@ -213,6 +320,13 @@ export function useSongActions() {
     reorderBar,
     updateBeat,
     updateTimeSig,
+    addLyricLine,
+    removeLyricLine,
+    updateLyricText,
+    reorderLyricLine,
+    linkLyricLine,
+    unlinkLyricLine,
+    updateLyricAnchor,
   };
 
   return {

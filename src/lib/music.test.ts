@@ -8,6 +8,8 @@ import {
   emptyBar,
   renderArrangement,
   renderChord,
+  renderCleanLyricLine,
+  renderLyricsOnly,
 } from '@/lib/music'
 
 function structureWith(
@@ -54,17 +56,35 @@ describe('renderArrangement', () => {
     const section: Section = {
       id: 1,
       name: 'Verse',
-      bars: [emptyBar(4), emptyBar(3), emptyBar(3)],
+      bars: [emptyBar(4, 1), emptyBar(3, 2), emptyBar(3, 3)],
+      lyrics: [],
     }
     const [rendered] = renderArrangement(structureWith([section], [1]))
     expect(rendered.bars.map((b) => b.tsLabel)).toEqual([null, '(3/4)', null])
   })
 
   it('skips arrangement entries without a matching section', () => {
-    const section: Section = { id: 1, name: 'Verse', bars: [emptyBar()] }
+    const section: Section = { id: 1, name: 'Verse', bars: [emptyBar()], lyrics: [] }
     const rendered = renderArrangement(structureWith([section], [99, 1]))
     expect(rendered).toHaveLength(1)
     expect(rendered[0].name).toBe('Verse')
+  })
+
+  it('resolves lyric links to their bars in section order, ignoring link order', () => {
+    const section: Section = {
+      id: 1,
+      name: 'Verse',
+      bars: [emptyBar(4, 1), emptyBar(4, 2), emptyBar(4, 3)],
+      lyrics: [
+        { id: 1, text: 'Give thanks', link: [3, 1] },
+        { id: 2, text: 'unlinked line' },
+      ],
+    }
+    const [rendered] = renderArrangement(structureWith([section], [1]))
+    expect(rendered.lyricLines[0].linked).toBe(true)
+    expect(rendered.lyricLines[0].chords).toEqual(['-', '-', '-', '-', '-', '-', '-', '-'])
+    expect(rendered.lyricLines[1].linked).toBe(false)
+    expect(rendered.lyricLines[1].chords).toEqual([])
   })
 })
 
@@ -73,8 +93,10 @@ describe('buildPreviewText', () => {
     const verse: Section = {
       id: 1,
       name: 'Verse',
+      lyrics: [],
       bars: [
         {
+          id: 1,
           timeSignature: [4, 4],
           notes: [
             { chord: { note: '1' } },
@@ -84,6 +106,7 @@ describe('buildPreviewText', () => {
           ],
         },
         {
+          id: 2,
           timeSignature: [3, 4],
           notes: [
             { chord: { note: '4' } },
@@ -96,8 +119,10 @@ describe('buildPreviewText', () => {
     const chorus: Section = {
       id: 2,
       name: 'Chorus',
+      lyrics: [],
       bars: [
         {
+          id: 1,
           timeSignature: [4, 4],
           notes: [
             { chord: { note: '1' } },
@@ -122,8 +147,9 @@ describe('cloneSection', () => {
     const source: Section = {
       id: 1,
       name: 'Verse',
+      lyrics: [{ id: 1, text: 'Give thanks', link: [1] }],
       bars: [
-        { timeSignature: [4, 4], notes: [{ chord: { note: '1' } }] },
+        { id: 1, timeSignature: [4, 4], notes: [{ chord: { note: '1' } }] },
       ],
     }
     const clone = cloneSection(source, 2)
@@ -131,6 +157,18 @@ describe('cloneSection', () => {
     expect(clone.name).toBe('Verse copy')
     clone.bars[0].notes[0].chord.note = '5'
     expect(source.bars[0].notes[0].chord.note).toBe('1')
+  })
+
+  it('remaps lyric links to the clone\'s own bar ids', () => {
+    const source: Section = {
+      id: 1,
+      name: 'Verse',
+      lyrics: [{ id: 1, text: 'Give thanks', link: [7] }],
+      bars: [{ id: 7, timeSignature: [4, 4], notes: [{ chord: { note: '1' } }] }],
+    }
+    const clone = cloneSection(source, 2)
+    expect(clone.bars[0].id).toBe(1)
+    expect(clone.lyrics[0].link).toEqual([1])
   })
 })
 
@@ -140,5 +178,70 @@ describe('emptyBar', () => {
     expect(bar.timeSignature).toEqual([3, 4])
     expect(bar.notes).toHaveLength(3)
     expect(bar.notes.every((n) => n.chord.note === '-')).toBe(true)
+  })
+})
+
+describe('renderCleanLyricLine', () => {
+  function renderedBars(...chordsPerBar: string[][]) {
+    return chordsPerBar.map((chords, i) => ({ tsLabel: null, chords, barId: i + 1 }))
+  }
+
+  it('places one chord per linked bar over successive words from the anchor', () => {
+    const line = { id: 1, text: 'Give thanks with a grateful heart', link: [1, 2] }
+    const bars = renderedBars(['G'], ['D'])
+    const { words } = renderCleanLyricLine({ ...line, anchorWordIndex: 4 }, bars)
+    expect(words.map((w) => w.word)).toEqual([
+      'Give', 'thanks', 'with', 'a', 'grateful', 'heart',
+    ])
+    expect(words[4]).toEqual({ word: 'grateful', chordAbove: 'G' })
+    expect(words[5]).toEqual({ word: 'heart', chordAbove: 'D' })
+    expect(words[0]).toEqual({ word: 'Give', chordAbove: null })
+  })
+
+  it('uses the first non-rest chord in a bar', () => {
+    const line = { id: 1, text: 'One word', link: [1] }
+    const bars = renderedBars(['-', '-', 'Am', '-'])
+    const { words } = renderCleanLyricLine(line, bars)
+    expect(words[0].chordAbove).toBe('Am')
+  })
+
+  it('drops chords that would anchor past the end of the line', () => {
+    const line = { id: 1, text: 'Two words', link: [1, 2, 3], anchorWordIndex: 1 }
+    const bars = renderedBars(['G'], ['D'], ['Em'])
+    const { words } = renderCleanLyricLine(line, bars)
+    expect(words).toHaveLength(2)
+    expect(words[1].chordAbove).toBe('G')
+  })
+
+  it('resolves links in section order regardless of link-array order', () => {
+    const line = { id: 1, text: 'Give thanks', link: [2, 1] }
+    const bars = renderedBars(['G'], ['D'])
+    const { words } = renderCleanLyricLine(line, bars)
+    expect(words[0].chordAbove).toBe('G')
+    expect(words[1].chordAbove).toBe('D')
+  })
+
+  it('returns no chords for an unlinked line', () => {
+    const line = { id: 1, text: 'Give thanks' }
+    const { words } = renderCleanLyricLine(line, renderedBars(['G']))
+    expect(words.every((w) => w.chordAbove === null)).toBe(true)
+  })
+})
+
+describe('renderLyricsOnly', () => {
+  it('returns plain section name + lyric text, no chords', () => {
+    const section: Section = {
+      id: 1,
+      name: 'Verse',
+      bars: [emptyBar(4, 1)],
+      lyrics: [{ id: 1, text: 'Give thanks', link: [1] }, { id: 2, text: 'unlinked' }],
+    }
+    const structure: MusicStructure = {
+      version: 0.2,
+      data: { key: 'C', defaultTimeSig: [4, 4], arrangement: [1], sections: [section] },
+    }
+    expect(renderLyricsOnly(structure)).toEqual([
+      { sectionName: 'Verse', lines: ['Give thanks', 'unlinked'] },
+    ])
   })
 })

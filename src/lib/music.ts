@@ -16,14 +16,32 @@ export interface NoteWrap {
 }
 
 export interface Bar {
+  id: number
   timeSignature: [number, number]
   notes: NoteWrap[]
+}
+
+export interface LyricLine {
+  id: number
+  text: string
+  /** Bar ids this line covers, by identity (not array position), so a link
+   *  survives reordering. Not required to be contiguous — a line can skip
+   *  a bar in between (e.g. an instrumental bar with no words). Render
+   *  order follows the bars' actual position in section.bars, not the
+   *  order ids were added to this array. */
+  link?: number[]
+  /** Word index (0-based, into lyricWords(text)) that the first linked
+   *  bar's chord sits above in "Clean L" mode. Subsequent linked bars
+   *  anchor at the next words in order. Defaults to 0. Only meaningful
+   *  when `link` is set. */
+  anchorWordIndex?: number
 }
 
 export interface Section {
   id: number
   name: string
   bars: Bar[]
+  lyrics: LyricLine[]
 }
 
 export interface MusicStructure {
@@ -126,11 +144,21 @@ export interface RenderedBar {
   /** "(3/4)" when the time signature changes from the previous bar, else null */
   tsLabel: string | null
   chords: string[]
+  barId: number
+}
+
+export interface RenderedLyricLine {
+  text: string
+  /** Chord-per-bar strip for the linked bars, in section order; empty if unlinked. */
+  chords: string[]
+  linked: boolean
 }
 
 export interface RenderedSection {
+  sectionId: number
   name: string
   bars: RenderedBar[]
+  lyricLines: RenderedLyricLine[]
 }
 
 /**
@@ -153,11 +181,28 @@ export function renderArrangement(structure: MusicStructure): RenderedSection[] 
       const ts = bar.timeSignature
       const tsLabel = sameTimeSig(prevTs, ts) ? null : `(${ts[0]}/${ts[1]})`
       prevTs = ts
-      return { tsLabel, chords: bar.notes.map((n) => renderChord(n.chord, key)) }
+      return { tsLabel, chords: bar.notes.map((n) => renderChord(n.chord, key)), barId: bar.id }
     })
-    rendered.push({ name: section.name, bars })
+    const lyricLines: RenderedLyricLine[] = section.lyrics.map((line) => {
+      const linkedBars = barsForLink(line.link, bars)
+      return {
+        text: line.text,
+        chords: linkedBars.flatMap((b) => b.chords),
+        linked: linkedBars.length > 0,
+      }
+    })
+    rendered.push({ sectionId: section.id, name: section.name, bars, lyricLines })
   }
   return rendered
+}
+
+/** Resolve a lyric line's bar-id links to their RenderedBars, in the bars'
+ *  actual section order (not link-array order) — `bars` is already in that
+ *  order since it's built from a single `section.bars.map(...)` pass. */
+function barsForLink(link: number[] | undefined, bars: RenderedBar[]): RenderedBar[] {
+  if (!link || link.length === 0) return []
+  const linkSet = new Set(link)
+  return bars.filter((b) => linkSet.has(b.barId))
 }
 
 export function barText(bar: RenderedBar): string {
@@ -170,28 +215,107 @@ export function buildPreviewText(structure: MusicStructure): string {
     .join('\n\n')
 }
 
-export function emptyBar(beats = 4): Bar {
+export function lyricWords(text: string): string[] {
+  return text.split(/\s+/).filter(Boolean)
+}
+
+export interface CleanLyricWord {
+  word: string
+  chordAbove: string | null
+}
+
+export interface CleanLyricLine {
+  words: CleanLyricWord[]
+}
+
+/** First non-rest chord in a bar, falling back to its first chord if every
+ *  beat is a rest — always has at least one chord since bars are non-empty. */
+function representativeChord(bar: RenderedBar): string {
+  return bar.chords.find((c) => c !== '-') ?? bar.chords[0]
+}
+
+/**
+ * "Clean L" rendering: one chord per linked bar, positioned above the word
+ * at anchorWordIndex + i (for the i-th linked bar, in section order) rather
+ * than a bar/rest grid. Words beyond the line's length are simply not
+ * annotated — no wrapping/overflow handling.
+ */
+export function renderCleanLyricLine(line: LyricLine, bars: RenderedBar[]): CleanLyricLine {
+  const words = lyricWords(line.text)
+  const linkedBars = barsForLink(line.link, bars)
+  const anchor = line.anchorWordIndex ?? 0
+  const chordByWordIndex = new Map<number, string>()
+  linkedBars.forEach((bar, i) => {
+    const wordIndex = anchor + i
+    if (wordIndex >= 0 && wordIndex < words.length) {
+      chordByWordIndex.set(wordIndex, representativeChord(bar))
+    }
+  })
   return {
+    words: words.map((word, i) => ({ word, chordAbove: chordByWordIndex.get(i) ?? null })),
+  }
+}
+
+export function renderLyricsOnly(
+  structure: MusicStructure,
+): { sectionName: string; lines: string[] }[] {
+  return renderArrangement(structure).map((section) => ({
+    sectionName: section.name,
+    lines: section.lyricLines.map((l) => l.text),
+  }))
+}
+
+export function emptyBar(beats = 4, id = 1): Bar {
+  return {
+    id,
     timeSignature: [beats, 4],
     notes: Array.from({ length: beats }, () => ({ chord: { note: '-' as Degree } })),
   }
 }
 
 export function emptySection(id: number): Section {
-  return { id, name: 'New Section', bars: [emptyBar()] }
+  return { id, name: 'New Section', bars: [emptyBar(4, 1)], lyrics: [] }
+}
+
+export function emptyLyricLine(id: number): LyricLine {
+  return { id, text: '' }
+}
+
+export function nextBarIdFor(section: Section): number {
+  const ids = section.bars.map((b) => b.id)
+  return ids.length ? Math.max(...ids) + 1 : 1
+}
+
+export function nextLyricLineIdFor(section: Section): number {
+  const ids = section.lyrics.map((l) => l.id)
+  return ids.length ? Math.max(...ids) + 1 : 1
 }
 
 export function cloneSection(section: Section, id: number): Section {
-  return {
-    id,
-    name: `${section.name} copy`,
-    bars: section.bars.map((bar) => ({
+  const barIdMap = new Map<number, number>()
+  const bars = section.bars.map((bar, i) => {
+    const newId = i + 1
+    barIdMap.set(bar.id, newId)
+    return {
+      id: newId,
       timeSignature: bar.timeSignature,
       notes: bar.notes.map((noteWrap) => ({ chord: { ...noteWrap.chord } })),
-    })),
-  }
+    }
+  })
+  const lyrics = section.lyrics.map((line, i) => {
+    const link = line.link
+      ?.map((barId) => barIdMap.get(barId))
+      .filter((barId): barId is number => barId !== undefined)
+    return {
+      id: i + 1,
+      text: line.text,
+      ...(link && link.length ? { link } : {}),
+      ...(line.anchorWordIndex !== undefined ? { anchorWordIndex: line.anchorWordIndex } : {}),
+    }
+  })
+  return { id, name: `${section.name} copy`, bars, lyrics }
 }
 
 export function emptyStructure(): MusicStructure {
-  return { version: 0.1, data: { key: 'C', defaultTimeSig: [4, 4], arrangement: [], sections: [] } }
+  return { version: 0.2, data: { key: 'C', defaultTimeSig: [4, 4], arrangement: [], sections: [] } }
 }

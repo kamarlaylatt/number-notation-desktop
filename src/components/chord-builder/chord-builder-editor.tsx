@@ -8,6 +8,7 @@ import { useMenuEvents } from "@/hooks/use-menu-events";
 
 import ArrangementStrip from "@/components/chord-builder/arrangement-strip";
 import EditorToolbar, { type EditorTab } from "@/components/chord-builder/editor-toolbar";
+import LyricsList from "@/components/chord-builder/lyrics-list";
 import PreviewPanel from "@/components/chord-builder/preview-panel";
 import SectionList from "@/components/chord-builder/section-list";
 import UnsavedChangesDialog from "@/components/chord-builder/unsaved-changes-dialog";
@@ -62,7 +63,7 @@ export function ChordBuilderEditor() {
         onCopyText={fileIo.copyPreviewText}
       />
 
-      {tab === "edit" ? (
+      {tab === "edit" && (
         <div className="flex-1 py-4">
           <div className="mx-auto max-w-lg px-4 space-y-4">
             <ArrangementStrip
@@ -83,7 +84,21 @@ export function ChordBuilderEditor() {
             />
           </div>
         </div>
-      ) : (
+      )}
+
+      {tab === "lyrics" && (
+        <div className="flex-1 py-4">
+          <div className="mx-auto max-w-lg px-4">
+            <LyricsList
+              sections={song.sections}
+              actions={song.sectionActions}
+              onGoToEdit={() => setTab("edit")}
+            />
+          </div>
+        </div>
+      )}
+
+      {tab === "preview" && (
         <div className="flex-1 py-4">
           <div className="mx-auto max-w-lg px-4">
             {song.arrangement.length === 0 ? (

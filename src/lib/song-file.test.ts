@@ -13,8 +13,10 @@ function sampleStructure(): MusicStructure {
   const section: Section = {
     id: 1,
     name: "Verse",
+    lyrics: [],
     bars: [
       {
+        id: 1,
         timeSignature: [4, 4],
         notes: [
           { chord: { note: "1" } },
@@ -26,7 +28,7 @@ function sampleStructure(): MusicStructure {
     ],
   };
   return {
-    version: 0.1,
+    version: 0.2,
     data: { key: "C", defaultTimeSig: [4, 4], arrangement: [1], sections: [section] },
   };
 }
@@ -123,6 +125,56 @@ describe("parseSongFile", () => {
     s.data.defaultTimeSig = [0, -1] as never;
     const parsed = parseSongFile(wrapped({ structure: s }));
     expect(parsed.structure.data.defaultTimeSig).toEqual([4, 4]);
+  });
+
+  it("backfills bar ids and defaults lyrics for pre-lyrics files", () => {
+    const legacy = {
+      version: 0.1,
+      data: {
+        key: "C",
+        defaultTimeSig: [4, 4],
+        arrangement: [1],
+        sections: [
+          {
+            id: 1,
+            name: "Verse",
+            bars: [
+              { timeSignature: [4, 4], notes: [{ chord: { note: "1" } }] },
+              { timeSignature: [4, 4], notes: [{ chord: { note: "5" } }] },
+            ],
+          },
+        ],
+      },
+    };
+    const parsed = parseSongFile(JSON.stringify(legacy));
+    const section = parsed.structure.data.sections[0];
+    expect(section.bars.map((b) => b.id)).toEqual([1, 2]);
+    expect(section.lyrics).toEqual([]);
+  });
+
+  it("keeps a lyric link only to bar ids that exist, dropping the rest", () => {
+    const s = sampleStructure();
+    s.data.sections[0].bars.push({
+      id: 2,
+      timeSignature: [4, 4],
+      notes: [{ chord: { note: "4" } }],
+    });
+    (s.data.sections[0] as unknown as { lyrics: unknown[] }).lyrics = [
+      { id: 1, text: "Give thanks", link: [1, 2, 99], anchorWordIndex: 0 },
+    ];
+    const parsed = parseSongFile(wrapped({ structure: s }));
+    expect(parsed.structure.data.sections[0].lyrics).toEqual([
+      { id: 1, text: "Give thanks", link: [1, 2], anchorWordIndex: 0 },
+    ]);
+  });
+
+  it("unlinks a lyric line whose bars no longer exist", () => {
+    const s = sampleStructure();
+    (s.data.sections[0] as unknown as { lyrics: unknown[] }).lyrics = [
+      { id: 1, text: "Give thanks", link: [99] },
+    ];
+    const parsed = parseSongFile(wrapped({ structure: s }));
+    expect(parsed.structure.data.sections[0].lyrics).toEqual([{ id: 1, text: "Give thanks" }]);
   });
 });
 

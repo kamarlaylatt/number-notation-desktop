@@ -16,7 +16,7 @@ import {
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 
-export type EditorTab = "edit" | "preview";
+export type EditorTab = "edit" | "lyrics" | "preview";
 
 interface Props {
   title: string;
@@ -64,7 +64,7 @@ export default function EditorToolbar({
             placeholder="Untitled song"
             className="flex-1 min-w-0 bg-transparent text-base font-semibold placeholder:text-muted-foreground outline-none"
           />
-          {tab === "edit" && (
+          {tab !== "preview" && (
             <button
               onClick={onSave}
               title="Save"
@@ -97,7 +97,7 @@ export default function EditorToolbar({
                 <ClipboardCopyIcon className="size-3.5" />
                 Copy text
               </DropdownMenuItem>
-              {tab === "edit" && (
+              {tab !== "preview" && (
                 <DropdownMenuItem onClick={onSave}>
                   <DownloadIcon className="size-3.5" />
                   Save
@@ -155,7 +155,7 @@ export default function EditorToolbar({
           )}
         </div>
 
-        {/* Row 3: full-width Edit / Preview tab toggle */}
+        {/* Row 3: full-width Edit / Lyrics / Preview tab toggle */}
         <div className="flex rounded-md border border-border overflow-hidden text-sm">
           <button
             onClick={() => onTabChange("edit")}
@@ -165,6 +165,15 @@ export default function EditorToolbar({
             )}
           >
             Edit
+          </button>
+          <button
+            onClick={() => onTabChange("lyrics")}
+            className={cn(
+              "flex-1 py-1.5 transition-colors",
+              tab === "lyrics" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
+            )}
+          >
+            Lyrics
           </button>
           <button
             onClick={() => onTabChange("preview")}
