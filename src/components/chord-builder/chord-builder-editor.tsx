@@ -12,6 +12,7 @@ import LyricsList from "@/components/chord-builder/lyrics-list";
 import PreviewPanel, { type PreviewMode } from "@/components/chord-builder/preview-panel";
 import SectionList from "@/components/chord-builder/section-list";
 import UnsavedChangesDialog from "@/components/chord-builder/unsaved-changes-dialog";
+import { cn } from "@/lib/utils";
 
 export function ChordBuilderEditor() {
   const title = useEditorStore((s) => s.title);
@@ -64,62 +65,59 @@ export function ChordBuilderEditor() {
         onCopyText={fileIo.copyPreviewText}
       />
 
-      {tab === "edit" && (
-        <div className="flex-1 py-4">
-          <div className="mx-auto max-w-lg px-4 space-y-4">
-            <ArrangementStrip
-              arrangement={song.arrangement}
-              sections={song.sections}
-              sectionById={song.sectionById}
-              onAdd={song.addToArrangement}
-              onRemove={song.removeFromArrangement}
-              onReorder={song.reorderArrangement}
-            />
-            <SectionList
-              sections={song.sections}
-              musicKey={song.key}
-              onAddSection={song.addSection}
-              onDuplicateSection={song.duplicateSection}
-              onReorderSections={song.reorderSections}
-              actions={song.sectionActions}
-            />
-          </div>
+      {/* All three panes stay mounted and are only hidden via CSS, so local
+          component state (open pickers, collapsed sections, edit-in-progress
+          fields) survives switching tabs instead of resetting on remount. */}
+      <div className={cn("flex-1 py-4", tab !== "edit" && "hidden")}>
+        <div className="mx-auto max-w-lg px-4 space-y-4">
+          <ArrangementStrip
+            arrangement={song.arrangement}
+            sections={song.sections}
+            sectionById={song.sectionById}
+            onAdd={song.addToArrangement}
+            onRemove={song.removeFromArrangement}
+            onReorder={song.reorderArrangement}
+          />
+          <SectionList
+            sections={song.sections}
+            musicKey={song.key}
+            onAddSection={song.addSection}
+            onDuplicateSection={song.duplicateSection}
+            onReorderSections={song.reorderSections}
+            actions={song.sectionActions}
+          />
         </div>
-      )}
+      </div>
 
-      {tab === "lyrics" && (
-        <div className="flex-1 py-4">
-          <div className="mx-auto max-w-lg px-4">
-            <LyricsList
-              sections={song.sections}
-              musicKey={song.key}
-              actions={song.sectionActions}
-              onAddSection={song.addSection}
-              onGoToEdit={() => setTab("edit")}
-            />
-          </div>
+      <div className={cn("flex-1 py-4", tab !== "lyrics" && "hidden")}>
+        <div className="mx-auto max-w-lg px-4">
+          <LyricsList
+            sections={song.sections}
+            musicKey={song.key}
+            actions={song.sectionActions}
+            onAddSection={song.addSection}
+            onGoToEdit={() => setTab("edit")}
+          />
         </div>
-      )}
+      </div>
 
-      {tab === "preview" && (
-        <div className="flex-1 py-4">
-          <div className="mx-auto max-w-lg px-4">
-            {song.arrangement.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-20 gap-3 text-center">
-                <p className="text-muted-foreground">Nothing to preview yet.</p>
-                <button
-                  onClick={() => setTab("edit")}
-                  className="text-sm px-4 py-2 rounded-md border border-border hover:bg-muted transition-colors"
-                >
-                  Go to Edit
-                </button>
-              </div>
-            ) : (
-              <PreviewPanel structure={structure} mode={previewMode} onModeChange={setPreviewMode} />
-            )}
-          </div>
+      <div className={cn("flex-1 py-4", tab !== "preview" && "hidden")}>
+        <div className="mx-auto max-w-lg px-4">
+          {song.arrangement.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-20 gap-3 text-center">
+              <p className="text-muted-foreground">Nothing to preview yet.</p>
+              <button
+                onClick={() => setTab("edit")}
+                className="text-sm px-4 py-2 rounded-md border border-border hover:bg-muted transition-colors"
+              >
+                Go to Edit
+              </button>
+            </div>
+          ) : (
+            <PreviewPanel structure={structure} mode={previewMode} onModeChange={setPreviewMode} />
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }
