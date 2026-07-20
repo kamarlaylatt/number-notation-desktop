@@ -4,7 +4,7 @@ import { readTextFile, writeFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { invoke } from "@tauri-apps/api/core";
 import { toast } from "sonner";
-import { buildPreviewText } from "@/lib/music";
+import { buildPreviewText, type PreviewMode } from "@/lib/music";
 import { buildSongPdf } from "@/lib/pdf-export";
 import { nextIdFor, parseSongFile, serializeSongFile } from "@/lib/song-file";
 import { useEditorStore } from "@/store/editor-store";
@@ -90,22 +90,22 @@ export function useSongFileIo() {
     }
   }
 
-  async function savePdf() {
+  async function savePdf(mode: PreviewMode) {
     try {
       const path = await save({
         defaultPath: `${baseName}.pdf`,
         filters: [{ name: "PDF", extensions: ["pdf"] }],
       });
       if (!path) return; // user cancelled
-      await writeFile(path, buildSongPdf(title, structure));
+      await writeFile(path, buildSongPdf(title, structure, mode));
       toast.success("PDF exported");
     } catch (err) {
       toast.error(`Could not export PDF: ${String(err)}`);
     }
   }
 
-  async function copyPreviewText() {
-    const text = buildPreviewText(structure);
+  async function copyPreviewText(mode: PreviewMode) {
+    const text = buildPreviewText(structure, mode);
     if (!text) {
       toast.error("Nothing to copy yet");
       return;

@@ -4,14 +4,17 @@ import { useEditorStore } from "@/store/editor-store";
 import { useSongActions } from "@/hooks/use-song-actions";
 import { useSongFileIo } from "@/hooks/use-song-file-io";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
+import { useExportFormatPrompt } from "@/hooks/use-export-format-prompt";
 import { useMenuEvents } from "@/hooks/use-menu-events";
 
 import ArrangementStrip from "@/components/chord-builder/arrangement-strip";
 import EditorToolbar, { type EditorTab } from "@/components/chord-builder/editor-toolbar";
+import ExportFormatDialog from "@/components/chord-builder/export-format-dialog";
 import LyricsList from "@/components/chord-builder/lyrics-list";
-import PreviewPanel, { type PreviewMode } from "@/components/chord-builder/preview-panel";
+import PreviewPanel from "@/components/chord-builder/preview-panel";
 import SectionList from "@/components/chord-builder/section-list";
 import UnsavedChangesDialog from "@/components/chord-builder/unsaved-changes-dialog";
+import { type PreviewMode } from "@/lib/music";
 import { cn } from "@/lib/utils";
 
 export function ChordBuilderEditor() {
@@ -25,18 +28,29 @@ export function ChordBuilderEditor() {
   const song = useSongActions();
   const fileIo = useSongFileIo();
   const guard = useUnsavedChangesGuard({ isDirty: fileIo.isDirty, save: fileIo.saveJson });
+  const formatPrompt = useExportFormatPrompt();
 
   const guardedNew = () => guard.withGuard(fileIo.newSong);
   const guardedOpen = () => guard.withGuard(fileIo.openFile);
   const guardedLoadRecent = (path: string) =>
     guard.withGuard(() => fileIo.loadSongFromPath(path));
 
+  async function requestExportPdf() {
+    const mode = await formatPrompt.promptFormat("pdf");
+    if (mode) await fileIo.savePdf(mode);
+  }
+
+  async function requestCopyText() {
+    const mode = await formatPrompt.promptFormat("copy");
+    if (mode) await fileIo.copyPreviewText(mode);
+  }
+
   useMenuEvents({
     onNew: guardedNew,
     onSave: fileIo.saveJson,
     onSaveAs: fileIo.saveJsonAs,
     onOpen: guardedOpen,
-    onExportPdf: fileIo.savePdf,
+    onExportPdf: requestExportPdf,
     onOpenRecent: guardedLoadRecent,
   });
 
@@ -46,6 +60,11 @@ export function ChordBuilderEditor() {
         open={guard.dialogOpen}
         songTitle={title}
         onResolve={guard.resolveDialog}
+      />
+      <ExportFormatDialog
+        open={formatPrompt.dialogOpen}
+        action={formatPrompt.action}
+        onResolve={formatPrompt.resolveDialog}
       />
 
       <EditorToolbar
@@ -61,8 +80,8 @@ export function ChordBuilderEditor() {
         onSave={fileIo.saveJson}
         onNew={guardedNew}
         onOpen={guardedOpen}
-        onExportPdf={fileIo.savePdf}
-        onCopyText={fileIo.copyPreviewText}
+        onExportPdf={requestExportPdf}
+        onCopyText={requestCopyText}
       />
 
       {/* All three panes stay mounted and are only hidden via CSS, so local

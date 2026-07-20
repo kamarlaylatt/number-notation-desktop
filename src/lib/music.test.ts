@@ -143,6 +143,66 @@ describe('buildPreviewText', () => {
         'Verse\n|| C - Am - | (3/4) F G - ||',
     )
   })
+
+  it('renders chords above each line for "cl" mode, "(unlinked)" if unlinked', () => {
+    const verse: Section = {
+      id: 1,
+      name: 'Verse',
+      lyrics: [
+        { id: 1, text: 'Give thanks', link: [1] },
+        { id: 2, text: 'with a grateful heart' },
+      ],
+      bars: [
+        {
+          id: 1,
+          timeSignature: [4, 4],
+          notes: [{ chord: { note: '1' } }, { chord: { note: '6', quality: 'min' } }],
+        },
+      ],
+    }
+    const text = buildPreviewText(structureWith([verse], [1]), 'cl')
+    expect(text).toBe('Verse\nC Am |\nGive thanks\n\n(unlinked)\nwith a grateful heart')
+  })
+
+  it('renders plain lyric text for "lyrics" mode', () => {
+    const verse: Section = {
+      id: 1,
+      name: 'Verse',
+      lyrics: [
+        { id: 1, text: 'Give thanks', link: [1] },
+        { id: 2, text: 'with a grateful heart' },
+      ],
+      bars: [{ id: 1, timeSignature: [4, 4], notes: [{ chord: { note: '1' } }] }],
+    }
+    const text = buildPreviewText(structureWith([verse], [1]), 'lyrics')
+    expect(text).toBe('Verse\nGive thanks\nwith a grateful heart')
+  })
+
+  it('renders each chord above its word for "clean" mode', () => {
+    const verse: Section = {
+      id: 1,
+      name: 'Verse',
+      lyrics: [{ id: 1, text: 'Give thanks', link: [1, 2] }],
+      bars: [
+        { id: 1, timeSignature: [4, 4], notes: [{ chord: { note: '1' } }] },
+        { id: 2, timeSignature: [4, 4], notes: [{ chord: { note: '6', quality: 'min' } }] },
+      ],
+    }
+    const text = buildPreviewText(structureWith([verse], [1]), 'clean')
+    expect(text).toBe('Verse\nC    Am    \nGive thanks')
+  })
+
+  it('falls back to "(no lines yet)" when a section has no lyrics', () => {
+    const verse: Section = {
+      id: 1,
+      name: 'Verse',
+      lyrics: [],
+      bars: [{ id: 1, timeSignature: [4, 4], notes: [{ chord: { note: '1' } }] }],
+    }
+    expect(buildPreviewText(structureWith([verse], [1]), 'cl')).toBe('Verse\n(no lines yet)')
+    expect(buildPreviewText(structureWith([verse], [1]), 'lyrics')).toBe('Verse\n(no lines yet)')
+    expect(buildPreviewText(structureWith([verse], [1]), 'clean')).toBe('Verse\n(no lines yet)')
+  })
 })
 
 describe('cloneSection', () => {

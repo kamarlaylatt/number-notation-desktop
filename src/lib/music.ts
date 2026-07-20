@@ -164,6 +164,17 @@ export interface RenderedSection {
   lyricLines: RenderedLyricLine[]
 }
 
+/** The four ways a song can be rendered for preview, PDF export and clipboard
+ *  copy — kept together so every consumer offers/handles the same set. */
+export type PreviewMode = 'chords' | 'cl' | 'clean' | 'lyrics'
+
+export const PREVIEW_MODES: { value: PreviewMode; label: string }[] = [
+  { value: 'chords', label: 'Chords' },
+  { value: 'cl', label: 'C & L' },
+  { value: 'clean', label: 'Clean L' },
+  { value: 'lyrics', label: 'Lyrics' },
+]
+
 /**
  * Render the arrangement into display-ready strings. Single source of truth
  * for the preview panel, clipboard text and PDF export; arrangement entries
@@ -212,8 +223,70 @@ export function barText(bar: RenderedBar): string {
   return `${bar.tsLabel ? `${bar.tsLabel} ` : ''}${bar.chords.join(' ')}`
 }
 
-export function buildPreviewText(structure: MusicStructure): string {
-  return renderArrangement(structure)
+/** renderArrangement doesn't carry the raw LyricLine (link/chordWordIndices)
+ *  through to RenderedLyricLine, so look it up by section id + line index
+ *  for "Clean L", the only mode that needs it. */
+export function getSectionLyricLine(
+  structure: MusicStructure,
+  sectionId: number,
+  lineIndex: number,
+): LyricLine | undefined {
+  const section = structure.data.sections.find((s) => s.id === sectionId)
+  return section?.lyrics[lineIndex]
+}
+
+function cleanLyricLineText(structure: MusicStructure, section: RenderedSection, lineIndex: number): string | null {
+  const source = getSectionLyricLine(structure, section.sectionId, lineIndex)
+  if (!source) return null
+  const clean = renderCleanLyricLine(source, section.bars)
+  const widths = clean.words.map((w) => Math.max(w.word.length, (w.chordAbove ?? '').length))
+  const chordLine = clean.words.map((w, i) => (w.chordAbove ?? '').padEnd(widths[i])).join(' ')
+  const wordLine = clean.words.map((w, i) => w.word.padEnd(widths[i])).join(' ')
+  return `${chordLine}\n${wordLine}`
+}
+
+export function buildPreviewText(structure: MusicStructure, mode: PreviewMode = 'chords'): string {
+  const sections = renderArrangement(structure)
+
+  if (mode === 'cl') {
+    return sections
+      .map(({ name, lyricLines }) => {
+        const body = lyricLines.length
+          ? lyricLines
+              .map((line) => {
+                const chordLine = line.linked
+                  ? line.chords.map((bar) => bar.join(' ')).join(' | ') + ' |'
+                  : '(unlinked)'
+                return `${chordLine}\n${line.text}`
+              })
+              .join('\n\n')
+          : '(no lines yet)'
+        return `${name}\n${body}`
+      })
+      .join('\n\n')
+  }
+
+  if (mode === 'clean') {
+    return sections
+      .map((section) => {
+        const lines = section.lyricLines
+          .map((_line, i) => cleanLyricLineText(structure, section, i))
+          .filter((line): line is string => line !== null)
+        return `${section.name}\n${lines.length ? lines.join('\n\n') : '(no lines yet)'}`
+      })
+      .join('\n\n')
+  }
+
+  if (mode === 'lyrics') {
+    return sections
+      .map(({ name, lyricLines }) => {
+        const body = lyricLines.length ? lyricLines.map((l) => l.text).join('\n') : '(no lines yet)'
+        return `${name}\n${body}`
+      })
+      .join('\n\n')
+  }
+
+  return sections
     .map(({ name, bars }) => `${name}\n|| ${bars.map(barText).join(' | ')} ||`)
     .join('\n\n')
 }

@@ -1,12 +1,23 @@
 import { jsPDF } from "jspdf";
-import { MusicStructure, barText, renderArrangement } from "@/lib/music";
+import {
+  MusicStructure,
+  PreviewMode,
+  barText,
+  getSectionLyricLine,
+  renderArrangement,
+  renderCleanLyricLine,
+} from "@/lib/music";
 
 const PAGE_MARGIN = 40;
 const LINE_HEIGHT = 18;
 const SECTION_GAP = 10;
 const BODY_FONT_SIZE = 11;
 
-export function buildSongPdf(title: string, structure: MusicStructure): Uint8Array {
+export function buildSongPdf(
+  title: string,
+  structure: MusicStructure,
+  mode: PreviewMode = "chords",
+): Uint8Array {
   const { key, arrangement } = structure.data;
   const defaultTimeSig: [number, number] = structure.data.defaultTimeSig ?? [4, 4];
 
@@ -17,29 +28,45 @@ export function buildSongPdf(title: string, structure: MusicStructure): Uint8Arr
 
   let y = PAGE_MARGIN;
 
-  function addLine(height: number) {
+  function ensureSpace(height: number) {
     if (y + height > pageHeight - PAGE_MARGIN) {
       doc.addPage();
       y = PAGE_MARGIN;
     }
   }
 
+  function bodyLine(text: string, font: "courier" | "helvetica" = "courier") {
+    doc.setFont(font, "normal");
+    doc.setTextColor(20, 20, 20);
+    ensureSpace(LINE_HEIGHT);
+    doc.text(text, PAGE_MARGIN, y);
+    y += LINE_HEIGHT;
+  }
+
+  function italicLine(text: string) {
+    doc.setFont("helvetica", "italic");
+    doc.setTextColor(150, 150, 150);
+    ensureSpace(LINE_HEIGHT);
+    doc.text(text, PAGE_MARGIN, y);
+    y += LINE_HEIGHT;
+  }
+
   // ── header ──────────────────────────────────────────────────────────────
   doc.setFont("helvetica", "bold");
   doc.setFontSize(18);
-  addLine(LINE_HEIGHT + 6);
+  ensureSpace(LINE_HEIGHT + 6);
   doc.text(title.trim() || "Untitled song", PAGE_MARGIN, y);
   y += LINE_HEIGHT + 6;
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(11);
-  addLine(LINE_HEIGHT);
+  ensureSpace(LINE_HEIGHT);
   doc.text(`Key: ${key}    Time: ${defaultTimeSig[0]}/${defaultTimeSig[1]}`, PAGE_MARGIN, y);
   y += LINE_HEIGHT + SECTION_GAP;
 
   if (arrangement.length === 0) {
     doc.setFont("helvetica", "italic");
-    addLine(LINE_HEIGHT);
+    ensureSpace(LINE_HEIGHT);
     doc.text("(no arrangement yet)", PAGE_MARGIN, y);
     return new Uint8Array(doc.output("arraybuffer"));
   }
@@ -48,39 +75,58 @@ export function buildSongPdf(title: string, structure: MusicStructure): Uint8Arr
   doc.setFontSize(BODY_FONT_SIZE);
 
   for (const section of renderArrangement(structure)) {
-    const barParts = section.bars.map(barText);
-
     // section name
     doc.setFont("helvetica", "normal");
     doc.setTextColor(120, 120, 120);
-    addLine(LINE_HEIGHT);
+    ensureSpace(LINE_HEIGHT);
     doc.text(section.name, PAGE_MARGIN, y);
     y += LINE_HEIGHT;
 
-    // bars, wrapped at bar boundaries to fit the page width
-    doc.setFont("courier", "normal");
-    doc.setTextColor(20, 20, 20);
+    if (mode === "chords") {
+      // bars, wrapped at bar boundaries to fit the page width
+      const barParts = section.bars.map(barText);
+      let lineText = "";
+      for (let i = 0; i < barParts.length; i++) {
+        const prefix = i === 0 ? "|| " : "";
+        const suffix = i < barParts.length - 1 ? " | " : " ||";
+        const piece = `${prefix}${barParts[i]}${suffix}`;
 
-    let lineText = "";
-    for (let i = 0; i < barParts.length; i++) {
-      const prefix = i === 0 ? "|| " : "";
-      const suffix = i < barParts.length - 1 ? " | " : " ||";
-      const piece = `${prefix}${barParts[i]}${suffix}`;
-
-      const candidate = lineText + piece;
-      if (lineText && doc.getTextWidth(candidate) > contentWidth) {
-        addLine(LINE_HEIGHT);
-        doc.text(lineText, PAGE_MARGIN, y);
-        y += LINE_HEIGHT;
-        lineText = piece;
-      } else {
-        lineText = candidate;
+        doc.setFont("courier", "normal");
+        const candidate = lineText + piece;
+        if (lineText && doc.getTextWidth(candidate) > contentWidth) {
+          bodyLine(lineText);
+          lineText = piece;
+        } else {
+          lineText = candidate;
+        }
       }
-    }
-    if (lineText) {
-      addLine(LINE_HEIGHT);
-      doc.text(lineText, PAGE_MARGIN, y);
-      y += LINE_HEIGHT;
+      if (lineText) bodyLine(lineText);
+    } else if (mode === "cl") {
+      if (section.lyricLines.length === 0) italicLine("(no lines yet)");
+      for (const line of section.lyricLines) {
+        const chordLine = line.linked
+          ? line.chords.map((bar) => bar.join(" ")).join(" | ") + " |"
+          : "(unlinked)";
+        bodyLine(chordLine, "courier");
+        bodyLine(line.text, "helvetica");
+      }
+    } else if (mode === "clean") {
+      if (section.lyricLines.length === 0) italicLine("(no lines yet)");
+      section.lyricLines.forEach((_line, i) => {
+        const source = getSectionLyricLine(structure, section.sectionId, i);
+        if (!source) return;
+        const clean = renderCleanLyricLine(source, section.bars);
+        const widths = clean.words.map((w) => Math.max(w.word.length, (w.chordAbove ?? "").length));
+        const chordLine = clean.words.map((w, i) => (w.chordAbove ?? "").padEnd(widths[i])).join(" ");
+        const wordLine = clean.words.map((w, i) => w.word.padEnd(widths[i])).join(" ");
+        bodyLine(chordLine, "courier");
+        bodyLine(wordLine, "courier");
+      });
+    } else {
+      if (section.lyricLines.length === 0) italicLine("(no lines yet)");
+      for (const line of section.lyricLines) {
+        bodyLine(line.text, "helvetica");
+      }
     }
 
     y += SECTION_GAP;

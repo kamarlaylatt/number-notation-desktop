@@ -1,7 +1,15 @@
-import { MusicStructure, renderArrangement, renderCleanLyricLine, renderLyricsOnly } from '@/lib/music'
+import {
+  MusicStructure,
+  PreviewMode,
+  PREVIEW_MODES,
+  getSectionLyricLine,
+  renderArrangement,
+  renderCleanLyricLine,
+  renderLyricsOnly,
+} from '@/lib/music'
 import { cn } from '@/lib/utils'
 
-export type PreviewMode = 'chords' | 'cl' | 'clean' | 'lyrics'
+export type { PreviewMode }
 
 interface Props {
   structure: MusicStructure
@@ -9,20 +17,13 @@ interface Props {
   onModeChange: (mode: PreviewMode) => void
 }
 
-const MODES: { value: PreviewMode; label: string }[] = [
-  { value: 'chords', label: 'Chords' },
-  { value: 'cl', label: 'C & L' },
-  { value: 'clean', label: 'Clean L' },
-  { value: 'lyrics', label: 'Lyrics' },
-]
-
 export default function PreviewPanel({ structure, mode, onModeChange }: Props) {
   if (structure.data.arrangement.length === 0) return null
 
   return (
     <div className="space-y-3">
       <div className="flex rounded-md border border-border overflow-hidden text-xs">
-        {MODES.map((m) => (
+        {PREVIEW_MODES.map((m) => (
           <button
             key={m.value}
             onClick={() => onModeChange(m.value)}
@@ -113,7 +114,7 @@ function CleanLyricsView({ structure }: { structure: MusicStructure }) {
             <p className="text-sm text-muted-foreground italic">No lines yet</p>
           )}
           {section.lyricLines.map((_line, i) => {
-            const source = structureSectionLyricLine(structure, section.sectionId, i)
+            const source = getSectionLyricLine(structure, section.sectionId, i)
             if (!source) return null
             const clean = renderCleanLyricLine(source, section.bars)
             return (
@@ -133,14 +134,6 @@ function CleanLyricsView({ structure }: { structure: MusicStructure }) {
       ))}
     </div>
   )
-}
-
-/** renderArrangement doesn't carry the raw LyricLine (link/anchorWordIndex)
- *  through to RenderedLyricLine, so look it up by section id + line index
- *  for "Clean L", the only mode that needs the anchor. */
-function structureSectionLyricLine(structure: MusicStructure, sectionId: number, lineIndex: number) {
-  const section = structure.data.sections.find((s) => s.id === sectionId)
-  return section?.lyrics[lineIndex]
 }
 
 function LyricsOnlyView({ structure }: { structure: MusicStructure }) {
