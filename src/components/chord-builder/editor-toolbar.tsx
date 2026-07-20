@@ -155,7 +155,7 @@ export default function EditorToolbar({
           )}
         </div>
 
-        {/* Row 3: full-width Edit / Lyrics / Preview tab toggle */}
+        {/* Row 3: full-width Chord / Lyrics / Preview tab toggle */}
         <div className="flex rounded-md border border-border overflow-hidden text-sm">
           <button
             onClick={() => onTabChange("edit")}
@@ -164,7 +164,7 @@ export default function EditorToolbar({
               tab === "edit" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
             )}
           >
-            Edit
+            Chord
           </button>
           <button
             onClick={() => onTabChange("lyrics")}
