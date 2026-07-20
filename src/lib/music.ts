@@ -149,8 +149,9 @@ export interface RenderedBar {
 
 export interface RenderedLyricLine {
   text: string
-  /** Chord-per-bar strip for the linked bars, in section order; empty if unlinked. */
-  chords: string[]
+  /** One entry per linked bar (each bar's own chords), in section order;
+   *  empty if unlinked. Kept bar-grouped so renderers can draw "|" between bars. */
+  chords: string[][]
   linked: boolean
 }
 
@@ -187,7 +188,7 @@ export function renderArrangement(structure: MusicStructure): RenderedSection[] 
       const linkedBars = barsForLink(line.link, bars)
       return {
         text: line.text,
-        chords: linkedBars.flatMap((b) => b.chords),
+        chords: linkedBars.map((b) => b.chords),
         linked: linkedBars.length > 0,
       }
     })

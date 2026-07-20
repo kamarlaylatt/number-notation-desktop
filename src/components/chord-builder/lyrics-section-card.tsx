@@ -15,10 +15,11 @@ import LyricLineRow from '@/components/chord-builder/lyric-line-row'
 
 interface Props {
   section: Section
+  musicKey: string
   actions: SectionActions
 }
 
-export default function LyricsSectionCard({ section, actions }: Props) {
+export default function LyricsSectionCard({ section, musicKey, actions }: Props) {
   const [editing, setEditing] = useState(false)
   const [nameVal, setNameVal] = useState(section.name)
 
@@ -111,6 +112,7 @@ export default function LyricsSectionCard({ section, actions }: Props) {
                 key={line.id}
                 line={line}
                 bars={section.bars}
+                musicKey={musicKey}
                 onUpdateText={(text) => actions.updateLyricText(section.id, line.id, text)}
                 onRemove={() => actions.removeLyricLine(section.id, line.id)}
                 onLink={(link) => actions.linkLyricLine(section.id, line.id, link)}

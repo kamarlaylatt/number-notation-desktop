@@ -1,8 +1,10 @@
 import type { Bar } from '@/lib/music'
+import { renderChord } from '@/lib/music'
 import { cn } from '@/lib/utils'
 
 interface Props {
   bars: Bar[]
+  musicKey: string
   link?: number[]
   anchorWordIndex?: number
   lineWords: string[]
@@ -11,10 +13,15 @@ interface Props {
   onUpdateAnchor: (wordIndex: number) => void
 }
 
+function barLabel(bar: Bar, musicKey: string): string {
+  return bar.notes.map((n) => renderChord(n.chord, musicKey)).join(' ')
+}
+
 /** Inline chip picker for linking a lyric line to bars in its section, and
  *  (once linked) choosing which word the first linked bar's chord anchors to. */
 export default function BarLinkPicker({
   bars,
+  musicKey,
   link,
   anchorWordIndex,
   lineWords,
@@ -37,20 +44,22 @@ export default function BarLinkPicker({
   return (
     <div className="mt-1 mb-2 p-2.5 rounded-md border border-primary/30 bg-primary/5">
       <p className="text-xs text-muted-foreground mb-2">Bars this line covers</p>
-      <div className="flex flex-wrap gap-1.5 mb-2">
+      <div className="flex flex-wrap items-center gap-1 mb-2">
         {bars.map((bar, i) => (
-          <button
-            key={bar.id}
-            onClick={() => toggleBar(bar.id)}
-            className={cn(
-              'text-xs font-mono px-2 py-1 rounded-md border transition-colors',
-              linked.has(bar.id)
-                ? 'bg-primary border-primary text-primary-foreground'
-                : 'border-border bg-background text-muted-foreground hover:border-primary/60'
-            )}
-          >
-            Bar {i + 1}
-          </button>
+          <div key={bar.id} className="flex items-center gap-1">
+            {i > 0 && <span className="text-muted-foreground text-xs">|</span>}
+            <button
+              onClick={() => toggleBar(bar.id)}
+              className={cn(
+                'text-xs font-mono px-2 py-1 rounded-md border transition-colors whitespace-nowrap',
+                linked.has(bar.id)
+                  ? 'bg-primary border-primary text-primary-foreground'
+                  : 'border-border bg-background text-muted-foreground hover:border-primary/60'
+              )}
+            >
+              {barLabel(bar, musicKey)}
+            </button>
+          </div>
         ))}
       </div>
 

@@ -4,6 +4,7 @@ import LyricsSectionCard from '@/components/chord-builder/lyrics-section-card'
 
 interface Props {
   sections: Section[]
+  musicKey: string
   actions: SectionActions
   onAddSection: () => void
   onGoToEdit: () => void
@@ -11,7 +12,7 @@ interface Props {
 
 /** Lyrics-first authoring view: one card per section (same order as Edit),
  *  each holding its own reorderable list of lyric lines. */
-export default function LyricsList({ sections, actions, onAddSection, onGoToEdit }: Props) {
+export default function LyricsList({ sections, musicKey, actions, onAddSection, onGoToEdit }: Props) {
   if (sections.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-20 gap-3 text-center">
@@ -35,7 +36,7 @@ export default function LyricsList({ sections, actions, onAddSection, onGoToEdit
   return (
     <div className="space-y-3">
       {sections.map((section) => (
-        <LyricsSectionCard key={section.id} section={section} actions={actions} />
+        <LyricsSectionCard key={section.id} section={section} musicKey={musicKey} actions={actions} />
       ))}
       <button
         onClick={onAddSection}

@@ -92,6 +92,7 @@ export function ChordBuilderEditor() {
           <div className="mx-auto max-w-lg px-4">
             <LyricsList
               sections={song.sections}
+              musicKey={song.key}
               actions={song.sectionActions}
               onAddSection={song.addSection}
               onGoToEdit={() => setTab("edit")}

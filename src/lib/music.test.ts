@@ -82,7 +82,10 @@ describe('renderArrangement', () => {
     }
     const [rendered] = renderArrangement(structureWith([section], [1]))
     expect(rendered.lyricLines[0].linked).toBe(true)
-    expect(rendered.lyricLines[0].chords).toEqual(['-', '-', '-', '-', '-', '-', '-', '-'])
+    expect(rendered.lyricLines[0].chords).toEqual([
+      ['-', '-', '-', '-'],
+      ['-', '-', '-', '-'],
+    ])
     expect(rendered.lyricLines[1].linked).toBe(false)
     expect(rendered.lyricLines[1].chords).toEqual([])
   })

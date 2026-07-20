@@ -86,7 +86,11 @@ function ChordsAndLyricsView({ structure }: { structure: MusicStructure }) {
           {section.lyricLines.map((line, i) => (
             <div key={i} className="space-y-0.5">
               <p className="font-mono text-sm text-primary font-medium tracking-wide">
-                {line.linked ? line.chords.map((c) => c.padEnd(5)).join(' ') : '(unlinked)'}
+                {line.linked
+                  ? line.chords
+                      .map((bar) => bar.map((c) => c.padEnd(5)).join(' '))
+                      .join(' | ') + ' |'
+                  : '(unlinked)'}
               </p>
               <p className="font-mono text-base">{line.text}</p>
             </div>

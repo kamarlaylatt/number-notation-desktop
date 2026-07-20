@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 interface Props {
   line: LyricLine
   bars: Bar[]
+  musicKey: string
   onUpdateText: (text: string) => void
   onRemove: () => void
   onLink: (link: number[]) => void
@@ -18,6 +19,7 @@ interface Props {
 export default function LyricLineRow({
   line,
   bars,
+  musicKey,
   onUpdateText,
   onRemove,
   onLink,
@@ -86,6 +88,7 @@ export default function LyricLineRow({
           {pickerOpen && (
             <BarLinkPicker
               bars={bars}
+              musicKey={musicKey}
               link={line.link}
               anchorWordIndex={line.anchorWordIndex}
               lineWords={lyricWords(line.text)}
