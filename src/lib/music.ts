@@ -229,27 +229,23 @@ export interface CleanLyricLine {
   words: CleanLyricWord[]
 }
 
-/** First non-rest chord in a bar, falling back to its first chord if every
- *  beat is a rest — always has at least one chord since bars are non-empty. */
-function representativeChord(bar: RenderedBar): string {
-  return bar.chords.find((c) => c !== '-') ?? bar.chords[0]
-}
-
 /**
- * "Clean L" rendering: one chord per linked bar, positioned above the word
- * at anchorWordIndex + i (for the i-th linked bar, in section order) rather
- * than a bar/rest grid. Words beyond the line's length are simply not
- * annotated — no wrapping/overflow handling.
+ * "Clean L" rendering: every chord change across the linked bars (in section
+ * order, beat order, skipping rests) gets its own word, positioned at
+ * anchorWordIndex + i for the i-th chord — not just one chord per bar, so a
+ * bar with multiple chord changes (e.g. "G - Em -") surfaces both. Words
+ * beyond the line's length are simply not annotated — no wrapping/overflow.
  */
 export function renderCleanLyricLine(line: LyricLine, bars: RenderedBar[]): CleanLyricLine {
   const words = lyricWords(line.text)
   const linkedBars = barsForLink(line.link, bars)
+  const chords = linkedBars.flatMap((bar) => bar.chords.filter((c) => c !== '-'))
   const anchor = line.anchorWordIndex ?? 0
   const chordByWordIndex = new Map<number, string>()
-  linkedBars.forEach((bar, i) => {
+  chords.forEach((chord, i) => {
     const wordIndex = anchor + i
     if (wordIndex >= 0 && wordIndex < words.length) {
-      chordByWordIndex.set(wordIndex, representativeChord(bar))
+      chordByWordIndex.set(wordIndex, chord)
     }
   })
   return {

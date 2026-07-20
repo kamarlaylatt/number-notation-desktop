@@ -201,11 +201,20 @@ describe('renderCleanLyricLine', () => {
     expect(words[0]).toEqual({ word: 'Give', chordAbove: null })
   })
 
-  it('uses the first non-rest chord in a bar', () => {
+  it('ignores rests but keeps the only non-rest chord in a bar', () => {
     const line = { id: 1, text: 'One word', link: [1] }
     const bars = renderedBars(['-', '-', 'Am', '-'])
     const { words } = renderCleanLyricLine(line, bars)
     expect(words[0].chordAbove).toBe('Am')
+  })
+
+  it('surfaces every chord change within a single bar, not just the first', () => {
+    const line = { id: 1, text: 'Give thanks with a grateful heart', link: [1, 2] }
+    const bars = renderedBars(['G', '-', 'Em', '-'], ['D', '-', '-', '-'])
+    const { words } = renderCleanLyricLine(line, bars)
+    expect(words[0].chordAbove).toBe('G')
+    expect(words[1].chordAbove).toBe('Em')
+    expect(words[2].chordAbove).toBe('D')
   })
 
   it('drops chords that would anchor past the end of the line', () => {
