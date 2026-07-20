@@ -144,7 +144,7 @@ describe('buildPreviewText', () => {
     )
   })
 
-  it('renders chords above each line for "cl" mode, "(unlinked)" if unlinked', () => {
+  it('renders chords above each line for "cl" mode, plain text if unlinked', () => {
     const verse: Section = {
       id: 1,
       name: 'Verse',
@@ -161,7 +161,7 @@ describe('buildPreviewText', () => {
       ],
     }
     const text = buildPreviewText(structureWith([verse], [1]), 'cl')
-    expect(text).toBe('Verse\nC Am |\nGive thanks\n\n(unlinked)\nwith a grateful heart')
+    expect(text).toBe('Verse\nC Am |\nGive thanks\n\nwith a grateful heart')
   })
 
   it('renders plain lyric text for "lyrics" mode', () => {

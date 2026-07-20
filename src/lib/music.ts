@@ -254,9 +254,8 @@ export function buildPreviewText(structure: MusicStructure, mode: PreviewMode = 
         const body = lyricLines.length
           ? lyricLines
               .map((line) => {
-                const chordLine = line.linked
-                  ? line.chords.map((bar) => bar.join(' ')).join(' | ') + ' |'
-                  : '(unlinked)'
+                if (!line.linked) return line.text
+                const chordLine = line.chords.map((bar) => bar.join(' ')).join(' | ') + ' |'
                 return `${chordLine}\n${line.text}`
               })
               .join('\n\n')

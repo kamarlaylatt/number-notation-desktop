@@ -104,10 +104,9 @@ export function buildSongPdf(
     } else if (mode === "cl") {
       if (section.lyricLines.length === 0) italicLine("(no lines yet)");
       for (const line of section.lyricLines) {
-        const chordLine = line.linked
-          ? line.chords.map((bar) => bar.join(" ")).join(" | ") + " |"
-          : "(unlinked)";
-        bodyLine(chordLine, "courier");
+        if (line.linked) {
+          bodyLine(line.chords.map((bar) => bar.join(" ")).join(" | ") + " |", "courier");
+        }
         bodyLine(line.text, "helvetica");
       }
     } else if (mode === "clean") {
