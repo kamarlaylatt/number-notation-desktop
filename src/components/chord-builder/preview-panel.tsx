@@ -1,12 +1,13 @@
-import { useState } from 'react'
 import { MusicStructure, renderArrangement, renderCleanLyricLine, renderLyricsOnly } from '@/lib/music'
 import { cn } from '@/lib/utils'
 
+export type PreviewMode = 'chords' | 'cl' | 'clean' | 'lyrics'
+
 interface Props {
   structure: MusicStructure
+  mode: PreviewMode
+  onModeChange: (mode: PreviewMode) => void
 }
-
-type PreviewMode = 'chords' | 'cl' | 'clean' | 'lyrics'
 
 const MODES: { value: PreviewMode; label: string }[] = [
   { value: 'chords', label: 'Chords' },
@@ -15,9 +16,7 @@ const MODES: { value: PreviewMode; label: string }[] = [
   { value: 'lyrics', label: 'Lyrics' },
 ]
 
-export default function PreviewPanel({ structure }: Props) {
-  const [mode, setMode] = useState<PreviewMode>('chords')
-
+export default function PreviewPanel({ structure, mode, onModeChange }: Props) {
   if (structure.data.arrangement.length === 0) return null
 
   return (
@@ -26,7 +25,7 @@ export default function PreviewPanel({ structure }: Props) {
         {MODES.map((m) => (
           <button
             key={m.value}
-            onClick={() => setMode(m.value)}
+            onClick={() => onModeChange(m.value)}
             className={cn(
               'flex-1 py-1.5 transition-colors',
               mode === m.value ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'

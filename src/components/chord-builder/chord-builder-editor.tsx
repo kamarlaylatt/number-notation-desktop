@@ -9,7 +9,7 @@ import { useMenuEvents } from "@/hooks/use-menu-events";
 import ArrangementStrip from "@/components/chord-builder/arrangement-strip";
 import EditorToolbar, { type EditorTab } from "@/components/chord-builder/editor-toolbar";
 import LyricsList from "@/components/chord-builder/lyrics-list";
-import PreviewPanel from "@/components/chord-builder/preview-panel";
+import PreviewPanel, { type PreviewMode } from "@/components/chord-builder/preview-panel";
 import SectionList from "@/components/chord-builder/section-list";
 import UnsavedChangesDialog from "@/components/chord-builder/unsaved-changes-dialog";
 
@@ -19,6 +19,7 @@ export function ChordBuilderEditor() {
   const structure = useEditorStore((s) => s.structure);
 
   const [tab, setTab] = useState<EditorTab>("preview");
+  const [previewMode, setPreviewMode] = useState<PreviewMode>("chords");
 
   const song = useSongActions();
   const fileIo = useSongFileIo();
@@ -112,7 +113,7 @@ export function ChordBuilderEditor() {
                 </button>
               </div>
             ) : (
-              <PreviewPanel structure={structure} />
+              <PreviewPanel structure={structure} mode={previewMode} onModeChange={setPreviewMode} />
             )}
           </div>
         </div>
