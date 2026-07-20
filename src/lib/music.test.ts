@@ -189,16 +189,30 @@ describe('renderCleanLyricLine', () => {
     return chordsPerBar.map((chords, i) => ({ tsLabel: null, chords, barId: i + 1 }))
   }
 
-  it('places one chord per linked bar over successive words from the anchor', () => {
+  it('defaults each chord to its own sequence position as a word index', () => {
     const line = { id: 1, text: 'Give thanks with a grateful heart', link: [1, 2] }
     const bars = renderedBars(['G'], ['D'])
-    const { words } = renderCleanLyricLine({ ...line, anchorWordIndex: 4 }, bars)
+    const { words } = renderCleanLyricLine(line, bars)
     expect(words.map((w) => w.word)).toEqual([
       'Give', 'thanks', 'with', 'a', 'grateful', 'heart',
     ])
-    expect(words[4]).toEqual({ word: 'grateful', chordAbove: 'G' })
-    expect(words[5]).toEqual({ word: 'heart', chordAbove: 'D' })
-    expect(words[0]).toEqual({ word: 'Give', chordAbove: null })
+    expect(words[0]).toEqual({ word: 'Give', chordAbove: 'G' })
+    expect(words[1]).toEqual({ word: 'thanks', chordAbove: 'D' })
+    expect(words[2]).toEqual({ word: 'with', chordAbove: null })
+  })
+
+  it('places each chord above its explicitly assigned word, arbitrary order allowed', () => {
+    const line = {
+      id: 1,
+      text: 'Give thanks with a grateful heart',
+      link: [1, 2],
+      chordWordIndices: { 0: 0, 1: 4 },
+    }
+    const bars = renderedBars(['G'], ['D'])
+    const { words } = renderCleanLyricLine(line, bars)
+    expect(words[0]).toEqual({ word: 'Give', chordAbove: 'G' })
+    expect(words[1].chordAbove).toBeNull()
+    expect(words[4]).toEqual({ word: 'grateful', chordAbove: 'D' })
   })
 
   it('ignores rests but keeps the only non-rest chord in a bar', () => {
@@ -217,9 +231,9 @@ describe('renderCleanLyricLine', () => {
     expect(words[2].chordAbove).toBe('D')
   })
 
-  it('drops chords that would anchor past the end of the line', () => {
-    const line = { id: 1, text: 'Two words', link: [1, 2, 3], anchorWordIndex: 1 }
-    const bars = renderedBars(['G'], ['D'], ['Em'])
+  it('drops chords whose assigned word index falls past the end of the line', () => {
+    const line = { id: 1, text: 'Two words', link: [1, 2], chordWordIndices: { 0: 1, 1: 5 } }
+    const bars = renderedBars(['G'], ['D'])
     const { words } = renderCleanLyricLine(line, bars)
     expect(words).toHaveLength(2)
     expect(words[1].chordAbove).toBe('G')

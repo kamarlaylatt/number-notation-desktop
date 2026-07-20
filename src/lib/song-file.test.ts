@@ -160,11 +160,27 @@ describe("parseSongFile", () => {
       notes: [{ chord: { note: "4" } }],
     });
     (s.data.sections[0] as unknown as { lyrics: unknown[] }).lyrics = [
-      { id: 1, text: "Give thanks", link: [1, 2, 99], anchorWordIndex: 0 },
+      { id: 1, text: "Give thanks", link: [1, 2, 99], chordWordIndices: { 0: 0, 1: 2 } },
     ];
     const parsed = parseSongFile(wrapped({ structure: s }));
     expect(parsed.structure.data.sections[0].lyrics).toEqual([
-      { id: 1, text: "Give thanks", link: [1, 2], anchorWordIndex: 0 },
+      { id: 1, text: "Give thanks", link: [1, 2], chordWordIndices: { 0: 0, 1: 2 } },
+    ]);
+  });
+
+  it("drops malformed chordWordIndices entries but keeps valid ones", () => {
+    const s = sampleStructure();
+    (s.data.sections[0] as unknown as { lyrics: unknown[] }).lyrics = [
+      {
+        id: 1,
+        text: "Give thanks",
+        link: [1],
+        chordWordIndices: { 0: 2, "-1": 5, abc: 3, 2: -1, 3: "nope" },
+      },
+    ];
+    const parsed = parseSongFile(wrapped({ structure: s }));
+    expect(parsed.structure.data.sections[0].lyrics).toEqual([
+      { id: 1, text: "Give thanks", link: [1], chordWordIndices: { 0: 2 } },
     ]);
   });
 

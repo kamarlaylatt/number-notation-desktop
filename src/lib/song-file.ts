@@ -105,6 +105,26 @@ function sanitizeLyricLink(value: unknown, barIds: Set<number>): number[] | unde
   return link.length ? link : undefined;
 }
 
+/** Keep only entries whose chord index and word index are both
+ *  non-negative integers; drop the map entirely if nothing survives. */
+function sanitizeChordWordIndices(value: unknown): Record<number, number> | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const result: Record<number, number> = {};
+  for (const [key, wordIndex] of Object.entries(value as Record<string, unknown>)) {
+    const chordIndex = Number(key);
+    if (
+      Number.isInteger(chordIndex) &&
+      chordIndex >= 0 &&
+      typeof wordIndex === "number" &&
+      Number.isInteger(wordIndex) &&
+      wordIndex >= 0
+    ) {
+      result[chordIndex] = wordIndex;
+    }
+  }
+  return Object.keys(result).length ? result : undefined;
+}
+
 function sanitizeLyricLine(value: unknown, barIds: Set<number>): LyricLine | null {
   if (!value || typeof value !== "object") return null;
   const l = value as Partial<LyricLine>;
@@ -113,9 +133,8 @@ function sanitizeLyricLine(value: unknown, barIds: Set<number>): LyricLine | nul
   const link = sanitizeLyricLink(l.link, barIds);
   if (link) {
     line.link = link;
-    if (typeof l.anchorWordIndex === "number" && l.anchorWordIndex >= 0) {
-      line.anchorWordIndex = Math.floor(l.anchorWordIndex);
-    }
+    const chordWordIndices = sanitizeChordWordIndices(l.chordWordIndices);
+    if (chordWordIndices) line.chordWordIndices = chordWordIndices;
   }
   return line;
 }

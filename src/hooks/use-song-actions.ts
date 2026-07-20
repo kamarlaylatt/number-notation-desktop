@@ -30,7 +30,7 @@ export interface SectionActions {
   reorderLyricLine: (id: number, fromIndex: number, toIndex: number) => void;
   linkLyricLine: (id: number, lineId: number, link: number[]) => void;
   unlinkLyricLine: (id: number, lineId: number) => void;
-  updateLyricAnchor: (id: number, lineId: number, wordIndex: number) => void;
+  setLyricChordWord: (id: number, lineId: number, chordIndex: number, wordIndex: number) => void;
 }
 
 /**
@@ -122,8 +122,11 @@ export function useSongActions() {
         const lyrics = s.lyrics.map((line) => {
           if (!line.link || !line.link.includes(removedId)) return line;
           const link = line.link.filter((id) => id !== removedId);
-          if (link.length) return { ...line, link };
-          const { link: _drop, anchorWordIndex: _dropAnchor, ...rest } = line;
+          // The removed bar shifts every other bar's position in the chord
+          // sequence, so any chordWordIndices mapping is now stale — drop it
+          // rather than risk a chord landing on the wrong word.
+          if (link.length) return { ...line, link, chordWordIndices: undefined };
+          const { link: _drop, chordWordIndices: _dropIndices, ...rest } = line;
           return rest;
         });
         return { ...s, bars, lyrics };
@@ -250,7 +253,11 @@ export function useSongActions() {
         if (s.id !== sectionId) return s;
         return {
           ...s,
-          lyrics: s.lyrics.map((line) => (line.id === lineId ? { ...line, link } : line)),
+          // Which bars are linked changes the chord sequence, so any
+          // existing per-chord word assignments no longer apply.
+          lyrics: s.lyrics.map((line) =>
+            line.id === lineId ? { ...line, link, chordWordIndices: undefined } : line
+          ),
         };
       }),
     });
@@ -264,7 +271,7 @@ export function useSongActions() {
           ...s,
           lyrics: s.lyrics.map((line) => {
             if (line.id !== lineId) return line;
-            const { link: _drop, anchorWordIndex: _dropAnchor, ...rest } = line;
+            const { link: _drop, chordWordIndices: _dropIndices, ...rest } = line;
             return rest;
           }),
         };
@@ -272,14 +279,21 @@ export function useSongActions() {
     });
   }
 
-  function updateLyricAnchor(sectionId: number, lineId: number, wordIndex: number) {
+  function setLyricChordWord(
+    sectionId: number,
+    lineId: number,
+    chordIndex: number,
+    wordIndex: number
+  ) {
     updateData({
       sections: sections.map((s) => {
         if (s.id !== sectionId) return s;
         return {
           ...s,
           lyrics: s.lyrics.map((line) =>
-            line.id === lineId ? { ...line, anchorWordIndex: wordIndex } : line
+            line.id === lineId
+              ? { ...line, chordWordIndices: { ...line.chordWordIndices, [chordIndex]: wordIndex } }
+              : line
           ),
         };
       }),
@@ -326,7 +340,7 @@ export function useSongActions() {
     reorderLyricLine,
     linkLyricLine,
     unlinkLyricLine,
-    updateLyricAnchor,
+    setLyricChordWord,
   };
 
   return {

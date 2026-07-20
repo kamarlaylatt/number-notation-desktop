@@ -117,7 +117,9 @@ export default function LyricsSectionCard({ section, musicKey, actions }: Props)
                 onRemove={() => actions.removeLyricLine(section.id, line.id)}
                 onLink={(link) => actions.linkLyricLine(section.id, line.id, link)}
                 onUnlink={() => actions.unlinkLyricLine(section.id, line.id)}
-                onUpdateAnchor={(wordIndex) => actions.updateLyricAnchor(section.id, line.id, wordIndex)}
+                onSetChordWord={(chordIndex, wordIndex) =>
+                  actions.setLyricChordWord(section.id, line.id, chordIndex, wordIndex)
+                }
               />
             ))}
           </SortableContext>

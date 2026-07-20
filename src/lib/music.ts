@@ -30,11 +30,13 @@ export interface LyricLine {
    *  order follows the bars' actual position in section.bars, not the
    *  order ids were added to this array. */
   link?: number[]
-  /** Word index (0-based, into lyricWords(text)) that the first linked
-   *  bar's chord sits above in "Clean L" mode. Subsequent linked bars
-   *  anchor at the next words in order. Defaults to 0. Only meaningful
-   *  when `link` is set. */
-  anchorWordIndex?: number
+  /** For "Clean L" mode: maps a chord's position in the linked-bars' chord
+   *  sequence (0-based, rests excluded, song order) to the word index (into
+   *  lyricWords(text)) it should sit above. A chord with no entry here
+   *  defaults to sitting above the word at its own sequence position (chord
+   *  0 → word 0, chord 1 → word 1, ...). Reset whenever `link` changes,
+   *  since the chord sequence it indexes into shifts. */
+  chordWordIndices?: Record<number, number>
 }
 
 export interface Section {
@@ -231,19 +233,19 @@ export interface CleanLyricLine {
 
 /**
  * "Clean L" rendering: every chord change across the linked bars (in section
- * order, beat order, skipping rests) gets its own word, positioned at
- * anchorWordIndex + i for the i-th chord — not just one chord per bar, so a
- * bar with multiple chord changes (e.g. "G - Em -") surfaces both. Words
- * beyond the line's length are simply not annotated — no wrapping/overflow.
+ * order, beat order, skipping rests) gets its own word — not just one chord
+ * per bar, so a bar with multiple chord changes (e.g. "G - Em -") surfaces
+ * both. Each chord's word is `line.chordWordIndices[chordIndex]` if set,
+ * else its own sequence position (chord 0 → word 0, chord 1 → word 1, ...).
+ * Words beyond the line's length are simply not annotated — no wrapping.
  */
 export function renderCleanLyricLine(line: LyricLine, bars: RenderedBar[]): CleanLyricLine {
   const words = lyricWords(line.text)
   const linkedBars = barsForLink(line.link, bars)
   const chords = linkedBars.flatMap((bar) => bar.chords.filter((c) => c !== '-'))
-  const anchor = line.anchorWordIndex ?? 0
   const chordByWordIndex = new Map<number, string>()
   chords.forEach((chord, i) => {
-    const wordIndex = anchor + i
+    const wordIndex = line.chordWordIndices?.[i] ?? i
     if (wordIndex >= 0 && wordIndex < words.length) {
       chordByWordIndex.set(wordIndex, chord)
     }
@@ -251,6 +253,18 @@ export function renderCleanLyricLine(line: LyricLine, bars: RenderedBar[]): Clea
   return {
     words: words.map((word, i) => ({ word, chordAbove: chordByWordIndex.get(i) ?? null })),
   }
+}
+
+/** Chord symbols (rests excluded) across a link's bars, in the bars' actual
+ *  song order — the exact sequence `chordWordIndices` indexes into. Used by
+ *  the bar-link picker UI to show/assign per-chord word placement. */
+export function linkedChords(sectionBars: Bar[], link: number[] | undefined, key: string): string[] {
+  if (!link || link.length === 0) return []
+  const linkSet = new Set(link)
+  return sectionBars
+    .filter((b) => linkSet.has(b.id))
+    .flatMap((b) => b.notes.map((n) => renderChord(n.chord, key)))
+    .filter((c) => c !== '-')
 }
 
 export function renderLyricsOnly(
@@ -307,7 +321,9 @@ export function cloneSection(section: Section, id: number): Section {
       id: i + 1,
       text: line.text,
       ...(link && link.length ? { link } : {}),
-      ...(line.anchorWordIndex !== undefined ? { anchorWordIndex: line.anchorWordIndex } : {}),
+      ...(link && link.length && line.chordWordIndices
+        ? { chordWordIndices: { ...line.chordWordIndices } }
+        : {}),
     }
   })
   return { id, name: `${section.name} copy`, bars, lyrics }
