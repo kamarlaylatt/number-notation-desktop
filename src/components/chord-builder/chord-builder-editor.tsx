@@ -93,6 +93,7 @@ export function ChordBuilderEditor() {
             <LyricsList
               sections={song.sections}
               actions={song.sectionActions}
+              onAddSection={song.addSection}
               onGoToEdit={() => setTab("edit")}
             />
           </div>
