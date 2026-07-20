@@ -122,8 +122,10 @@ function sanitizeLyricLine(value: unknown, barIds: Set<number>): LyricLine | nul
 
 /** Clamp scalar fields to known-good values without rejecting the file.
  *  Bars without a valid/unique id (pre-lyrics files) are re-indexed 1..N in
- *  array order — safe because such files have no lyric links to preserve. */
-function normalizeStructure(structure: MusicStructure): MusicStructure {
+ *  array order — safe because such files have no lyric links to preserve.
+ *  Exported so the persisted editor draft (which bypasses parseSongFile) can
+ *  be normalized on rehydration too — see store/editor-store.ts. */
+export function normalizeStructure(structure: MusicStructure): MusicStructure {
   const { data } = structure;
   const sections: Section[] = data.sections.map((s) => {
     const rawBars = s.bars as (Partial<Bar> | undefined)[];

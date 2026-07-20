@@ -183,7 +183,7 @@ export function renderArrangement(structure: MusicStructure): RenderedSection[] 
       prevTs = ts
       return { tsLabel, chords: bar.notes.map((n) => renderChord(n.chord, key)), barId: bar.id }
     })
-    const lyricLines: RenderedLyricLine[] = section.lyrics.map((line) => {
+    const lyricLines: RenderedLyricLine[] = (section.lyrics ?? []).map((line) => {
       const linkedBars = barsForLink(line.link, bars)
       return {
         text: line.text,

@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { type MusicStructure, emptyStructure } from "@/lib/music";
-import { serializeSongFile } from "@/lib/song-file";
+import { normalizeStructure, serializeSongFile } from "@/lib/song-file";
 
 const BLANK_SNAPSHOT = serializeSongFile("", 120, emptyStructure());
 
@@ -48,6 +48,18 @@ export const useEditorStore = create<EditorState>()(
           savedSnapshot: BLANK_SNAPSHOT,
         }),
     }),
-    { name: "chord-editor-draft" }
+    {
+      name: "chord-editor-draft",
+      // Drafts persisted before a data-model change (e.g. before lyrics
+      // existed) lack newer fields on `structure` — normalize on every
+      // rehydration so the app never trusts a stale on-disk shape.
+      merge: (persisted, current) => {
+        const state = { ...current, ...(persisted as Partial<EditorState>) };
+        if (state.structure?.data) {
+          state.structure = normalizeStructure(state.structure);
+        }
+        return state;
+      },
+    }
   )
 );
