@@ -109,7 +109,15 @@ export function ChordBuilderEditor() {
       </div>
 
       <div className={cn("flex-1 py-4", tab !== "lyrics" && "hidden")}>
-        <div className="mx-auto max-w-lg px-4">
+        <div className="mx-auto max-w-lg px-4 space-y-4">
+          <ArrangementStrip
+            arrangement={song.arrangement}
+            sections={song.sections}
+            sectionById={song.sectionById}
+            onAdd={song.addToArrangement}
+            onRemove={song.removeFromArrangement}
+            onReorder={song.reorderArrangement}
+          />
           <LyricsList
             sections={song.sections}
             musicKey={song.key}
