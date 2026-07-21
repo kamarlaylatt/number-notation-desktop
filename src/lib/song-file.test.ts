@@ -4,6 +4,7 @@ import { emptyStructure, type MusicStructure, type Section } from "@/lib/music";
 import {
   DEFAULT_TEMPO,
   MAX_SONG_FILE_BYTES,
+  MAX_STYLE_LENGTH,
   MAX_TITLE_LENGTH,
   TEMPO_MAX,
   TEMPO_MIN,
@@ -39,6 +40,7 @@ function wrapped(overrides: Record<string, unknown> = {}): string {
     version: 1,
     title: "Test Song",
     tempo: 120,
+    style: "Pop",
     structure: sampleStructure(),
     ...overrides,
   });
@@ -47,9 +49,10 @@ function wrapped(overrides: Record<string, unknown> = {}): string {
 describe("parseSongFile", () => {
   it("round-trips serializeSongFile output", () => {
     const structure = sampleStructure();
-    const parsed = parseSongFile(serializeSongFile("My Song", 90, structure));
+    const parsed = parseSongFile(serializeSongFile("My Song", 90, "Rock", structure));
     expect(parsed.title).toBe("My Song");
     expect(parsed.tempo).toBe(90);
+    expect(parsed.style).toBe("Rock");
     expect(parsed.structure).toEqual(structure);
   });
 
@@ -57,6 +60,7 @@ describe("parseSongFile", () => {
     const parsed = parseSongFile(JSON.stringify(sampleStructure()));
     expect(parsed.title).toBe("");
     expect(parsed.tempo).toBe(DEFAULT_TEMPO);
+    expect(parsed.style).toBe("");
     expect(parsed.structure.data.sections).toHaveLength(1);
   });
 
@@ -83,6 +87,11 @@ describe("parseSongFile", () => {
   it("truncates overlong titles", () => {
     const parsed = parseSongFile(wrapped({ title: "x".repeat(MAX_TITLE_LENGTH + 50) }));
     expect(parsed.title).toHaveLength(MAX_TITLE_LENGTH);
+  });
+
+  it("truncates overlong styles", () => {
+    const parsed = parseSongFile(wrapped({ style: "x".repeat(MAX_STYLE_LENGTH + 50) }));
+    expect(parsed.style).toHaveLength(MAX_STYLE_LENGTH);
   });
 
   it("falls back to C for unknown keys and keeps valid ones", () => {

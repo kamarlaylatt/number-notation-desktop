@@ -17,11 +17,13 @@ import { useEditorStore } from "@/store/editor-store";
 export function useSongFileIo() {
   const title = useEditorStore((s) => s.title);
   const tempo = useEditorStore((s) => s.tempo);
+  const style = useEditorStore((s) => s.style);
   const structure = useEditorStore((s) => s.structure);
   const currentFilePath = useEditorStore((s) => s.currentFilePath);
   const savedSnapshot = useEditorStore((s) => s.savedSnapshot);
   const setTitle = useEditorStore((s) => s.setTitle);
   const setTempo = useEditorStore((s) => s.setTempo);
+  const setStyle = useEditorStore((s) => s.setStyle);
   const setStructure = useEditorStore((s) => s.setStructure);
   const setNextSectionId = useEditorStore((s) => s.setNextSectionId);
   const setCurrentFilePath = useEditorStore((s) => s.setCurrentFilePath);
@@ -30,8 +32,8 @@ export function useSongFileIo() {
 
   const baseName = title.trim() || "song";
   const isDirty = useMemo(
-    () => serializeSongFile(title, tempo, structure) !== savedSnapshot,
-    [title, tempo, structure, savedSnapshot]
+    () => serializeSongFile(title, tempo, style, structure) !== savedSnapshot,
+    [title, tempo, style, structure, savedSnapshot]
   );
 
   function rememberRecent(path: string) {
@@ -39,7 +41,7 @@ export function useSongFileIo() {
   }
 
   async function writeSongTo(path: string) {
-    const snapshot = serializeSongFile(title, tempo, structure);
+    const snapshot = serializeSongFile(title, tempo, style, structure);
     await writeTextFile(path, snapshot);
     setCurrentFilePath(path);
     setSavedSnapshot(snapshot);
@@ -97,7 +99,7 @@ export function useSongFileIo() {
         filters: [{ name: "PDF", extensions: ["pdf"] }],
       });
       if (!path) return; // user cancelled
-      await writeFile(path, buildSongPdf(title, structure, mode));
+      await writeFile(path, buildSongPdf(title, style, structure, mode));
       toast.success("PDF exported");
     } catch (err) {
       toast.error(`Could not export PDF: ${String(err)}`);
@@ -124,10 +126,13 @@ export function useSongFileIo() {
       const parsed = parseSongFile(text);
       setTitle(parsed.title);
       setTempo(parsed.tempo);
+      setStyle(parsed.style);
       setStructure(parsed.structure);
       setNextSectionId(nextIdFor(parsed.structure));
       setCurrentFilePath(path);
-      setSavedSnapshot(serializeSongFile(parsed.title, parsed.tempo, parsed.structure));
+      setSavedSnapshot(
+        serializeSongFile(parsed.title, parsed.tempo, parsed.style, parsed.structure)
+      );
       rememberRecent(path);
       toast.success("Song opened");
     } catch (err) {

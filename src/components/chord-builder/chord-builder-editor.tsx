@@ -20,6 +20,8 @@ import { cn } from "@/lib/utils";
 export function ChordBuilderEditor() {
   const title = useEditorStore((s) => s.title);
   const setTitle = useEditorStore((s) => s.setTitle);
+  const style = useEditorStore((s) => s.style);
+  const setStyle = useEditorStore((s) => s.setStyle);
   const structure = useEditorStore((s) => s.structure);
 
   const [tab, setTab] = useState<EditorTab>("preview");
@@ -77,6 +79,8 @@ export function ChordBuilderEditor() {
         onTranspose={song.transpose}
         defaultTimeSig={song.defaultTimeSig}
         onDefaultTimeSigChange={song.setDefaultTimeSig}
+        style={style}
+        onStyleChange={setStyle}
         onSave={fileIo.saveJson}
         onNew={guardedNew}
         onOpen={guardedOpen}

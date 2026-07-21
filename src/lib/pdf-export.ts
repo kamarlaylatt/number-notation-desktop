@@ -15,6 +15,7 @@ const BODY_FONT_SIZE = 11;
 
 export function buildSongPdf(
   title: string,
+  style: string,
   structure: MusicStructure,
   mode: PreviewMode = "chords",
 ): Uint8Array {
@@ -61,7 +62,9 @@ export function buildSongPdf(
   doc.setFont("helvetica", "normal");
   doc.setFontSize(11);
   ensureSpace(LINE_HEIGHT);
-  doc.text(`Key: ${key}    Time: ${defaultTimeSig[0]}/${defaultTimeSig[1]}`, PAGE_MARGIN, y);
+  const headerParts = [`Key: ${key}`, `Time: ${defaultTimeSig[0]}/${defaultTimeSig[1]}`];
+  if (style.trim()) headerParts.push(`Style: ${style.trim()}`);
+  doc.text(headerParts.join("    "), PAGE_MARGIN, y);
   y += LINE_HEIGHT + SECTION_GAP;
 
   if (arrangement.length === 0) {

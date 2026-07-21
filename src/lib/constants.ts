@@ -8,6 +8,8 @@ export const TEMPO_MAX = 400;
 
 export const MAX_TITLE_LENGTH = 200;
 
+export const MAX_STYLE_LENGTH = 60;
+
 export const MAX_LYRIC_LINE_LENGTH = 500;
 
 /** Upper bound for song files we attempt to parse; real songs are a few KB. */

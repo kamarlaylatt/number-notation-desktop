@@ -28,6 +28,8 @@ interface Props {
   onTranspose: (direction: 1 | -1) => void;
   defaultTimeSig: [number, number];
   onDefaultTimeSigChange: (ts: [number, number]) => void;
+  style: string;
+  onStyleChange: (style: string) => void;
   onSave: () => void;
   onNew: () => void;
   onOpen: () => void;
@@ -46,6 +48,8 @@ export default function EditorToolbar({
   onTranspose,
   defaultTimeSig,
   onDefaultTimeSigChange,
+  style,
+  onStyleChange,
   onSave,
   onNew,
   onOpen,
@@ -153,6 +157,17 @@ export default function EditorToolbar({
               </select>
             </div>
           )}
+
+          <div className="flex items-center gap-1.5 flex-1 min-w-0">
+            <span className="text-muted-foreground">Style</span>
+            <input
+              type="text"
+              value={style}
+              onChange={(e) => onStyleChange(e.target.value)}
+              placeholder="e.g. Pop, Rock"
+              className="flex-1 min-w-0 border border-input rounded-md px-2 py-1 bg-background text-sm"
+            />
+          </div>
         </div>
 
         {/* Row 3: full-width Chord / Lyrics / Preview tab toggle */}

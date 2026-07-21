@@ -15,6 +15,7 @@ import {
   DEFAULT_TEMPO,
   MAX_LYRIC_LINE_LENGTH,
   MAX_SONG_FILE_BYTES,
+  MAX_STYLE_LENGTH,
   MAX_TITLE_LENGTH,
   TEMPO_MAX,
   TEMPO_MIN,
@@ -26,6 +27,7 @@ export interface SongFile {
   version: 1;
   title: string;
   tempo: number;
+  style: string;
   structure: MusicStructure;
 }
 
@@ -34,6 +36,7 @@ const FORMAT = "number-notation-song";
 export function serializeSongFile(
   title: string,
   tempo: number,
+  style: string,
   structure: MusicStructure
 ): string {
   const file: SongFile = {
@@ -41,6 +44,7 @@ export function serializeSongFile(
     version: 1,
     title,
     tempo,
+    style,
     structure,
   };
   return JSON.stringify(file, null, 2);
@@ -194,6 +198,7 @@ function normalizeTempo(value: unknown): number {
 export function parseSongFile(text: string): {
   title: string;
   tempo: number;
+  style: string;
   structure: MusicStructure;
 } {
   if (text.length > MAX_SONG_FILE_BYTES) {
@@ -217,13 +222,14 @@ export function parseSongFile(text: string): {
     return {
       title: typeof obj.title === "string" ? obj.title.slice(0, MAX_TITLE_LENGTH) : "",
       tempo: normalizeTempo(obj.tempo),
+      style: typeof obj.style === "string" ? obj.style.slice(0, MAX_STYLE_LENGTH) : "",
       structure: normalizeStructure(obj.structure),
     };
   }
 
   // Backward compatibility: a bare MusicStructure
   if (isMusicStructure(parsed)) {
-    return { title: "", tempo: DEFAULT_TEMPO, structure: normalizeStructure(parsed) };
+    return { title: "", tempo: DEFAULT_TEMPO, style: "", structure: normalizeStructure(parsed) };
   }
 
   throw new Error("Unrecognized song file format.");

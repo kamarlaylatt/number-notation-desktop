@@ -3,11 +3,12 @@ import { persist } from "zustand/middleware";
 import { type MusicStructure, emptyStructure } from "@/lib/music";
 import { normalizeStructure, serializeSongFile } from "@/lib/song-file";
 
-const BLANK_SNAPSHOT = serializeSongFile("", 120, emptyStructure());
+const BLANK_SNAPSHOT = serializeSongFile("", 120, "", emptyStructure());
 
 interface EditorState {
   title: string;
   tempo: number;
+  style: string;
   structure: MusicStructure;
   nextSectionId: number;
   currentFilePath: string | null;
@@ -16,6 +17,7 @@ interface EditorState {
   savedSnapshot: string;
   setTitle: (title: string) => void;
   setTempo: (tempo: number) => void;
+  setStyle: (style: string) => void;
   setStructure: (structure: MusicStructure) => void;
   setNextSectionId: (id: number) => void;
   setCurrentFilePath: (path: string | null) => void;
@@ -28,12 +30,14 @@ export const useEditorStore = create<EditorState>()(
     (set) => ({
       title: "",
       tempo: 120,
+      style: "",
       structure: emptyStructure(),
       nextSectionId: 1,
       currentFilePath: null,
       savedSnapshot: BLANK_SNAPSHOT,
       setTitle: (title) => set({ title }),
       setTempo: (tempo) => set({ tempo }),
+      setStyle: (style) => set({ style }),
       setStructure: (structure) => set({ structure }),
       setNextSectionId: (nextSectionId) => set({ nextSectionId }),
       setCurrentFilePath: (currentFilePath) => set({ currentFilePath }),
@@ -42,6 +46,7 @@ export const useEditorStore = create<EditorState>()(
         set({
           title: "",
           tempo: 120,
+          style: "",
           structure: emptyStructure(),
           nextSectionId: 1,
           currentFilePath: null,
