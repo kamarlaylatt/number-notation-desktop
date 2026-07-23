@@ -1,4 +1,5 @@
 use std::fs;
+use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
@@ -10,12 +11,91 @@ use tauri::menu::{Menu, MenuBuilder, SubmenuBuilder};
 #[cfg(desktop)]
 use tauri::{Emitter, Wry};
 
+use flate2::read::{DeflateDecoder, GzDecoder};
+use flate2::write::DeflateEncoder;
+use flate2::Compression;
 use tauri::{AppHandle, Manager, State};
 
 const MAX_RECENTS: usize = 10;
 /// Generous upper bound for stored paths (Linux PATH_MAX is 4096; Android
 /// content:// URIs are well under this).
 const MAX_PATH_LEN: usize = 4096;
+
+// ── .sn song file obfuscation ───────────────────────────────────────────────
+//
+// Not a recognized archive signature (unlike gzip/zip), so generic archive
+// tools can't auto-detect or extract it. The XOR key ships in the compiled
+// binary, so this is obfuscation against casual inspection (Notepad, "open
+// with archive manager"), not encryption against a determined attacker.
+
+/// Own magic header ("SN1\0") — deliberately not gzip's `0x1f 0x8b` or zip's
+/// `PK`, so nothing auto-recognizes this as an archive.
+const MAGIC: [u8; 4] = [0x53, 0x4e, 0x31, 0x00];
+
+/// Set at compile time from src-tauri/.env (see build.rs); falls back to a
+/// default if .env is missing (e.g. a fresh clone with no .env yet).
+const XOR_KEY: &str = match option_env!("SN_XOR_KEY") {
+    Some(k) => k,
+    None => "number-notation-default-obfuscation-key",
+};
+
+/// Keep in sync with MAX_SONG_FILE_BYTES in src/lib/constants.ts.
+const MAX_SN_FILE_BYTES: usize = 1_000_000;
+
+fn xor(bytes: &[u8]) -> Vec<u8> {
+    let key = XOR_KEY.as_bytes();
+    bytes
+        .iter()
+        .enumerate()
+        .map(|(i, b)| b ^ key[i % key.len()])
+        .collect()
+}
+
+/// JSON string -> raw-deflate -> XOR-scrambled -> custom-magic-prefixed bytes.
+#[tauri::command]
+fn encode_song_bytes(json: String) -> Vec<u8> {
+    let mut encoder = DeflateEncoder::new(Vec::new(), Compression::default());
+    // Writing to an in-memory Vec<u8> cannot fail.
+    encoder.write_all(json.as_bytes()).expect("in-memory write");
+    let compressed = encoder.finish().expect("in-memory write");
+    let scrambled = xor(&compressed);
+
+    let mut out = Vec::with_capacity(MAGIC.len() + scrambled.len());
+    out.extend_from_slice(&MAGIC);
+    out.extend_from_slice(&scrambled);
+    out
+}
+
+/// Reverse of `encode_song_bytes`. Also accepts the earlier plain-gzip `.sn`
+/// format and legacy plain-text `.json` files, detected by magic bytes rather
+/// than the file extension, so a file with any name round-trips correctly.
+#[tauri::command]
+fn decode_song_bytes(bytes: Vec<u8>) -> Result<String, String> {
+    if bytes.len() > MAX_SN_FILE_BYTES {
+        return Err("Song file is too large.".into());
+    }
+
+    if bytes.starts_with(&MAGIC) {
+        let compressed = xor(&bytes[MAGIC.len()..]);
+        let mut text = String::new();
+        DeflateDecoder::new(&compressed[..])
+            .read_to_string(&mut text)
+            .map_err(|e| format!("failed to decompress: {e}"))?;
+        return Ok(text);
+    }
+
+    // Earlier plain-gzip .sn format.
+    if bytes.len() > 1 && bytes[0] == 0x1f && bytes[1] == 0x8b {
+        let mut text = String::new();
+        GzDecoder::new(&bytes[..])
+            .read_to_string(&mut text)
+            .map_err(|e| format!("failed to decompress: {e}"))?;
+        return Ok(text);
+    }
+
+    // Legacy plain-text .json.
+    String::from_utf8(bytes).map_err(|e| format!("invalid UTF-8: {e}"))
+}
 
 struct RecentFiles(Mutex<Vec<String>>);
 
@@ -135,7 +215,11 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_clipboard_manager::init())
-        .invoke_handler(tauri::generate_handler![add_recent_file])
+        .invoke_handler(tauri::generate_handler![
+            add_recent_file,
+            encode_song_bytes,
+            decode_song_bytes
+        ])
         .setup(|app| {
             let handle = app.handle().clone();
             let recents = load_recents(&handle);
@@ -193,4 +277,52 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod sn_format_tests {
+    use super::*;
+    use flate2::write::GzEncoder;
+
+    #[test]
+    fn round_trips_through_encode_decode() {
+        let json = r#"{"title":"My Song"}"#.to_string();
+        let bytes = encode_song_bytes(json.clone());
+        assert_eq!(decode_song_bytes(bytes).unwrap(), json);
+    }
+
+    #[test]
+    fn output_starts_with_the_custom_magic_and_hides_the_plaintext() {
+        let bytes = encode_song_bytes(r#"{"title":"My Song"}"#.to_string());
+        assert!(bytes.starts_with(&MAGIC));
+        // Not gzip/zip's own magic — a generic archive tool won't recognize it.
+        assert_ne!(&bytes[..2], &[0x1f, 0x8b]);
+        assert_ne!(&bytes[..2], b"PK");
+        // The scrambled bytes must not contain the plaintext title.
+        assert!(!bytes.windows(7).any(|w| w == b"My Song"));
+    }
+
+    #[test]
+    fn reads_the_earlier_plain_gzip_sn_format() {
+        let json = r#"{"title":"Old Song"}"#;
+        let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
+        encoder.write_all(json.as_bytes()).unwrap();
+        let gz_bytes = encoder.finish().unwrap();
+        assert_eq!(decode_song_bytes(gz_bytes).unwrap(), json);
+    }
+
+    #[test]
+    fn reads_legacy_plain_text_json() {
+        let json = r#"{"title":"Legacy"}"#;
+        assert_eq!(decode_song_bytes(json.as_bytes().to_vec()).unwrap(), json);
+    }
+
+    #[test]
+    fn rejects_oversized_input_before_decompressing() {
+        let too_big = vec![0u8; MAX_SN_FILE_BYTES + 1];
+        assert_eq!(
+            decode_song_bytes(too_big).unwrap_err(),
+            "Song file is too large."
+        );
+    }
 }

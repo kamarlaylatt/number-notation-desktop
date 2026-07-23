@@ -1964,6 +1964,7 @@ dependencies = [
 name = "number-notation-desktop"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "serde",
  "serde_json",
  "tauri",

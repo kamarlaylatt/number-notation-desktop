@@ -1,12 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { strToU8 } from "fflate";
-import {
-  decodeSongFile,
-  encodeSongFile,
-  nextIdFor,
-  parseSongFile,
-  serializeSongFile,
-} from "@/lib/song-file";
+import { nextIdFor, parseSongFile, serializeSongFile } from "@/lib/song-file";
 import { emptyStructure, type MusicStructure, type Section } from "@/lib/music";
 import {
   DEFAULT_TEMPO,
@@ -212,45 +205,10 @@ describe("parseSongFile", () => {
   });
 });
 
-describe("encodeSongFile / decodeSongFile", () => {
-  it("round-trips through the compressed .sn format", () => {
-    const structure = sampleStructure();
-    const bytes = encodeSongFile("My Song", 90, "Rock", structure);
-    const parsed = decodeSongFile(bytes);
-    expect(parsed.title).toBe("My Song");
-    expect(parsed.tempo).toBe(90);
-    expect(parsed.style).toBe("Rock");
-    expect(parsed.structure).toEqual(structure);
-  });
-
-  it("produces gzip-compressed binary, not readable text", () => {
-    const bytes = encodeSongFile("My Song", 90, "Rock", sampleStructure());
-    // gzip magic bytes
-    expect(bytes[0]).toBe(0x1f);
-    expect(bytes[1]).toBe(0x8b);
-    // the plaintext title must not appear verbatim in the compressed bytes
-    expect(new TextDecoder().decode(bytes)).not.toContain("My Song");
-  });
-
-  it("still reads legacy uncompressed JSON bytes (backward compat)", () => {
-    const legacy = strToU8(serializeSongFile("Old Song", 100, "Folk", sampleStructure()));
-    const parsed = decodeSongFile(legacy);
-    expect(parsed.title).toBe("Old Song");
-    expect(parsed.style).toBe("Folk");
-  });
-
-  it("reads a bare (legacy) MusicStructure JSON", () => {
-    const legacy = strToU8(JSON.stringify(sampleStructure()));
-    const parsed = decodeSongFile(legacy);
-    expect(parsed.title).toBe("");
-    expect(parsed.structure.data.sections).toHaveLength(1);
-  });
-
-  it("rejects oversized input before decompressing", () => {
-    const tooBig = new Uint8Array(MAX_SONG_FILE_BYTES + 1);
-    expect(() => decodeSongFile(tooBig)).toThrow("Song file is too large.");
-  });
-});
+// encodeSongFile/decodeSongFile now call into Rust (src-tauri/src/lib.rs,
+// see the `sn_format_tests` module there) since the .sn obfuscation key must
+// not appear in the frontend bundle. Round-trip/magic-byte/legacy-fallback
+// coverage lives in the Rust unit tests, run via `cargo test`.
 
 describe("nextIdFor", () => {
   it("returns 1 for an empty structure", () => {

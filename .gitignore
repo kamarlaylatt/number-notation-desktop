@@ -29,3 +29,8 @@ keystore.properties
 key.properties
 *.jks
 *.keystore
+
+# Build-time secrets (e.g. src-tauri/.env — baked into the binary via
+# build.rs, never shipped as a file, never committed)
+.env
+.env.*

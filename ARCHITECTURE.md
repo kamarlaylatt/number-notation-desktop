@@ -2,7 +2,8 @@
 
 A cross-platform (desktop + Android) chord-chart editor built on Tauri 2. Songs
 are written in number notation (scale degrees) or any major key, arranged from
-reusable sections, and exported to JSON files, PDF, or plain text.
+reusable sections, and saved to a proprietary `.sn` file or exported to PDF or
+plain text.
 
 ## Tech stack
 
@@ -12,8 +13,9 @@ reusable sections, and exported to JSON files, PDF, or plain text.
 | State | Zustand (persisted to localStorage) |
 | Drag & drop | @dnd-kit |
 | PDF | jsPDF |
-| Shell | Tauri 2 (Rust) with plugins: `dialog`, `fs`, `clipboard-manager` |
-| Build | Vite 7; Vitest for tests; ESLint (flat config) |
+| Shell | Tauri 2 (Rust) with plugins: `dialog`, `fs`, `clipboard-manager`; native window menu on desktop, `tauri android` for Android |
+| Song file compression | `flate2` (Rust) — raw deflate, no npm equivalent needed since it never runs in the frontend |
+| Build | Vite 7; Vitest for tests (frontend) + `cargo test` (Rust); ESLint (flat config) |
 
 ## Directory layout
 
@@ -21,7 +23,9 @@ reusable sections, and exported to JSON files, PDF, or plain text.
 src/
   lib/          Pure domain logic — no React, no Tauri. Fully unit-tested.
     music.ts        Data model, key/degree math, arrangement rendering
-    song-file.ts    On-disk format: serialize + validating/normalizing parser
+    song-file.ts    On-disk JSON shape: serialize + validating/normalizing
+                     parser, plus thin async wrappers that invoke the Rust
+                     .sn encode/decode commands (see below)
     pdf-export.ts   jsPDF layout on top of renderArrangement()
     constants.ts    Shared limits and UI timing constants
   hooks/        Glue between the store, Tauri APIs and components
@@ -34,8 +38,12 @@ src/
     chord-builder/  Editor UI (toolbar, section list/cards, picker sheet, preview)
     ui/             Generic primitives (button, dialogs, dropdown)
   styles/       Vendored shadcn Tailwind variants (the CLI is not a dependency)
-src-tauri/      Rust shell: recents state + native menu, config, capabilities
-  gen/android/  Generated Android project (committed; contains manual tweaks)
+src-tauri/      Rust shell: recents state, native menu (desktop-only), .sn
+                encode/decode commands, config, capabilities
+  build.rs      Also loads src-tauri/.env (gitignored) and bakes SN_XOR_KEY
+                into the binary via `cargo:rustc-env` — see On-disk format
+  gen/android/  Generated Android project (committed; contains manual tweaks —
+                see Android platform support)
 ```
 
 **Dependency rule:** `lib` imports nothing from `hooks`/`components`; `hooks`
@@ -57,11 +65,12 @@ Defined in [src/lib/music.ts](src/lib/music.ts):
 
 ### On-disk format
 
-[src/lib/song-file.ts](src/lib/song-file.ts) defines the wrapped format:
+The logical shape, defined in [src/lib/song-file.ts](src/lib/song-file.ts), is
+a wrapped JSON document:
 
 ```json
 { "format": "number-notation-song", "version": 1,
-  "title": "…", "tempo": 120, "structure": { …MusicStructure } }
+  "title": "…", "tempo": 120, "style": "…", "structure": { …MusicStructure } }
 ```
 
 `parseSongFile` also accepts a bare `MusicStructure` for backward
@@ -72,10 +81,44 @@ clamped to `TEMPO_MIN..TEMPO_MAX`, titles truncated, unknown keys fall back to
 without a matching section are dropped. Structural failures throw with a
 user-readable message that the open flow shows in a toast.
 
+**What actually gets written to disk is not that JSON.** The `.sn` file is a
+proprietary binary container so it isn't readable in a text editor and won't
+auto-extract in a generic archive tool (gzip/zip have well-known magic bytes
+that tools auto-detect; this format deliberately doesn't):
+
+```
+["SN1\0" magic] + [XOR-scrambled raw-deflate-compressed JSON]
+```
+
+This is **obfuscation, not encryption** — casual/generic-tool inspection is
+the threat model, not a motivated reverse-engineer. The transform (and the
+XOR key) live entirely in Rust —
+[`encode_song_bytes`/`decode_song_bytes`](src-tauri/src/lib.rs) — so the key
+never appears in the frontend bundle, which is otherwise trivially readable.
+`src/lib/song-file.ts`'s `encodeSongFile`/`decodeSongFile` are just async
+`invoke()` wrappers around these; `serializeSongFile`/`parseSongFile` (the
+JSON shape/validation layer) are unchanged and still run in TypeScript.
+
+The key itself is set via `src-tauri/.env` (gitignored — see
+[build.rs](src-tauri/build.rs)) as `SN_XOR_KEY`, baked into the compiled
+binary at build time via `option_env!("SN_XOR_KEY")` with a fallback default
+if `.env` is missing. Changing it only requires updating `.env` and
+rebuilding — no code change.
+
+`decode_song_bytes` falls back through three formats, detected by magic bytes
+rather than file extension, so any file opens regardless of its name:
+1. Current format (`SN1\0` magic).
+2. An earlier plain-gzip `.sn` (shipped briefly before the custom format).
+3. Legacy plain-text `.json` (pre-`.sn`).
+
+Round-trip, magic-byte, and fallback coverage is in Rust (`cargo test`, see
+the `sn_format_tests` module in `lib.rs`) rather than the frontend Vitest
+suite, since the logic itself now lives in Rust.
+
 ## State management
 
 One Zustand store ([src/store/editor-store.ts](src/store/editor-store.ts))
-holds the draft: `title`, `tempo`, `structure`, `nextSectionId`,
+holds the draft: `title`, `tempo`, `style`, `structure`, `nextSectionId`,
 `currentFilePath`, `savedSnapshot`. It is persisted to localStorage
 (`chord-editor-draft`), so an unsaved draft survives restarts.
 
@@ -109,7 +152,7 @@ All native calls live in [src/hooks/use-song-file-io.ts](src/hooks/use-song-file
   [capabilities/default.json](src-tauri/capabilities/default.json) carry no
   scope entries, so they only work on paths the **dialog plugin grants at pick
   time**. The app can never touch a file the user didn't choose.
-- **Smart save:** `saveJson` writes silently to `currentFilePath` when known;
+- **Smart save:** `saveSong` writes silently to `currentFilePath` when known;
   if that write fails (e.g. an expired Android `content://` grant), it clears
   the path and falls back to Save As. This is a known platform limitation —
   dialog grants don't always persist across sessions.
@@ -124,6 +167,37 @@ All native calls live in [src/hooks/use-song-file-io.ts](src/hooks/use-song-file
 - **Unsaved-changes guard:** `withGuard(action)` resolves a promise from the
   dialog (`save` / `discard` / `cancel`); `save` runs the smart save and only
   proceeds if it succeeded.
+- **`.sn` encode/decode:** `writeSongTo`/`loadSongFromPath` call
+  `encodeSongFile`/`decodeSongFile` (async — they `invoke` the Rust commands),
+  then `writeFile`/`readFile` (binary) move the bytes to/from disk. See
+  On-disk format above.
+
+## Android platform support
+
+Added via `tauri android init` (`src-tauri/gen/android/`, committed). A few
+things only matter on mobile:
+
+- **No native menu bar.** `tauri::menu`/`app.set_menu`/`on_menu_event` are
+  gated behind `#[cfg(desktop)]` in `lib.rs` — Android/iOS have no equivalent
+  UI surface, so the whole block (menu construction + event dispatch) is
+  compiled out there. `RecentFiles` state and `recents.json` persistence stay
+  cross-platform since they're plain file I/O with no menu dependency.
+- **Toolbar parity:** because the File menu doesn't exist on mobile, every
+  menu action (New, Open, Save, Export PDF) also has a toolbar button wired to
+  the same handler, so nothing is menu-only.
+- **Manual tweaks in `gen/android/`** (survive regeneration only if reapplied
+  by hand):
+  - `MainActivity.kt` — does **not** call `enableEdgeToEdge()`. The default
+    Tauri template does, which draws the WebView under the status bar with
+    nothing to compensate, pushing the toolbar flush against it.
+  - `app/build.gradle.kts` — adds a `release` `signingConfig` that reads
+    `gen/android/keystore.properties` (gitignored; created locally, never
+    committed) for Play Store-ready signed builds.
+- **Storage Access Framework quirks:** Android's file picker returns
+  `content://` URIs, not paths. `@tauri-apps/plugin-fs` resolves these
+  transparently for read/write, but a write grant on a previously-opened URI
+  can expire (especially for files under Downloads) — this is exactly what
+  the smart-save fallback above handles.
 
 ## Security
 
@@ -139,6 +213,16 @@ All native calls live in [src/hooks/use-song-file-io.ts](src/hooks/use-song-file
   re-validates its argument in Rust (it is callable by any frontend code).
 - **Signing secrets** (`keystore.properties`, `*.jks`) are gitignored at the
   repo root and in `gen/android/`.
+- **`.sn` obfuscation is not encryption.** The XOR key (`SN_XOR_KEY`, set via
+  `src-tauri/.env`, gitignored) is baked into the compiled binary at build
+  time and ships with every install — a motivated reverse-engineer can
+  extract it from the binary. The threat model is casual inspection (a text
+  editor, "open with archive manager") and preventing generic tools from
+  auto-recognizing the file, not defending against a determined attacker. If
+  genuine secrecy is ever needed, that requires user-supplied password-based
+  encryption instead (a deliberate, discussed-and-deferred tradeoff — real
+  encryption means a forgotten password permanently loses the file, which
+  doesn't fit a casual song-notation format).
 
 ## Testing & tooling
 
@@ -147,7 +231,10 @@ All native calls live in [src/hooks/use-song-file-io.ts](src/hooks/use-song-file
   when the format intentionally changes.
 - `npm run lint` — ESLint flat config (ts-eslint + react-hooks).
 - `npm run typecheck` / `npm run build` — strict TS.
-- Rust: `cargo check` / `cargo clippy` in `src-tauri/`.
+- Rust: `cargo check` / `cargo clippy` in `src-tauri/`; `cargo test` covers
+  the `.sn` encode/decode round-trip and legacy-format fallbacks
+  (`sn_format_tests` module in `lib.rs`) — this logic isn't reachable from the
+  frontend Vitest suite since it now lives entirely in Rust.
 
 ## Conventions & future work
 

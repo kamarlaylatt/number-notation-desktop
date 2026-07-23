@@ -46,9 +46,10 @@ export function useSongFileIo() {
   }
 
   async function writeSongTo(path: string) {
-    // Keep the uncompressed JSON string for dirty-tracking; write gzip bytes.
+    // Keep the plain JSON string for dirty-tracking; the .sn bytes are
+    // compressed + obfuscated on disk.
     const snapshot = serializeSongFile(title, tempo, style, structure);
-    await writeFile(path, encodeSongFile(title, tempo, style, structure));
+    await writeFile(path, await encodeSongFile(title, tempo, style, structure));
     setCurrentFilePath(path);
     setSavedSnapshot(snapshot);
     rememberRecent(path);
@@ -129,7 +130,7 @@ export function useSongFileIo() {
   async function loadSongFromPath(path: string) {
     try {
       const bytes = await readFile(path);
-      const parsed = decodeSongFile(bytes);
+      const parsed = await decodeSongFile(bytes);
       setTitle(parsed.title);
       setTempo(parsed.tempo);
       setStyle(parsed.style);

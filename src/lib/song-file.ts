@@ -1,4 +1,4 @@
-import { gzipSync, gunzipSync, strToU8, strFromU8 } from "fflate";
+import { invoke } from "@tauri-apps/api/core";
 import {
   DEGREES,
   KEY_OPTIONS,
@@ -249,35 +249,37 @@ export function nextIdFor(structure: MusicStructure): number {
 }
 
 /**
- * Encode a song into the on-disk `.sn` format: the JSON produced by
- * {@link serializeSongFile}, gzip-compressed. The result is binary, so the
- * file is not human-readable in a text editor (obfuscation, not encryption).
+ * Encode a song into the on-disk `.sn` format. The actual compression +
+ * obfuscation (custom magic header, XOR scramble, raw deflate) happens in
+ * Rust — see `encode_song_bytes` in src-tauri/src/lib.rs — so the key never
+ * appears in the frontend bundle. The result is binary and doesn't match any
+ * standard archive format, so it's not readable in a text editor and won't
+ * auto-extract in a generic archive tool (obfuscation, not encryption).
  */
-export function encodeSongFile(
+export async function encodeSongFile(
   title: string,
   tempo: number,
   style: string,
   structure: MusicStructure
-): Uint8Array {
-  return gzipSync(strToU8(serializeSongFile(title, tempo, style, structure)));
+): Promise<Uint8Array> {
+  const json = serializeSongFile(title, tempo, style, structure);
+  const bytes = await invoke<number[]>("encode_song_bytes", { json });
+  return new Uint8Array(bytes);
 }
 
 /**
- * Decode on-disk song bytes back into a validated song. Handles both the
- * gzip-compressed `.sn` format and legacy uncompressed `.json` files —
- * detected by the gzip magic bytes rather than the extension, so a file with
- * any name round-trips correctly.
+ * Decode on-disk song bytes back into a validated song (see
+ * `decode_song_bytes` in src-tauri/src/lib.rs). Handles the current `.sn`
+ * format, the earlier plain-gzip `.sn` format, and legacy uncompressed
+ * `.json` files — detected by magic bytes rather than the file extension, so
+ * a file with any name round-trips correctly.
  */
-export function decodeSongFile(bytes: Uint8Array): {
+export async function decodeSongFile(bytes: Uint8Array): Promise<{
   title: string;
   tempo: number;
   style: string;
   structure: MusicStructure;
-} {
-  if (bytes.length > MAX_SONG_FILE_BYTES) {
-    throw new Error("Song file is too large.");
-  }
-  const isGzip = bytes.length > 1 && bytes[0] === 0x1f && bytes[1] === 0x8b;
-  const text = strFromU8(isGzip ? gunzipSync(bytes) : bytes);
+}> {
+  const text = await invoke<string>("decode_song_bytes", { bytes: Array.from(bytes) });
   return parseSongFile(text);
 }
