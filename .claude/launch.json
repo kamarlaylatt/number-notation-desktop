@@ -10,8 +10,8 @@
     {
       "name": "dev-preview",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["vite", "--port", "5183", "--strictPort"],
-      "port": 5183
+      "runtimeArgs": ["vite", "--port", "5184", "--strictPort=false"],
+      "port": 5184
     }
   ]
 }

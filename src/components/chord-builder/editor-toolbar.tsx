@@ -68,15 +68,13 @@ export default function EditorToolbar({
             placeholder="Untitled song"
             className="flex-1 min-w-0 bg-transparent text-base font-semibold placeholder:text-muted-foreground outline-none"
           />
-          {tab !== "preview" && (
-            <button
-              onClick={onSave}
-              title="Save"
-              className="text-sm p-1.5 rounded-md border border-border hover:bg-muted transition-colors shrink-0"
-            >
-              <SaveIcon className="size-3.5" />
-            </button>
-          )}
+          <button
+            onClick={onSave}
+            title="Save"
+            className="text-sm p-1.5 rounded-md border border-border hover:bg-muted transition-colors shrink-0"
+          >
+            <SaveIcon className="size-3.5" />
+          </button>
           <DropdownMenu>
             <DropdownMenuTrigger
               title="Menu"
@@ -101,12 +99,10 @@ export default function EditorToolbar({
                 <ClipboardCopyIcon className="size-3.5" />
                 Copy text
               </DropdownMenuItem>
-              {tab !== "preview" && (
-                <DropdownMenuItem onClick={onSave}>
-                  <DownloadIcon className="size-3.5" />
-                  Save
-                </DropdownMenuItem>
-              )}
+              <DropdownMenuItem onClick={onSave}>
+                <DownloadIcon className="size-3.5" />
+                Save
+              </DropdownMenuItem>
             </DropdownMenuPortal>
           </DropdownMenu>
         </div>
