@@ -81,9 +81,6 @@ function ChordsAndLyricsView({ structure }: { structure: MusicStructure }) {
       {sections.map((section, arrIndex) => (
         <div key={arrIndex} className="space-y-2">
           <p className="text-sm text-muted-foreground">{section.name}</p>
-          {section.lyricLines.length === 0 && (
-            <p className="text-sm text-muted-foreground italic">No lines yet</p>
-          )}
           {section.lyricLines.map((line, i) => (
             <div key={i} className="space-y-0.5">
               {line.linked && (
@@ -110,9 +107,6 @@ function CleanLyricsView({ structure }: { structure: MusicStructure }) {
       {sections.map((section, arrIndex) => (
         <div key={arrIndex} className="space-y-2">
           <p className="text-sm text-muted-foreground">{section.name}</p>
-          {section.lyricLines.length === 0 && (
-            <p className="text-sm text-muted-foreground italic">No lines yet</p>
-          )}
           {section.lyricLines.map((_line, i) => {
             const source = getSectionLyricLine(structure, section.sectionId, i)
             if (!source) return null
@@ -151,9 +145,6 @@ function LyricsOnlyView({ structure }: { structure: MusicStructure }) {
       {sections.map((section, i) => (
         <div key={i} className="space-y-1">
           <p className="text-sm text-muted-foreground">{section.sectionName}</p>
-          {section.lines.length === 0 && (
-            <p className="text-sm text-muted-foreground italic">No lines yet</p>
-          )}
           {section.lines.map((line, li) => (
             <p key={li} className="text-base">{line}</p>
           ))}
