@@ -11,6 +11,7 @@ interface Props {
   onLink: (link: number[]) => void
   onUnlink: () => void
   onSetChordWord: (chordIndex: number, wordIndex: number) => void
+  onClearChordWord: (chordIndex: number) => void
 }
 
 function barLabel(bar: Bar, musicKey: string): string {
@@ -29,6 +30,7 @@ export default function BarLinkPicker({
   onLink,
   onUnlink,
   onSetChordWord,
+  onClearChordWord,
 }: Props) {
   const [armedChordIndex, setArmedChordIndex] = useState<number | null>(null)
   const linked = new Set(link ?? [])
@@ -47,6 +49,24 @@ export default function BarLinkPicker({
 
   function wordIndexForChord(chordIndex: number): number {
     return chordWordIndices?.[chordIndex] ?? chordIndex
+  }
+
+  function chordsAtWordIndex(wordIndex: number): string[] {
+    return chords.filter((_, chordIndex) => wordIndexForChord(chordIndex) === wordIndex)
+  }
+
+  /** Tap while a chord is armed to place it on this word/slot. Tap an
+   *  already-assigned word/slot with nothing armed to unlink it — reverts
+   *  every chord pointing there back to its default position. */
+  function handleWordTap(wordIndex: number) {
+    if (armedChordIndex !== null) {
+      onSetChordWord(armedChordIndex, wordIndex)
+      setArmedChordIndex(null)
+      return
+    }
+    chords.forEach((_, chordIndex) => {
+      if (wordIndexForChord(chordIndex) === wordIndex) onClearChordWord(chordIndex)
+    })
   }
 
   return (
@@ -74,7 +94,8 @@ export default function BarLinkPicker({
       {chords.length > 0 && lineWords.length > 0 && (
         <>
           <p className="text-xs text-muted-foreground mb-1.5">
-            Tap a chord, then tap the word it sits above
+            Tap a chord, then tap the word it sits above — a word can take more than one.
+            Tap an assigned word again (with no chord armed) to unlink it.
           </p>
           <div className="flex flex-wrap gap-1.5 mb-2">
             {chords.map((chord, i) => (
@@ -94,29 +115,46 @@ export default function BarLinkPicker({
           </div>
           <div className="flex flex-wrap gap-1.5">
             {lineWords.map((word, wordIndex) => {
-              const assignedChordIndex = chords.findIndex(
-                (_, chordIndex) => wordIndexForChord(chordIndex) === wordIndex
-              )
+              const assigned = chordsAtWordIndex(wordIndex)
               return (
                 <button
                   key={wordIndex}
-                  onClick={() => {
-                    if (armedChordIndex === null) return
-                    onSetChordWord(armedChordIndex, wordIndex)
-                    setArmedChordIndex(null)
-                  }}
+                  onClick={() => handleWordTap(wordIndex)}
+                  title={assigned.length > 0 && armedChordIndex === null ? 'Tap to unlink' : undefined}
                   className={cn(
                     'text-xs px-2 py-1 rounded-md border transition-colors',
-                    assignedChordIndex !== -1
+                    assigned.length > 0
                       ? 'border-primary/40 bg-primary/10 text-primary'
                       : 'border-border bg-background text-muted-foreground hover:border-primary/60'
                   )}
                 >
                   {word}
-                  {assignedChordIndex !== -1 ? ` · ${chords[assignedChordIndex]}` : ''}
+                  {assigned.length > 0 ? ` · ${assigned.join(', ')}` : ''}
                 </button>
               )
             })}
+            {(() => {
+              const endIndex = lineWords.length
+              const assigned = chordsAtWordIndex(endIndex)
+              return (
+                <button
+                  onClick={() => handleWordTap(endIndex)}
+                  title={
+                    assigned.length > 0 && armedChordIndex === null
+                      ? 'Tap to unlink'
+                      : 'Free space after the last word, for chords that fall past the end of the line'
+                  }
+                  className={cn(
+                    'text-xs px-2 py-1 rounded-md border border-dashed transition-colors',
+                    assigned.length > 0
+                      ? 'border-primary/40 bg-primary/10 text-primary'
+                      : 'border-border/60 bg-background text-muted-foreground hover:border-primary/60'
+                  )}
+                >
+                  {assigned.length > 0 ? assigned.join(', ') : '(end)'}
+                </button>
+              )
+            })()}
           </div>
         </>
       )}

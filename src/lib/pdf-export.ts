@@ -118,9 +118,13 @@ export function buildSongPdf(
         const source = getSectionLyricLine(structure, section.sectionId, i);
         if (!source) return;
         const clean = renderCleanLyricLine(source, section.bars);
-        const widths = clean.words.map((w) => Math.max(w.word.length, (w.chordAbove ?? "").length));
-        const chordLine = clean.words.map((w, i) => (w.chordAbove ?? "").padEnd(widths[i])).join(" ");
-        const wordLine = clean.words.map((w, i) => w.word.padEnd(widths[i])).join(" ");
+        const cells = [
+          ...clean.words.map((w) => ({ top: w.chordsAbove.join(" "), bottom: w.word })),
+          ...(clean.trailingChords.length ? [{ top: clean.trailingChords.join(" "), bottom: "" }] : []),
+        ];
+        const widths = cells.map((c) => Math.max(c.top.length, c.bottom.length));
+        const chordLine = cells.map((c, i) => c.top.padEnd(widths[i])).join(" ");
+        const wordLine = cells.map((c, i) => c.bottom.padEnd(widths[i])).join(" ");
         bodyLine(chordLine, "courier");
         bodyLine(wordLine, "courier");
       });

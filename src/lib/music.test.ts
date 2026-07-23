@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   type MusicStructure,
   type Section,
+  UNLINKED_WORD_INDEX,
   buildPreviewText,
   cloneSection,
   degreeToNoteName,
@@ -256,9 +257,9 @@ describe('renderCleanLyricLine', () => {
     expect(words.map((w) => w.word)).toEqual([
       'Give', 'thanks', 'with', 'a', 'grateful', 'heart',
     ])
-    expect(words[0]).toEqual({ word: 'Give', chordAbove: 'G' })
-    expect(words[1]).toEqual({ word: 'thanks', chordAbove: 'D' })
-    expect(words[2]).toEqual({ word: 'with', chordAbove: null })
+    expect(words[0]).toEqual({ word: 'Give', chordsAbove: ['G'] })
+    expect(words[1]).toEqual({ word: 'thanks', chordsAbove: ['D'] })
+    expect(words[2]).toEqual({ word: 'with', chordsAbove: [] })
   })
 
   it('places each chord above its explicitly assigned word, arbitrary order allowed', () => {
@@ -270,47 +271,88 @@ describe('renderCleanLyricLine', () => {
     }
     const bars = renderedBars(['G'], ['D'])
     const { words } = renderCleanLyricLine(line, bars)
-    expect(words[0]).toEqual({ word: 'Give', chordAbove: 'G' })
-    expect(words[1].chordAbove).toBeNull()
-    expect(words[4]).toEqual({ word: 'grateful', chordAbove: 'D' })
+    expect(words[0]).toEqual({ word: 'Give', chordsAbove: ['G'] })
+    expect(words[1].chordsAbove).toEqual([])
+    expect(words[4]).toEqual({ word: 'grateful', chordsAbove: ['D'] })
   })
 
   it('ignores rests but keeps the only non-rest chord in a bar', () => {
     const line = { id: 1, text: 'One word', link: [1] }
     const bars = renderedBars(['-', '-', 'Am', '-'])
     const { words } = renderCleanLyricLine(line, bars)
-    expect(words[0].chordAbove).toBe('Am')
+    expect(words[0].chordsAbove).toEqual(['Am'])
   })
 
   it('surfaces every chord change within a single bar, not just the first', () => {
     const line = { id: 1, text: 'Give thanks with a grateful heart', link: [1, 2] }
     const bars = renderedBars(['G', '-', 'Em', '-'], ['D', '-', '-', '-'])
     const { words } = renderCleanLyricLine(line, bars)
-    expect(words[0].chordAbove).toBe('G')
-    expect(words[1].chordAbove).toBe('Em')
-    expect(words[2].chordAbove).toBe('D')
+    expect(words[0].chordsAbove).toEqual(['G'])
+    expect(words[1].chordsAbove).toEqual(['Em'])
+    expect(words[2].chordsAbove).toEqual(['D'])
   })
 
-  it('drops chords whose assigned word index falls past the end of the line', () => {
+  it('stacks multiple chords assigned to the same word, in sequence order', () => {
+    const line = {
+      id: 1,
+      text: 'My heart',
+      link: [1, 2],
+      chordWordIndices: { 0: 0, 1: 0 },
+    }
+    const bars = renderedBars(['C'], ['Em'])
+    const { words } = renderCleanLyricLine(line, bars)
+    expect(words[0]).toEqual({ word: 'My', chordsAbove: ['C', 'Em'] })
+    expect(words[1].chordsAbove).toEqual([])
+  })
+
+  it('puts a chord assigned to the word-count index into trailingChords', () => {
+    const line = {
+      id: 1,
+      text: 'One word',
+      link: [1, 2],
+      chordWordIndices: { 0: 0, 1: 2 },
+    }
+    const bars = renderedBars(['G'], ['D'])
+    const { words, trailingChords } = renderCleanLyricLine(line, bars)
+    expect(words).toHaveLength(2)
+    expect(trailingChords).toEqual(['D'])
+  })
+
+  it('hides a chord entirely when explicitly set to UNLINKED_WORD_INDEX, even at its default position', () => {
+    const line = {
+      id: 1,
+      text: 'Give thanks',
+      link: [1, 2],
+      chordWordIndices: { 0: UNLINKED_WORD_INDEX },
+    }
+    const bars = renderedBars(['G'], ['D'])
+    const { words, trailingChords } = renderCleanLyricLine(line, bars)
+    expect(words[0].chordsAbove).toEqual([])
+    expect(words[1].chordsAbove).toEqual(['D'])
+    expect(trailingChords).toEqual([])
+  })
+
+  it('drops chords whose assigned word index falls past the trailing slot', () => {
     const line = { id: 1, text: 'Two words', link: [1, 2], chordWordIndices: { 0: 1, 1: 5 } }
     const bars = renderedBars(['G'], ['D'])
-    const { words } = renderCleanLyricLine(line, bars)
+    const { words, trailingChords } = renderCleanLyricLine(line, bars)
     expect(words).toHaveLength(2)
-    expect(words[1].chordAbove).toBe('G')
+    expect(words[1].chordsAbove).toEqual(['G'])
+    expect(trailingChords).toEqual([])
   })
 
   it('resolves links in section order regardless of link-array order', () => {
     const line = { id: 1, text: 'Give thanks', link: [2, 1] }
     const bars = renderedBars(['G'], ['D'])
     const { words } = renderCleanLyricLine(line, bars)
-    expect(words[0].chordAbove).toBe('G')
-    expect(words[1].chordAbove).toBe('D')
+    expect(words[0].chordsAbove).toEqual(['G'])
+    expect(words[1].chordsAbove).toEqual(['D'])
   })
 
   it('returns no chords for an unlinked line', () => {
     const line = { id: 1, text: 'Give thanks' }
     const { words } = renderCleanLyricLine(line, renderedBars(['G']))
-    expect(words.every((w) => w.chordAbove === null)).toBe(true)
+    expect(words.every((w) => w.chordsAbove.length === 0)).toBe(true)
   })
 })
 

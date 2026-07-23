@@ -122,11 +122,18 @@ function CleanLyricsView({ structure }: { structure: MusicStructure }) {
                 {clean.words.map((w, wi) => (
                   <span key={wi} className="inline-flex flex-col items-start mr-2 align-top">
                     <span className="text-sm text-primary font-semibold leading-none h-4">
-                      {w.chordAbove ?? ''}
+                      {w.chordsAbove.join(' ')}
                     </span>
                     <span className="leading-tight">{w.word}</span>
                   </span>
                 ))}
+                {clean.trailingChords.length > 0 && (
+                  <span className="inline-flex flex-col items-start align-top">
+                    <span className="text-sm text-primary font-semibold leading-none h-4">
+                      {clean.trailingChords.join(' ')}
+                    </span>
+                  </span>
+                )}
               </p>
             )
           })}

@@ -5,6 +5,7 @@ import {
   type MusicStructure,
   type Section,
   KEYS,
+  UNLINKED_WORD_INDEX,
   cloneSection,
   emptyBar,
   emptyLyricLine,
@@ -31,6 +32,7 @@ export interface SectionActions {
   linkLyricLine: (id: number, lineId: number, link: number[]) => void;
   unlinkLyricLine: (id: number, lineId: number) => void;
   setLyricChordWord: (id: number, lineId: number, chordIndex: number, wordIndex: number) => void;
+  clearLyricChordWord: (id: number, lineId: number, chordIndex: number) => void;
 }
 
 /**
@@ -300,6 +302,30 @@ export function useSongActions() {
     });
   }
 
+  /** Hides one chord from the lyric line entirely — the inverse of
+   *  setLyricChordWord, used to "unlink" a chord that was placed on a word
+   *  or the end-of-line slot. Sets an explicit sentinel rather than
+   *  deleting the entry, so it stays hidden even when its default sequence
+   *  position would otherwise land it back on the same word. */
+  function clearLyricChordWord(sectionId: number, lineId: number, chordIndex: number) {
+    updateData({
+      sections: sections.map((s) => {
+        if (s.id !== sectionId) return s;
+        return {
+          ...s,
+          lyrics: s.lyrics.map((line) =>
+            line.id === lineId
+              ? {
+                  ...line,
+                  chordWordIndices: { ...line.chordWordIndices, [chordIndex]: UNLINKED_WORD_INDEX },
+                }
+              : line
+          ),
+        };
+      }),
+    });
+  }
+
   function addToArrangement(sectionId: number) {
     updateData({ arrangement: [...arrangement, sectionId] });
   }
@@ -341,6 +367,7 @@ export function useSongActions() {
     linkLyricLine,
     unlinkLyricLine,
     setLyricChordWord,
+    clearLyricChordWord,
   };
 
   return {

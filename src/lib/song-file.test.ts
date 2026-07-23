@@ -184,12 +184,14 @@ describe("parseSongFile", () => {
         id: 1,
         text: "Give thanks",
         link: [1],
-        chordWordIndices: { 0: 2, "-1": 5, abc: 3, 2: -1, 3: "nope" },
+        chordWordIndices: { 0: 2, "-1": 5, abc: 3, 2: -1, 3: "nope", 4: -2 },
       },
     ];
     const parsed = parseSongFile(wrapped({ structure: s }));
     expect(parsed.structure.data.sections[0].lyrics).toEqual([
-      { id: 1, text: "Give thanks", link: [1], chordWordIndices: { 0: 2 } },
+      // chord 2's word index of -1 is the UNLINKED_WORD_INDEX sentinel (an
+      // explicitly hidden chord), so it survives sanitization too.
+      { id: 1, text: "Give thanks", link: [1], chordWordIndices: { 0: 2, 2: -1 } },
     ]);
   });
 

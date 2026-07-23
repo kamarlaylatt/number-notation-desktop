@@ -120,6 +120,9 @@ export default function LyricsSectionCard({ section, musicKey, actions }: Props)
                 onSetChordWord={(chordIndex, wordIndex) =>
                   actions.setLyricChordWord(section.id, line.id, chordIndex, wordIndex)
                 }
+                onClearChordWord={(chordIndex) =>
+                  actions.clearLyricChordWord(section.id, line.id, chordIndex)
+                }
               />
             ))}
           </SortableContext>

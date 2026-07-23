@@ -2,6 +2,7 @@ import {
   DEGREES,
   KEY_OPTIONS,
   QUALITIES,
+  UNLINKED_WORD_INDEX,
   type Accidental,
   type Bar,
   type Chord,
@@ -109,8 +110,10 @@ function sanitizeLyricLink(value: unknown, barIds: Set<number>): number[] | unde
   return link.length ? link : undefined;
 }
 
-/** Keep only entries whose chord index and word index are both
- *  non-negative integers; drop the map entirely if nothing survives. */
+/** Keep only entries whose chord index is a non-negative integer and whose
+ *  word index is either a non-negative integer or the UNLINKED_WORD_INDEX
+ *  sentinel (an explicitly hidden chord); drop the map entirely if nothing
+ *  survives. */
 function sanitizeChordWordIndices(value: unknown): Record<number, number> | undefined {
   if (!value || typeof value !== "object") return undefined;
   const result: Record<number, number> = {};
@@ -121,7 +124,7 @@ function sanitizeChordWordIndices(value: unknown): Record<number, number> | unde
       chordIndex >= 0 &&
       typeof wordIndex === "number" &&
       Number.isInteger(wordIndex) &&
-      wordIndex >= 0
+      (wordIndex >= 0 || wordIndex === UNLINKED_WORD_INDEX)
     ) {
       result[chordIndex] = wordIndex;
     }

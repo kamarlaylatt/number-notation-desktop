@@ -21,6 +21,11 @@ export interface Bar {
   notes: NoteWrap[]
 }
 
+/** Sentinel `chordWordIndices` value meaning "hide this chord" — falls
+ *  outside every valid word/trailing-slot index, so renderCleanLyricLine's
+ *  range checks drop it regardless of what its default position would be. */
+export const UNLINKED_WORD_INDEX = -1
+
 export interface LyricLine {
   id: number
   text: string
@@ -34,8 +39,14 @@ export interface LyricLine {
    *  sequence (0-based, rests excluded, song order) to the word index (into
    *  lyricWords(text)) it should sit above. A chord with no entry here
    *  defaults to sitting above the word at its own sequence position (chord
-   *  0 → word 0, chord 1 → word 1, ...). Reset whenever `link` changes,
-   *  since the chord sequence it indexes into shifts. */
+   *  0 → word 0, chord 1 → word 1, ...). Several chords may target the same
+   *  word — they render in sequence order (e.g. "C Em" above one word). A
+   *  word index equal to lyricWords(text).length is the free slot after the
+   *  last word, for chords that fall past the end of the line.
+   *  UNLINKED_WORD_INDEX explicitly hides the chord (used to "unlink" it
+   *  from the UI, overriding whatever its default position would show).
+   *  Reset whenever `link` changes, since the chord sequence it indexes
+   *  into shifts. */
   chordWordIndices?: Record<number, number>
 }
 
@@ -239,9 +250,13 @@ function cleanLyricLineText(structure: MusicStructure, section: RenderedSection,
   const source = getSectionLyricLine(structure, section.sectionId, lineIndex)
   if (!source) return null
   const clean = renderCleanLyricLine(source, section.bars)
-  const widths = clean.words.map((w) => Math.max(w.word.length, (w.chordAbove ?? '').length))
-  const chordLine = clean.words.map((w, i) => (w.chordAbove ?? '').padEnd(widths[i])).join(' ')
-  const wordLine = clean.words.map((w, i) => w.word.padEnd(widths[i])).join(' ')
+  const cells = [
+    ...clean.words.map((w) => ({ top: w.chordsAbove.join(' '), bottom: w.word })),
+    ...(clean.trailingChords.length ? [{ top: clean.trailingChords.join(' '), bottom: '' }] : []),
+  ]
+  const widths = cells.map((c) => Math.max(c.top.length, c.bottom.length))
+  const chordLine = cells.map((c, i) => c.top.padEnd(widths[i])).join(' ')
+  const wordLine = cells.map((c, i) => c.bottom.padEnd(widths[i])).join(' ')
   return `${chordLine}\n${wordLine}`
 }
 
@@ -296,11 +311,14 @@ export function lyricWords(text: string): string[] {
 
 export interface CleanLyricWord {
   word: string
-  chordAbove: string | null
+  chordsAbove: string[]
 }
 
 export interface CleanLyricLine {
   words: CleanLyricWord[]
+  /** Chords assigned to the free slot after the last word (wordIndex ===
+   *  words.length) — for chords that fall past the end of the line. */
+  trailingChords: string[]
 }
 
 /**
@@ -309,21 +327,29 @@ export interface CleanLyricLine {
  * per bar, so a bar with multiple chord changes (e.g. "G - Em -") surfaces
  * both. Each chord's word is `line.chordWordIndices[chordIndex]` if set,
  * else its own sequence position (chord 0 → word 0, chord 1 → word 1, ...).
- * Words beyond the line's length are simply not annotated — no wrapping.
+ * Several chords can target the same word and render in sequence order;
+ * chords targeting `words.length` land in `trailingChords` instead. Chords
+ * targeting an index further past the end are simply not annotated.
  */
 export function renderCleanLyricLine(line: LyricLine, bars: RenderedBar[]): CleanLyricLine {
   const words = lyricWords(line.text)
   const linkedBars = barsForLink(line.link, bars)
   const chords = linkedBars.flatMap((bar) => bar.chords.filter((c) => c !== '-'))
-  const chordByWordIndex = new Map<number, string>()
+  const chordsByWordIndex = new Map<number, string[]>()
+  const trailingChords: string[] = []
   chords.forEach((chord, i) => {
     const wordIndex = line.chordWordIndices?.[i] ?? i
     if (wordIndex >= 0 && wordIndex < words.length) {
-      chordByWordIndex.set(wordIndex, chord)
+      const list = chordsByWordIndex.get(wordIndex)
+      if (list) list.push(chord)
+      else chordsByWordIndex.set(wordIndex, [chord])
+    } else if (wordIndex === words.length) {
+      trailingChords.push(chord)
     }
   })
   return {
-    words: words.map((word, i) => ({ word, chordAbove: chordByWordIndex.get(i) ?? null })),
+    words: words.map((word, i) => ({ word, chordsAbove: chordsByWordIndex.get(i) ?? [] })),
+    trailingChords,
   }
 }
 

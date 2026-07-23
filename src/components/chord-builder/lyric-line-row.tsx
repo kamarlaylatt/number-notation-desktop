@@ -14,6 +14,7 @@ interface Props {
   onLink: (link: number[]) => void
   onUnlink: () => void
   onSetChordWord: (chordIndex: number, wordIndex: number) => void
+  onClearChordWord: (chordIndex: number) => void
 }
 
 export default function LyricLineRow({
@@ -25,6 +26,7 @@ export default function LyricLineRow({
   onLink,
   onUnlink,
   onSetChordWord,
+  onClearChordWord,
 }: Props) {
   const [editing, setEditing] = useState(false)
   const [textVal, setTextVal] = useState(line.text)
@@ -95,6 +97,7 @@ export default function LyricLineRow({
               onLink={onLink}
               onUnlink={onUnlink}
               onSetChordWord={onSetChordWord}
+              onClearChordWord={onClearChordWord}
             />
           )}
 
