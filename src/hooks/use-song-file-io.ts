@@ -148,9 +148,18 @@ export function useSongFileIo() {
   }
 
   async function openFile() {
+    // Android resolves each "extension" to a MIME type via MimeTypeMap and
+    // drops any it can't map — "sn" isn't a registered extension, so it
+    // silently disappears from the filter, leaving only .json selectable.
+    // "application/octet-stream" is passed through as-is (it contains a
+    // slash) and matches the generic type Android reports for .sn files.
+    const isAndroid = /android/i.test(navigator.userAgent);
+    const extensions = isAndroid
+      ? ["json", "application/octet-stream"]
+      : ["sn", "json"];
     const selected = await open({
       multiple: false,
-      filters: [{ name: "Song", extensions: ["sn", "json"] }],
+      filters: [{ name: "Song", extensions }],
     });
     if (!selected) return; // user cancelled
     await loadSongFromPath(selected as string);
