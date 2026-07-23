@@ -151,7 +151,7 @@ export default function BarLinkPicker({
                       : 'border-border/60 bg-background text-muted-foreground hover:border-primary/60'
                   )}
                 >
-                  {assigned.length > 0 ? assigned.join(', ') : '(end)'}
+                  {assigned.length > 0 ? assigned.join(', ') : '--'}
                 </button>
               )
             })()}
