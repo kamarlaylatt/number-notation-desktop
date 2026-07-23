@@ -29,7 +29,7 @@ export function ChordBuilderEditor() {
 
   const song = useSongActions();
   const fileIo = useSongFileIo();
-  const guard = useUnsavedChangesGuard({ isDirty: fileIo.isDirty, save: fileIo.saveJson });
+  const guard = useUnsavedChangesGuard({ isDirty: fileIo.isDirty, save: fileIo.saveSong });
   const formatPrompt = useExportFormatPrompt();
 
   const guardedNew = () => guard.withGuard(fileIo.newSong);
@@ -49,8 +49,8 @@ export function ChordBuilderEditor() {
 
   useMenuEvents({
     onNew: guardedNew,
-    onSave: fileIo.saveJson,
-    onSaveAs: fileIo.saveJsonAs,
+    onSave: fileIo.saveSong,
+    onSaveAs: fileIo.saveSongAs,
     onOpen: guardedOpen,
     onExportPdf: requestExportPdf,
     onOpenRecent: guardedLoadRecent,
@@ -81,7 +81,7 @@ export function ChordBuilderEditor() {
         onDefaultTimeSigChange={song.setDefaultTimeSig}
         style={style}
         onStyleChange={setStyle}
-        onSave={fileIo.saveJson}
+        onSave={fileIo.saveSong}
         onNew={guardedNew}
         onOpen={guardedOpen}
         onExportPdf={requestExportPdf}

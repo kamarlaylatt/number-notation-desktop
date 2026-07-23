@@ -1,12 +1,17 @@
 import { useMemo } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { readTextFile, writeFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import { readFile, writeFile } from "@tauri-apps/plugin-fs";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { invoke } from "@tauri-apps/api/core";
 import { toast } from "sonner";
 import { buildPreviewText, type PreviewMode } from "@/lib/music";
 import { buildSongPdf } from "@/lib/pdf-export";
-import { nextIdFor, parseSongFile, serializeSongFile } from "@/lib/song-file";
+import {
+  decodeSongFile,
+  encodeSongFile,
+  nextIdFor,
+  serializeSongFile,
+} from "@/lib/song-file";
 import { useEditorStore } from "@/store/editor-store";
 
 /**
@@ -41,8 +46,9 @@ export function useSongFileIo() {
   }
 
   async function writeSongTo(path: string) {
+    // Keep the uncompressed JSON string for dirty-tracking; write gzip bytes.
     const snapshot = serializeSongFile(title, tempo, style, structure);
-    await writeTextFile(path, snapshot);
+    await writeFile(path, encodeSongFile(title, tempo, style, structure));
     setCurrentFilePath(path);
     setSavedSnapshot(snapshot);
     rememberRecent(path);
@@ -51,7 +57,7 @@ export function useSongFileIo() {
 
   /** Smart save: writes silently once a path is known. Returns whether it's
    *  now safe to proceed with a destructive action (false = cancelled/failed). */
-  async function saveJson(): Promise<boolean> {
+  async function saveSong(): Promise<boolean> {
     try {
       if (currentFilePath) {
         try {
@@ -65,8 +71,8 @@ export function useSongFileIo() {
         }
       }
       const path = await save({
-        defaultPath: `${baseName}.json`,
-        filters: [{ name: "Song", extensions: ["json"] }],
+        defaultPath: `${baseName}.sn`,
+        filters: [{ name: "Song", extensions: ["sn"] }],
       });
       if (!path) return false; // user cancelled
       await writeSongTo(path);
@@ -77,11 +83,11 @@ export function useSongFileIo() {
     }
   }
 
-  async function saveJsonAs(): Promise<boolean> {
+  async function saveSongAs(): Promise<boolean> {
     try {
       const path = await save({
-        defaultPath: `${baseName}.json`,
-        filters: [{ name: "Song", extensions: ["json"] }],
+        defaultPath: `${baseName}.sn`,
+        filters: [{ name: "Song", extensions: ["sn"] }],
       });
       if (!path) return false; // user cancelled
       await writeSongTo(path);
@@ -122,8 +128,8 @@ export function useSongFileIo() {
 
   async function loadSongFromPath(path: string) {
     try {
-      const text = await readTextFile(path);
-      const parsed = parseSongFile(text);
+      const bytes = await readFile(path);
+      const parsed = decodeSongFile(bytes);
       setTitle(parsed.title);
       setTempo(parsed.tempo);
       setStyle(parsed.style);
@@ -143,7 +149,7 @@ export function useSongFileIo() {
   async function openFile() {
     const selected = await open({
       multiple: false,
-      filters: [{ name: "Song", extensions: ["json"] }],
+      filters: [{ name: "Song", extensions: ["sn", "json"] }],
     });
     if (!selected) return; // user cancelled
     await loadSongFromPath(selected as string);
@@ -156,8 +162,8 @@ export function useSongFileIo() {
 
   return {
     isDirty,
-    saveJson,
-    saveJsonAs,
+    saveSong,
+    saveSongAs,
     savePdf,
     copyPreviewText,
     loadSongFromPath,

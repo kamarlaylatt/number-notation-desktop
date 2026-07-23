@@ -1,3 +1,4 @@
+import { gzipSync, gunzipSync, strToU8, strFromU8 } from "fflate";
 import {
   DEGREES,
   KEY_OPTIONS,
@@ -245,4 +246,38 @@ export function parseSongFile(text: string): {
 export function nextIdFor(structure: MusicStructure): number {
   const ids = structure.data.sections.map((s) => s.id);
   return ids.length ? Math.max(...ids) + 1 : 1;
+}
+
+/**
+ * Encode a song into the on-disk `.sn` format: the JSON produced by
+ * {@link serializeSongFile}, gzip-compressed. The result is binary, so the
+ * file is not human-readable in a text editor (obfuscation, not encryption).
+ */
+export function encodeSongFile(
+  title: string,
+  tempo: number,
+  style: string,
+  structure: MusicStructure
+): Uint8Array {
+  return gzipSync(strToU8(serializeSongFile(title, tempo, style, structure)));
+}
+
+/**
+ * Decode on-disk song bytes back into a validated song. Handles both the
+ * gzip-compressed `.sn` format and legacy uncompressed `.json` files —
+ * detected by the gzip magic bytes rather than the extension, so a file with
+ * any name round-trips correctly.
+ */
+export function decodeSongFile(bytes: Uint8Array): {
+  title: string;
+  tempo: number;
+  style: string;
+  structure: MusicStructure;
+} {
+  if (bytes.length > MAX_SONG_FILE_BYTES) {
+    throw new Error("Song file is too large.");
+  }
+  const isGzip = bytes.length > 1 && bytes[0] === 0x1f && bytes[1] === 0x8b;
+  const text = strFromU8(isGzip ? gunzipSync(bytes) : bytes);
+  return parseSongFile(text);
 }
