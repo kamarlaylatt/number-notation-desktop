@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import {
   type Accidental,
   type Chord,
@@ -25,6 +26,8 @@ interface Props {
   onPickDegree: (degree: Degree) => void
   onPickAccidental: (accidental: Accidental | undefined) => void
   onPickQuality: (quality: Quality) => void
+  onPickBaseDegree: (degree: Degree) => void
+  onPickBaseAccidental: (accidental: Accidental | undefined) => void
   onPickTimeSig: (ts: [number, number]) => void
 }
 
@@ -39,8 +42,19 @@ export default function ChordPickerSheet({
   onPickDegree,
   onPickAccidental,
   onPickQuality,
+  onPickBaseDegree,
+  onPickBaseAccidental,
   onPickTimeSig,
 }: Props) {
+  const [baseOpen, setBaseOpen] = useState(
+    () => panel.type === 'chord' && !!currentChord?.baseDegree && currentChord.baseDegree !== '-',
+  )
+
+  function toggleBase() {
+    if (baseOpen) onPickBaseDegree('-')
+    setBaseOpen(!baseOpen)
+  }
+
   return (
     <>
       <div className="fixed inset-0 z-40 bg-black/20" onClick={onClose} />
@@ -66,9 +80,6 @@ export default function ChordPickerSheet({
                 ? `Bar ${panel.barIndex + 1} · Time Signature`
                 : `Bar ${panel.barIndex + 1} · Beat ${panel.beatIndex + 1}`}
             </span>
-            <button onClick={onClose} className="text-base font-medium text-primary px-1">
-              Done
-            </button>
           </div>
 
           {/* Time signature picker */}
@@ -182,8 +193,94 @@ export default function ChordPickerSheet({
                   </div>
                 </div>
               )}
+
+              {/* Base (slash chord bass note) */}
+              {currentChord.note !== '-' && (
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-xs text-muted-foreground uppercase tracking-wide">
+                      Base
+                    </p>
+                    <button
+                      role="switch"
+                      aria-checked={baseOpen}
+                      onClick={toggleBase}
+                      className={cn(
+                        'relative w-9 h-5 rounded-full transition-colors shrink-0',
+                        baseOpen ? 'bg-primary' : 'bg-muted',
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-background shadow transition-transform',
+                          baseOpen && 'translate-x-4',
+                        )}
+                      />
+                    </button>
+                  </div>
+
+                  {baseOpen && (
+                    <div className="space-y-4">
+                      <div className="flex gap-1.5 flex-wrap">
+                        {DEGREES.map(d => (
+                          <button
+                            key={d}
+                            onClick={() => onPickBaseDegree(d)}
+                            className={cn(
+                              'flex flex-col items-center min-w-[3rem] px-2 py-2 rounded border text-sm font-mono transition-colors',
+                              (currentChord.baseDegree ?? '-') === d
+                                ? 'bg-primary text-primary-foreground border-primary'
+                                : 'bg-background hover:bg-muted border-border',
+                            )}
+                          >
+                            {d !== '-' && musicKey !== 'Number' ? (
+                              <>
+                                <span className="text-sm font-sans font-medium leading-none">
+                                  {degreeToNoteName(d, musicKey)}
+                                </span>
+                                <span className="text-[10px] font-mono leading-none mt-0.5 opacity-50">
+                                  {d}
+                                </span>
+                              </>
+                            ) : (
+                              <span>{d}</span>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+
+                      {currentChord.baseDegree && currentChord.baseDegree !== '-' && (
+                        <div className="flex gap-1.5">
+                          {([undefined, 'b', '#'] as const).map(acc => (
+                            <button
+                              key={acc ?? 'nat'}
+                              onClick={() => onPickBaseAccidental(acc)}
+                              className={cn(
+                                'px-3 py-1.5 rounded border text-sm font-mono transition-colors',
+                                currentChord.baseAccidental === acc
+                                  ? 'bg-primary text-primary-foreground border-primary'
+                                  : 'bg-background hover:bg-muted border-border',
+                              )}
+                            >
+                              {acc === undefined ? '♮' : acc === 'b' ? '♭' : '♯'}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
             </>
           )}
+
+          {/* Done — placed at the bottom of the sheet, within easy thumb reach */}
+          <button
+            onClick={onClose}
+            className="w-full py-3 rounded-lg bg-primary text-primary-foreground text-base font-medium transition-colors hover:opacity-90"
+          >
+            Done
+          </button>
         </div>
       </div>
     </>

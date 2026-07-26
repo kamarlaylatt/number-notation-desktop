@@ -34,6 +34,18 @@ describe('renderChord', () => {
     expect(renderChord({ note: '6', quality: 'min' }, 'C')).toBe('Am')
     expect(renderChord({ note: '5', quality: 'dom7' }, 'C')).toBe('G7')
   })
+
+  it('renders slash chords with a bass degree', () => {
+    expect(renderChord({ note: '1', baseDegree: '3' }, 'Number')).toBe('1/3')
+    expect(renderChord({ note: '1', baseDegree: '3', baseAccidental: 'b' }, 'Number')).toBe('1/♭3')
+    expect(renderChord({ note: '1', baseDegree: '3' }, 'C')).toBe('C/E')
+  })
+
+  it('omits the slash when baseDegree is "-" or unset', () => {
+    expect(renderChord({ note: '1' }, 'Number')).toBe('1')
+    expect(renderChord({ note: '1', baseDegree: '-' }, 'Number')).toBe('1')
+    expect(renderChord({ note: '1' }, 'C')).toBe('C')
+  })
 })
 
 describe('degreeToNoteName', () => {

@@ -122,6 +122,8 @@ export default function SectionCard({
         note: degree,
         accidental: currentChord.note !== '-' ? currentChord.accidental : undefined,
         quality: currentChord.note !== '-' ? currentChord.quality ?? 'maj' : 'maj',
+        baseDegree: currentChord.note !== '-' ? currentChord.baseDegree : undefined,
+        baseAccidental: currentChord.note !== '-' ? currentChord.baseAccidental : undefined,
       })
     }
   }
@@ -134,6 +136,8 @@ export default function SectionCard({
         note: currentChord.note,
         accidental: acc,
         quality: currentChord.quality,
+        baseDegree: currentChord.baseDegree,
+        baseAccidental: currentChord.baseAccidental,
       })
     }
   }
@@ -146,9 +150,32 @@ export default function SectionCard({
         note: currentChord.note,
         accidental: currentChord.accidental,
         quality,
+        baseDegree: currentChord.baseDegree,
+        baseAccidental: currentChord.baseAccidental,
       })
     }
     closePanel()
+  }
+
+  function pickBaseDegree(degree: Degree) {
+    if (panel?.type !== 'chord' || !currentChord || currentChord.note === '-') return
+    const { barIndex, beatIndex } = panel
+    actions.updateBeat(section.id, barIndex, beatIndex, {
+      ...currentChord,
+      baseDegree: degree === '-' ? undefined : degree,
+      baseAccidental: degree === '-' ? undefined : currentChord.baseAccidental,
+    })
+  }
+
+  function pickBaseAccidental(acc: Accidental | undefined) {
+    if (panel?.type !== 'chord' || !currentChord || currentChord.note === '-') return
+    const { barIndex, beatIndex } = panel
+    if (currentChord.baseDegree && currentChord.baseDegree !== '-') {
+      actions.updateBeat(section.id, barIndex, beatIndex, {
+        ...currentChord,
+        baseAccidental: acc,
+      })
+    }
   }
 
   function pickTimeSig(ts: [number, number]) {
@@ -271,6 +298,7 @@ export default function SectionCard({
       {/* Bottom sheet */}
       {!collapsed && panel && (
         <ChordPickerSheet
+          key={`${panel.type}-${panel.barIndex}-${panel.type === 'chord' ? panel.beatIndex : ''}`}
           panel={panel}
           closing={closing}
           currentChord={currentChord}
@@ -280,6 +308,8 @@ export default function SectionCard({
           onPickDegree={pickDegree}
           onPickAccidental={pickAccidental}
           onPickQuality={pickQuality}
+          onPickBaseDegree={pickBaseDegree}
+          onPickBaseAccidental={pickBaseAccidental}
           onPickTimeSig={pickTimeSig}
         />
       )}

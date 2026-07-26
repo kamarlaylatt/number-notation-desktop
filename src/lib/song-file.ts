@@ -72,6 +72,12 @@ function sanitizeChord(value: unknown): Chord {
   if (QUALITIES.includes(raw.quality as never)) {
     chord.quality = raw.quality as Quality;
   }
+  if (DEGREES.includes(raw.baseDegree as never)) {
+    chord.baseDegree = raw.baseDegree as Chord["note"];
+  }
+  if (raw.baseAccidental === "#" || raw.baseAccidental === "b") {
+    chord.baseAccidental = raw.baseAccidental as Accidental;
+  }
   return chord;
 }
 

@@ -129,6 +129,34 @@ describe("parseSongFile", () => {
     expect(chord).toEqual({ note: "-" });
   });
 
+  it("round-trips baseDegree and baseAccidental", () => {
+    const s = sampleStructure();
+    s.data.sections[0].bars[0].notes[0] = {
+      chord: { note: "1", baseDegree: "3", baseAccidental: "b" },
+    };
+    const parsed = parseSongFile(wrapped({ structure: s }));
+    const chord = parsed.structure.data.sections[0].bars[0].notes[0].chord;
+    expect(chord).toEqual({ note: "1", baseDegree: "3", baseAccidental: "b" });
+  });
+
+  it("drops invalid baseDegree/baseAccidental values", () => {
+    const s = sampleStructure();
+    s.data.sections[0].bars[0].notes[0] = {
+      chord: { note: "1", baseDegree: "9", baseAccidental: "x" },
+    } as never;
+    const parsed = parseSongFile(wrapped({ structure: s }));
+    const chord = parsed.structure.data.sections[0].bars[0].notes[0].chord;
+    expect(chord).toEqual({ note: "1" });
+  });
+
+  it("loads older files without baseDegree/baseAccidental unchanged", () => {
+    const s = sampleStructure();
+    s.data.sections[0].bars[0].notes[0] = { chord: { note: "1" } };
+    const parsed = parseSongFile(wrapped({ structure: s }));
+    const chord = parsed.structure.data.sections[0].bars[0].notes[0].chord;
+    expect(chord).toEqual({ note: "1" });
+  });
+
   it("normalizes invalid default time signatures", () => {
     const s = sampleStructure();
     s.data.defaultTimeSig = [0, -1] as never;

@@ -9,6 +9,9 @@ export interface Chord {
   note: Degree
   accidental?: Accidental
   quality?: Quality
+  /** Bass note for a slash chord (e.g. "1/3"); undefined or '-' means no slash. */
+  baseDegree?: Degree
+  baseAccidental?: Accidental
 }
 
 export interface NoteWrap {
@@ -139,14 +142,25 @@ export function degreeToNoteName(
 function renderNumberChord(chord: Chord): string {
   const acc = chord.accidental === '#' ? '♯' : chord.accidental === 'b' ? '♭' : ''
   const suffix = chord.quality ? QUALITY_SUFFIX[chord.quality] : ''
-  return acc + chord.note + suffix
+  const base = chord.baseDegree && chord.baseDegree !== '-' ? '/' + renderNumberBase(chord) : ''
+  return acc + chord.note + suffix + base
+}
+
+function renderNumberBase(chord: Chord): string {
+  const baseAcc = chord.baseAccidental === '#' ? '♯' : chord.baseAccidental === 'b' ? '♭' : ''
+  return baseAcc + chord.baseDegree
 }
 
 export function renderChord(chord: Chord, key: string): string {
   if (chord.note === '-') return '-'
   if (key === 'Number') return renderNumberChord(chord)
   const root = degreeToNoteName(chord.note, key, chord.accidental)
-  return root + (chord.quality ? QUALITY_SUFFIX[chord.quality] : '')
+  const suffix = chord.quality ? QUALITY_SUFFIX[chord.quality] : ''
+  const base =
+    chord.baseDegree && chord.baseDegree !== '-'
+      ? '/' + degreeToNoteName(chord.baseDegree, key, chord.baseAccidental)
+      : ''
+  return root + suffix + base
 }
 
 export function sameTimeSig(a: [number, number], b: [number, number]): boolean {
