@@ -1,0 +1,92 @@
+# CLAUDE.md — src/lib
+
+Pure domain logic. No React, no Tauri imports (`song-file.ts` is the one
+exception — see below). **This is the only directory with automated tests**
+(`music.test.ts`, `song-file.test.ts`, run by `npm test`); anything here should
+stay unit-testable in a plain Node environment.
+
+> **When adding new modules or invariants here, update this file** — it's the
+> reference for understanding what each file does and how they coordinate.
+
+## Files and their one job each
+
+- `music.ts` — the data model (`Chord`, `Bar`, `Section`, `MusicStructure`),
+  key/degree math, and `renderArrangement()`.
+- `song-file.ts` — the on-disk JSON shape (`SongFile`), its
+  parser/normalizer/serializer, and thin async wrappers around the Rust `.sn`
+  codec.
+- `pdf-export.ts` — jsPDF layout built on top of `renderArrangement()`.
+- `constants.ts` — shared numeric limits and UI timing constants, several of
+  which are duplicated on the Rust side (see below) or in a component's class
+  string — check both ends before changing a value here.
+
+## `renderArrangement()` is the one place bars become display strings
+
+Three consumers format its `RenderedSection[]` output differently —
+`buildPreviewText` (plain clipboard text), `PreviewPanel` (column-padded JSX),
+`buildSongPdf` (Courier text wrapped at bar boundaries) — but none of them
+re-derive chord labels, time-signature-change detection, or lyric/bar linking
+themselves. If you're about to compute a chord label or "does this bar change
+time signature" logic inside a component or `pdf-export.ts`, that logic
+probably belongs in `renderArrangement()` (or a helper it calls) instead, so all
+three stay in sync automatically.
+
+The companion "Clean L" pipeline is `renderCleanLyricLine()` — it re-derives the
+same chord/word-index math independently of `renderArrangement`, because it
+needs the raw `LyricLine` (`link` + `chordWordIndices`), which
+`RenderedLyricLine` doesn't retain. `getSectionLyricLine()` exists specifically
+to look that raw line back up by section id + line index; use it rather than
+threading the raw structure through more of the render path.
+
+## Bar ids and section ids are stable identities — never re-derive them from position
+
+- `Bar.id` and `LyricLine.id` are per-section counters via `nextBarIdFor` /
+  `nextLyricLineIdFor` (max existing id + 1) — not array indices. `LyricLine.link`
+  stores these bar ids specifically so a lyric-to-bar link survives bar
+  reordering; `linkedChords()` and `barsForLink()` both look bars up by id for
+  this reason.
+- `cloneSection()` remaps bar ids `1..N` in the copy and translates `link`
+  entries through that remap (dropping any that don't survive) — mirror this if
+  you add another id-referencing field to `LyricLine` or `Section`.
+- Whenever you remove a bar (`use-song-actions.ts` calls into here, but the
+  invariant is worth knowing at this layer) any `LyricLine.link` referencing it
+  must be pruned, and `chordWordIndices` dropped alongside — the chord sequence
+  a lyric line indexes into shifts the moment its linked bars change, so a stale
+  `chordWordIndices` would silently point a chord at the wrong word.
+
+## `UNLINKED_WORD_INDEX` is a sentinel, not a real index
+
+`-1` never appears as a legitimate word index (`lyricWords(text).length` is the
+largest valid "trailing" slot), so it's reused to mean "explicitly hide this
+chord" in `chordWordIndices`. Any code reading that map needs to treat `-1` as
+"suppress," not "clamp to 0" or "ignore/pass through."
+
+## Sanitization in `song-file.ts` never throws for a plausible file
+
+`parseSongFile`/`normalizeStructure` clamp or drop individual bad fields (bad
+key → `"C"`, bad time sig → `[4,4]`, unknown chord quality → kept as capped
+custom text, dangling arrangement/lyric-link ids → dropped) rather than
+rejecting the whole file. Only a payload that isn't recognizably a `SongFile` or
+bare `MusicStructure` throws. When adding a field to the schema, add the
+matching normalization here rather than trusting the shape coming off disk —
+`docs/song-file-format.md` has the full list to extend.
+
+`normalizeStructure` is exported (unlike the rest of the parsing internals)
+specifically because `store/editor-store.ts`'s zustand `persist` `merge` calls
+it directly on rehydration — the persisted localStorage draft bypasses
+`parseSongFile` entirely but needs the same defensive coercion (e.g. backfilling
+`lyrics: []` and bar ids for a draft persisted before those fields existed).
+
+## The Rust boundary in `song-file.ts`
+
+`encodeSongFile`/`decodeSongFile` are **async** — they `invoke()` the Rust
+`encode_song_bytes`/`decode_song_bytes` commands that do the actual
+compress+XOR/decompress+un-XOR — while `serializeSongFile`/`parseSongFile`
+beside them are plain synchronous JSON work. Don't assume the four functions in
+this file share a sync/async shape. Rust owns the codec so the XOR key never
+ships in the frontend bundle; round-trip and legacy-format-fallback coverage for
+that logic lives in `cargo test` (`sn_format_tests` in `src-tauri/src/lib.rs`),
+not in `song-file.test.ts`.
+
+`MAX_SONG_FILE_BYTES` here must stay equal to `MAX_SN_FILE_BYTES` in
+`src-tauri/src/lib.rs` — nothing enforces this automatically.

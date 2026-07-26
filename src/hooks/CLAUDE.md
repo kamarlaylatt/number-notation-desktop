@@ -1,0 +1,76 @@
+# CLAUDE.md — src/hooks
+
+Glue between `store/editor-store.ts`, `lib/`, and Tauri. See the repo root
+`CLAUDE.md` for the overall layering rule: **this is the only directory allowed
+to call Tauri (`invoke`, `@tauri-apps/plugin-*`) or read/write the store's raw
+setters.** Components consume these hooks and never reach past them.
+
+> **When adding new hooks or changing the Tauri boundary, update this file** — it
+> defines the contract between platform calls and the component layer.
+
+## Five hooks, five jobs — don't blur them
+
+- `use-song-actions.ts` — structure CRUD (sections/bars/beats/key/arrangement/lyrics).
+  Pure store glue, zero Tauri.
+- `use-song-file-io.ts` — the only file that imports `@tauri-apps/plugin-dialog`,
+  `plugin-fs`, `plugin-clipboard-manager`, and `@tauri-apps/api/core`'s `invoke`
+  directly. New native calls belong here, not scattered elsewhere.
+- `use-menu-events.ts` — subscribes to the six `menu-*` events emitted from Rust,
+  once, for the lifetime of the app.
+- `use-unsaved-changes-guard.ts` / `use-export-format-prompt.ts` — promise-based
+  "ask the user, then continue" plumbing for a dialog the *caller* renders.
+
+## `isDirty` is derived, not tracked
+
+`useSongFileIo`'s `isDirty` is `serializeSongFile(title, tempo, style, structure)
+!== savedSnapshot` (memoized). There is no dirty flag to set/clear anywhere.
+Consequence: **if you add a field to the store that should count toward
+unsaved-changes detection, it must flow into `serializeSongFile`'s `SongFile`
+shape** (`lib/song-file.ts`), or edits to it will never mark the draft dirty and
+`saveSong`/the unsaved-changes guard will silently treat it as already saved.
+
+## Smart save has a fallback path, not just a happy path
+
+`saveSong()` in `use-song-file-io.ts` tries a silent write to `currentFilePath`
+first; if that throws, it clears `currentFilePath` and falls through to a
+`save()` file-picker dialog instead of surfacing the error. This exists because
+Android `content://` write grants on a previously-opened file can expire between
+sessions (documented in `docs/ARCHITECTURE.md`) — treat a failed known-path write
+as "need a new picker round-trip," not as a hard error, if you touch this code.
+
+`openFile()` branches on `navigator.userAgent` to build different filter
+extensions for Android vs. desktop — see the comment inline for why (`.sn`
+resolves to no MIME type via Android's `MimeTypeMap`, so `.sn` must be dropped
+from the filter and `application/octet-stream` used instead). `decodeSongFile`
+still works regardless of what the user picks, since format detection is by
+magic bytes, not extension.
+
+## Guarded vs. unguarded actions
+
+`withGuard()` (from `use-unsaved-changes-guard`) wraps only actions that would
+discard the current draft: `newSong`, `openFile`, opening a recent file. Plain
+`saveSong`/`saveSongAs` are never guarded — guarding them would be circular,
+since the guard itself may call `save()` internally when the user picks "Save"
+in the confirmation dialog. If you add a new destructive entry point (another
+way to replace the draft), route it through `guard.withGuard(...)` in
+`chord-builder-editor.tsx`, not through this directory alone.
+
+## Menu event wiring
+
+`useMenuEvents` stores handlers in a ref and subscribes exactly once (empty
+effect deps), so the six `listen(...)` calls aren't re-registered on every
+render — dispatch always goes through `handlersRef.current`, so handlers can
+close over fresh state without the subscription itself needing to change. Follow
+this pattern for any new `menu-*` event rather than adding a `useEffect` with
+handler functions in its dependency array.
+
+## The two "prompt dialogs" hooks are the same pattern twice
+
+`useUnsavedChangesGuard` and `useExportFormatPrompt` both hold a
+`resolveRef<(...) => void>` and turn a UI event into an awaited Promise, letting
+imperative code (`await guard.withGuard(...)`, `await
+formatPrompt.promptFormat(...)`) `await` a user's dialog choice. Neither hook
+renders anything — `chord-builder-editor.tsx` renders the corresponding
+`UnsavedChangesDialog`/`ExportFormatDialog` and wires `open`/`onResolve` back
+in. A third confirm-and-continue flow should follow this same shape rather than
+introducing a different one (e.g. a boolean + callback prop).

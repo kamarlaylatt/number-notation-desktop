@@ -1,0 +1,114 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+A cross-platform (desktop + Android) chord-chart editor built on Tauri 2 + React 19.
+Songs are written in **number notation** (scale degrees `1`–`7`, optionally resolved
+into a major key), assembled from reusable sections, and saved to a proprietary `.sn`
+binary file or exported to PDF / plain text.
+
+**Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before non-trivial work** — it
+covers the layering rules, state/dirty-tracking model, rendering pipeline, Tauri
+integration, Android quirks, and the security model. [docs/song-file-format.md](docs/song-file-format.md)
+is the reference for the on-disk format and every parsing/sanitization rule.
+(`README.md` is unmodified Tauri template boilerplate — ignore it.)
+
+## Commands
+
+```bash
+npm run dev              # Vite dev server on :1420 (browser only — Tauri APIs unavailable)
+npm run tauri dev        # full desktop app (spawns Vite itself)
+npm run tauri android dev  # Android on a connected device/emulator
+npm run tauri build      # desktop bundle
+npm run tauri android build --apk   # signed APK (needs src-tauri/gen/android/keystore.properties)
+
+npm test                 # Vitest (frontend)
+npm run typecheck        # tsc --noEmit, strict
+npm run lint             # ESLint flat config
+npm run build            # tsc && vite build
+
+cd src-tauri && cargo test    # .sn encode/decode round-trip + legacy-format fallbacks
+cd src-tauri && cargo clippy
+```
+
+Single test / single case:
+
+```bash
+npx vitest run src/lib/music.test.ts
+npx vitest run -t 'renders slash chords'
+cd src-tauri && cargo test sn_format_tests
+```
+
+Prefer the `preview_*` MCP tools (`.claude/launch.json` defines `dev` on :1420 and
+`dev-preview` on :5184) over `npm run dev` in Bash for browser verification. Note that
+in a plain browser all Tauri `invoke`/plugin calls fail, so save/open/export and the
+`.sn` codec can only be exercised under `tauri dev`.
+
+## Architecture essentials
+
+**Strict layering** — violating this is the most common way to break things:
+
+- `src/lib/` — pure domain logic. No React, no Tauri. This is the only tested layer.
+- `src/hooks/` — the *only* place Tauri APIs (`invoke`, dialog/fs/clipboard plugins)
+  are called. May import `lib` and the store.
+- `src/components/` — presentational; receive data + callbacks as props, never touch
+  Tauri directly.
+- `src-tauri/src/lib.rs` — Rust commands (`encode_song_bytes`, `decode_song_bytes`,
+  `add_recent_file`) + the desktop-only native menu, gated behind `#[cfg(desktop)]`.
+
+**Single sources of truth.** Two functions fan out to multiple consumers; change them
+in one place rather than at the call sites:
+
+- `renderArrangement()` in `src/lib/music.ts` → consumed by `buildPreviewText`
+  (clipboard), `PreviewPanel` (padded columns), and `buildSongPdf`.
+- `serializeSongFile()` in `src/lib/song-file.ts` → also *is* the dirty check:
+  `isDirty` is `serializeSongFile(current) !== savedSnapshot`. There are no dirty flags
+  to maintain, but it does mean any field you add to the store must be included in
+  serialization or edits to it won't register as unsaved.
+
+**One Zustand store** (`src/store/editor-store.ts`), persisted to localStorage under
+`chord-editor-draft`. All structure mutations go through `useSongActions`, which
+rebuilds `MusicStructure` immutably.
+
+**The `.sn` codec lives in Rust, not TypeScript** (`SN1\0` magic + raw deflate + XOR
+with a build-time-baked `SN_XOR_KEY` from the gitignored `src-tauri/.env`). This is
+deliberate: the key must not appear in the frontend bundle. `encodeSongFile`/
+`decodeSongFile` in `song-file.ts` are just async `invoke()` wrappers — they are
+**async**, unlike the synchronous `serializeSongFile`/`parseSongFile` beside them.
+Consequently `.sn` round-trip coverage is in `cargo test`, not Vitest.
+
+**Parsing is forgiving by design.** `parseSongFile` clamps/coerces/drops bad scalar
+fields rather than rejecting; only an unrecognizable payload throws. Preserve that
+behavior when extending the schema, and add the corresponding normalization —
+see the sanitization list in `docs/song-file-format.md`.
+
+## Documentation maintenance
+
+When implementing new features or fixes, **update all affected CLAUDE.md files** (root
++ folder-level docs in `src/lib/`, `src/hooks/`, `src/components/`, `src/store/`, etc.)
+to reflect architectural changes, new invariants, or patterns worth preserving. These
+files are the reference for future work — they decay if left behind.
+
+## Conventions
+
+- Import via the `@/` alias (mapped to `src/` in `tsconfig.json`, `vite.config.ts`, and
+  `vitest.config.ts` — all three need it).
+- Vitest only picks up `src/**/*.test.ts` in a `node` environment, so component tests
+  are not currently possible without config changes; keep logic worth testing in `lib/`.
+- New chord qualities: add to `Quality`, `QUALITY_SUFFIX`, `QUALITY_LABEL`, `QUALITIES`
+  in `music.ts` — the picker and parser pick them up automatically.
+- Every native File-menu action must also have a toolbar button, because Android has no
+  menu bar.
+- `Bar.id` and `Section.id` are stable identities (lyric links reference bar ids so they
+  survive reordering). Never renumber them; section ids come from the store's
+  `nextSectionId` counter and are never reused.
+- `PANEL_CLOSE_ANIMATION_MS` in `constants.ts` must stay in sync with the
+  `duration-[180ms]` classes in `chord-picker-sheet.tsx`.
+- The `buildPreviewText` golden test locks the exact preview text format — update it
+  only when the format change is intentional.
+- Manual edits in `src-tauri/gen/android/` (no `enableEdgeToEdge()` in `MainActivity.kt`;
+  release `signingConfig` in `app/build.gradle.kts`) do **not** survive
+  `tauri android init` — reapply by hand if regenerating.
+- Keep `MAX_SN_FILE_BYTES` (Rust) and `MAX_SONG_FILE_BYTES` (TS) in sync.

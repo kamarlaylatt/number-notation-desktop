@@ -1,0 +1,50 @@
+# CLAUDE.md — src/components
+
+Guidance for the component layer. See the repo root `CLAUDE.md` for commands and
+overall architecture; `chord-builder/` and `ui/` have their own CLAUDE.md.
+
+> **When adding new component patterns or patterns, update this file** — it
+> documents the layering boundary and conventions that keep the tree consistent.
+
+## The one hard rule
+
+**Components never call Tauri APIs and never call the store's setters directly.**
+No `invoke`, no `@tauri-apps/plugin-*` imports anywhere under `src/components/`.
+Everything native lives in `src/hooks/`; components receive plain data plus
+callbacks as props. `ChordBuilderEditor` is the single seam that reads the store
+and the hooks and wires them into the tree.
+
+Reading derived values from `@/lib/music` (`renderChord`, `renderArrangement`,
+`KEY_OPTIONS`, …) is fine and expected — `lib` is pure.
+
+## What lives directly here
+
+Only app-shell pieces: `site-header.tsx` (sticky, `z-40`, with
+`pt-[env(safe-area-inset-top)]` — that padding is what keeps the header clear of
+the Android status bar; don't drop it), `theme-provider.tsx` (a thin pass-through
+over `next-themes`), and `theme-toggle.tsx`.
+
+`ThemeToggle` gates its icon behind a `mounted` flag because `resolvedTheme` is
+only known client-side — the same pattern is needed for anything else that
+renders differently per theme.
+
+## Conventions
+
+- Compose classes with `cn()` from `@/lib/utils` (clsx + tailwind-merge) so
+  caller overrides actually win over base classes.
+- Editor sub-components use `export default`; the app-shell components here and
+  everything in `ui/` use named exports. Match the neighbours you're editing.
+- The z-index scale in use: editor toolbar `z-30` (`sticky top-14` — it assumes
+  the header's `h-14`), site header `z-40`, chord-picker backdrop `z-40`, and
+  `z-50` for the picker sheet itself plus all `ui/` portals and overlays. Slot new
+  layers into that scale rather than inventing higher values.
+- Icons come from `lucide-react` in this directory and in `ui/`; `chord-builder/`
+  mostly inlines raw `<svg>` instead. Don't convert one to the other as a
+  drive-by change.
+- Tailwind v4 — there is no `tailwind.config.js`. Theme tokens are declared in
+  `src/globals.css` (`@theme inline`), which also imports
+  `src/styles/shadcn-tailwind.css`. Use semantic tokens (`bg-card`,
+  `text-muted-foreground`, `border-border`) rather than raw palette colours, so
+  dark mode works via the `.dark` class variant.
+- There are no component tests (Vitest is configured for `src/**/*.test.ts` in a
+  `node` environment only). Logic that deserves a test belongs in `src/lib/`.
