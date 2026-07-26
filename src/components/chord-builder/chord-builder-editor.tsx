@@ -127,6 +127,7 @@ export function ChordBuilderEditor() {
             musicKey={song.key}
             actions={song.sectionActions}
             onAddSection={song.addSection}
+            onReorderSections={song.reorderSections}
             onGoToEdit={() => setTab("edit")}
           />
         </div>

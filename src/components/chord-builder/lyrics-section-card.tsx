@@ -7,21 +7,35 @@ import {
   useSensors,
   type DragEndEvent,
 } from '@dnd-kit/core'
-import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
 import type { Section } from '@/lib/music'
 import { DRAG_ACTIVATION_DISTANCE } from '@/lib/constants'
 import type { SectionActions } from '@/hooks/use-song-actions'
 import LyricLineRow from '@/components/chord-builder/lyric-line-row'
+import { cn } from '@/lib/utils'
 
 interface Props {
   section: Section
   musicKey: string
+  collapsed: boolean
+  onToggleCollapsed: () => void
   actions: SectionActions
 }
 
-export default function LyricsSectionCard({ section, musicKey, actions }: Props) {
+export default function LyricsSectionCard({ section, musicKey, collapsed, onToggleCollapsed, actions }: Props) {
   const [editing, setEditing] = useState(false)
   const [nameVal, setNameVal] = useState(section.name)
+
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: String(section.id),
+  })
+
+  const dragStyle = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  }
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: DRAG_ACTIVATION_DISTANCE } })
@@ -49,8 +63,34 @@ export default function LyricsSectionCard({ section, musicKey, actions }: Props)
   }
 
   return (
-    <div className="border rounded-lg overflow-visible bg-card">
-      <div className="flex items-center gap-2 px-4 py-2 bg-muted/30 border-b">
+    <div ref={setNodeRef} style={dragStyle} className="border rounded-lg overflow-visible bg-card">
+      <div className={cn("flex items-center gap-2 px-4 py-2 bg-muted/30", !collapsed && "border-b")}>
+        <button
+          {...attributes}
+          {...listeners}
+          title="Drag to reorder"
+          className="-m-1.5 p-1.5 text-muted-foreground hover:text-foreground transition-colors shrink-0 cursor-grab active:cursor-grabbing"
+          style={{ touchAction: 'none' }}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <circle cx="9" cy="6" r="1" /><circle cx="15" cy="6" r="1" />
+            <circle cx="9" cy="12" r="1" /><circle cx="15" cy="12" r="1" />
+            <circle cx="9" cy="18" r="1" /><circle cx="15" cy="18" r="1" />
+          </svg>
+        </button>
+        <button
+          onClick={onToggleCollapsed}
+          className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
+          title={collapsed ? 'Expand' : 'Collapse'}
+        >
+          <svg
+            width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
+            className={cn('transition-transform duration-200', collapsed ? '-rotate-90' : '')}
+          >
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </button>
         {editing ? (
           <input
             autoFocus
@@ -96,7 +136,7 @@ export default function LyricsSectionCard({ section, musicKey, actions }: Props)
         </button>
       </div>
 
-      <div className="px-4 py-3 space-y-1">
+      {!collapsed && <div className="px-4 py-3 space-y-1">
         {section.lyrics.length === 0 && (
           <p className="text-sm text-muted-foreground py-2">
             No lines yet — type the words below, link bars whenever you're ready.
@@ -133,7 +173,7 @@ export default function LyricsSectionCard({ section, musicKey, actions }: Props)
         >
           + Add line
         </button>
-      </div>
+      </div>}
     </div>
   )
 }
