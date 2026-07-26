@@ -8,7 +8,9 @@ export type Quality =
 export interface Chord {
   note: Degree
   accidental?: Accidental
-  quality?: Quality
+  /** A preset from QUALITIES, or arbitrary custom text (e.g. "add9#11") for
+   *  extensions the presets don't cover. */
+  quality?: string
   /** Bass note for a slash chord (e.g. "1/3"); undefined or '-' means no slash. */
   baseDegree?: Degree
   baseAccidental?: Accidental
@@ -124,6 +126,16 @@ export const QUALITY_LABEL: Record<Quality, string> = {
   sus2: 'sus2', sus4: 'sus4', add9: 'add9',
 }
 
+export function isPresetQuality(quality: string): quality is Quality {
+  return (QUALITIES as string[]).includes(quality)
+}
+
+// Presets render via QUALITY_SUFFIX; anything else is custom text rendered verbatim.
+function qualitySuffix(quality?: string): string {
+  if (!quality) return ''
+  return isPresetQuality(quality) ? QUALITY_SUFFIX[quality] : quality
+}
+
 export function degreeToNoteName(
   degree: Exclude<Degree, '-'>,
   key: string,
@@ -141,7 +153,7 @@ export function degreeToNoteName(
 
 function renderNumberChord(chord: Chord): string {
   const acc = chord.accidental === '#' ? '♯' : chord.accidental === 'b' ? '♭' : ''
-  const suffix = chord.quality ? QUALITY_SUFFIX[chord.quality] : ''
+  const suffix = qualitySuffix(chord.quality)
   const base = chord.baseDegree && chord.baseDegree !== '-' ? '/' + renderNumberBase(chord) : ''
   return acc + chord.note + suffix + base
 }
@@ -155,7 +167,7 @@ export function renderChord(chord: Chord, key: string): string {
   if (chord.note === '-') return '-'
   if (key === 'Number') return renderNumberChord(chord)
   const root = degreeToNoteName(chord.note, key, chord.accidental)
-  const suffix = chord.quality ? QUALITY_SUFFIX[chord.quality] : ''
+  const suffix = qualitySuffix(chord.quality)
   const base =
     chord.baseDegree && chord.baseDegree !== '-'
       ? '/' + degreeToNoteName(chord.baseDegree, key, chord.baseAccidental)

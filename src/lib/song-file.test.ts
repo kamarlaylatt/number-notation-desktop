@@ -122,11 +122,27 @@ describe("parseSongFile", () => {
   it("sanitizes unknown chord fields instead of rendering garbage", () => {
     const s = sampleStructure();
     s.data.sections[0].bars[0].notes[0] = {
-      chord: { note: "9", quality: "superchord", accidental: "x" },
+      chord: { note: "9", quality: 123, accidental: "x" },
     } as never;
     const parsed = parseSongFile(wrapped({ structure: s }));
     const chord = parsed.structure.data.sections[0].bars[0].notes[0].chord;
     expect(chord).toEqual({ note: "-" });
+  });
+
+  it("keeps a custom (non-preset) quality string, truncated to the length limit", () => {
+    const s = sampleStructure();
+    s.data.sections[0].bars[0].notes[0] = {
+      chord: { note: "1", quality: "  sus2#11  " },
+    } as never;
+    const parsed = parseSongFile(wrapped({ structure: s }));
+    expect(parsed.structure.data.sections[0].bars[0].notes[0].chord.quality).toBe("sus2#11");
+
+    const s2 = sampleStructure();
+    s2.data.sections[0].bars[0].notes[0] = {
+      chord: { note: "1", quality: "x".repeat(50) },
+    } as never;
+    const parsed2 = parseSongFile(wrapped({ structure: s2 }));
+    expect(parsed2.structure.data.sections[0].bars[0].notes[0].chord.quality).toHaveLength(16);
   });
 
   it("round-trips baseDegree and baseAccidental", () => {

@@ -10,7 +10,7 @@ import {
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import {
-  Section, Bar, Degree, Quality, Accidental,
+  Section, Bar, Degree, Accidental,
   renderChord,
 } from '@/lib/music'
 import { DRAG_ACTIVATION_DISTANCE, PANEL_CLOSE_ANIMATION_MS } from '@/lib/constants'
@@ -142,7 +142,7 @@ export default function SectionCard({
     }
   }
 
-  function pickQuality(quality: Quality) {
+  function pickQuality(quality: string | undefined) {
     if (panel?.type !== 'chord' || !currentChord) return
     const { barIndex, beatIndex } = panel
     if (currentChord.note !== '-') {
@@ -154,7 +154,6 @@ export default function SectionCard({
         baseAccidental: currentChord.baseAccidental,
       })
     }
-    closePanel()
   }
 
   function pickBaseDegree(degree: Degree) {

@@ -16,6 +16,7 @@ import {
 import {
   DEFAULT_TEMPO,
   MAX_LYRIC_LINE_LENGTH,
+  MAX_QUALITY_LENGTH,
   MAX_SONG_FILE_BYTES,
   MAX_STYLE_LENGTH,
   MAX_TITLE_LENGTH,
@@ -60,8 +61,9 @@ function isTimeSignature(value: unknown): value is [number, number] {
   );
 }
 
-/** Keep valid chord fields, dropping unknown accidentals/qualities so the
- *  renderer never sees values outside its lookup tables. */
+/** Keep valid chord fields, dropping unknown accidentals so the renderer
+ *  never sees values outside its lookup tables. Quality accepts either a
+ *  known preset or arbitrary custom text (trimmed and length-capped). */
 function sanitizeChord(value: unknown): Chord {
   const raw = (value ?? {}) as Partial<Chord>;
   const note = DEGREES.includes(raw.note as never) ? (raw.note as Chord["note"]) : "-";
@@ -71,6 +73,8 @@ function sanitizeChord(value: unknown): Chord {
   }
   if (QUALITIES.includes(raw.quality as never)) {
     chord.quality = raw.quality as Quality;
+  } else if (typeof raw.quality === "string" && raw.quality.trim()) {
+    chord.quality = raw.quality.trim().slice(0, MAX_QUALITY_LENGTH);
   }
   if (DEGREES.includes(raw.baseDegree as never)) {
     chord.baseDegree = raw.baseDegree as Chord["note"];

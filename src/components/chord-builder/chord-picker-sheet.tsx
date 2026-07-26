@@ -3,13 +3,14 @@ import {
   type Accidental,
   type Chord,
   type Degree,
-  type Quality,
   DEGREES,
   QUALITIES,
   QUALITY_LABEL,
   TIME_SIGNATURES,
   degreeToNoteName,
+  isPresetQuality,
 } from '@/lib/music'
+import { MAX_QUALITY_LENGTH } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 
 export type Panel =
@@ -25,7 +26,7 @@ interface Props {
   onClose: () => void
   onPickDegree: (degree: Degree) => void
   onPickAccidental: (accidental: Accidental | undefined) => void
-  onPickQuality: (quality: Quality) => void
+  onPickQuality: (quality: string | undefined) => void
   onPickBaseDegree: (degree: Degree) => void
   onPickBaseAccidental: (accidental: Accidental | undefined) => void
   onPickTimeSig: (ts: [number, number]) => void
@@ -53,6 +54,32 @@ export default function ChordPickerSheet({
   function toggleBase() {
     if (baseOpen) onPickBaseDegree('-')
     setBaseOpen(!baseOpen)
+  }
+
+  const currentQuality = panel.type === 'chord' ? currentChord?.quality : undefined
+  const [customOpen, setCustomOpen] = useState(
+    () => !!currentQuality && !isPresetQuality(currentQuality),
+  )
+  const [customDraft, setCustomDraft] = useState(
+    () => (currentQuality && !isPresetQuality(currentQuality) ? currentQuality : ''),
+  )
+
+  function pickPresetQuality(q: string) {
+    onPickQuality(q)
+    setCustomOpen(false)
+    setCustomDraft('')
+  }
+
+  function toggleCustomQuality() {
+    if (customOpen && currentQuality && !isPresetQuality(currentQuality)) {
+      onPickQuality(undefined)
+    }
+    setCustomOpen(!customOpen)
+  }
+
+  function commitCustomQuality() {
+    const trimmed = customDraft.trim()
+    if (trimmed) onPickQuality(trimmed)
   }
 
   return (
@@ -179,7 +206,7 @@ export default function ChordPickerSheet({
                     {QUALITIES.map(q => (
                       <button
                         key={q}
-                        onClick={() => onPickQuality(q)}
+                        onClick={() => pickPresetQuality(q)}
                         className={cn(
                           'px-2 py-1.5 rounded border text-sm transition-colors',
                           currentChord.quality === q
@@ -191,6 +218,46 @@ export default function ChordPickerSheet({
                       </button>
                     ))}
                   </div>
+
+                  <div className="flex items-center justify-between mt-3 mb-2">
+                    <p className="text-xs text-muted-foreground uppercase tracking-wide">
+                      Custom
+                    </p>
+                    <button
+                      role="switch"
+                      aria-checked={customOpen}
+                      onClick={toggleCustomQuality}
+                      className={cn(
+                        'relative w-9 h-5 rounded-full transition-colors shrink-0',
+                        customOpen ? 'bg-primary' : 'bg-muted',
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-background shadow transition-transform',
+                          customOpen && 'translate-x-4',
+                        )}
+                      />
+                    </button>
+                  </div>
+
+                  {customOpen && (
+                    <input
+                      type="text"
+                      value={customDraft}
+                      onChange={e => setCustomDraft(e.target.value)}
+                      onBlur={commitCustomQuality}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter') {
+                          commitCustomQuality()
+                          e.currentTarget.blur()
+                        }
+                      }}
+                      placeholder="e.g. add9#11"
+                      maxLength={MAX_QUALITY_LENGTH}
+                      className="w-full px-3 py-1.5 rounded border text-sm font-mono bg-background border-border focus:outline-none focus:ring-1 focus:ring-primary"
+                    />
+                  )}
                 </div>
               )}
 

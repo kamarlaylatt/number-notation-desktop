@@ -46,6 +46,16 @@ describe('renderChord', () => {
     expect(renderChord({ note: '1', baseDegree: '-' }, 'Number')).toBe('1')
     expect(renderChord({ note: '1' }, 'C')).toBe('C')
   })
+
+  it('renders a custom (non-preset) quality verbatim as the suffix', () => {
+    expect(renderChord({ note: '1', quality: 'sus2#11' }, 'Number')).toBe('1sus2#11')
+    expect(renderChord({ note: '1', quality: 'sus2#11' }, 'C')).toBe('Csus2#11')
+  })
+
+  it('still renders presets via QUALITY_SUFFIX when quality is a preset name', () => {
+    expect(renderChord({ note: '6', quality: 'min' }, 'Number')).toBe('6m')
+    expect(renderChord({ note: '5', quality: 'dom7' }, 'C')).toBe('G7')
+  })
 })
 
 describe('degreeToNoteName', () => {
