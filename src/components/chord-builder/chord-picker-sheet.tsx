@@ -221,7 +221,7 @@ export default function ChordPickerSheet({
 
                   <div className="flex items-center justify-between mt-3 mb-2">
                     <p className="text-xs text-muted-foreground uppercase tracking-wide">
-                      Custom
+                      Custom Quality
                     </p>
                     <button
                       role="switch"
