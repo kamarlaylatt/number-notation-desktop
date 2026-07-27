@@ -86,16 +86,18 @@ export default function SectionList({
           items={sections.map((s) => String(s.id))}
           strategy={verticalListSortingStrategy}
         >
-          {sections.map((section) => (
-            <SectionCard
-              key={section.id}
-              section={section}
-              musicKey={musicKey}
-              collapsed={collapsedSections.has(section.id)}
-              onToggleCollapsed={() => toggleCollapsed(section.id)}
-              actions={actions}
-            />
-          ))}
+          <div className="space-y-3">
+            {sections.map((section) => (
+              <SectionCard
+                key={section.id}
+                section={section}
+                musicKey={musicKey}
+                collapsed={collapsedSections.has(section.id)}
+                onToggleCollapsed={() => toggleCollapsed(section.id)}
+                actions={actions}
+              />
+            ))}
+          </div>
         </SortableContext>
       </DndContext>
       <div className="flex items-center gap-2">

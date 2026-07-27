@@ -172,7 +172,7 @@ export default function EditorToolbar({
               value={style}
               onChange={(e) => onStyleChange(e.target.value)}
               placeholder="e.g. Pop, Rock"
-              className="flex-1 min-w-0 border border-input rounded-md px-2 py-1 bg-background text-sm"
+              className="flex-1 min-w-0 max-w-[14rem] border border-input rounded-md px-2 py-1 bg-background text-sm"
             />
           </div>
         </div>
