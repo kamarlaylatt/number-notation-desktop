@@ -10,7 +10,7 @@ export function SiteHeader() {
           <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
             <MusicIcon className="size-4" />
           </span>
-          <span>Number Notation</span>
+          <span>Simple Notation</span>
         </div>
 
         <nav className="flex items-center gap-1.5">
