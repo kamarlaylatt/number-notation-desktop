@@ -84,6 +84,17 @@ fields rather than rejecting; only an unrecognizable payload throws. Preserve th
 behavior when extending the schema, and add the corresponding normalization —
 see the sanitization list in `docs/song-file-format.md`.
 
+**Responsive layout is JS-driven above `lg`, CSS-driven below it.** `EDITOR_SHELL`
+(`src/lib/constants.ts`) is the one column-width string shared by `SiteHeader`,
+`EditorToolbar`, and the editor pane shell — it widens at `md`/`lg` purely via
+Tailwind classes. Whether the editor and preview panes sit side by side is a
+separate, JS-side decision (`useIsSplitLayout()` in `src/hooks/use-media-query.ts`,
+matching `SPLIT_LAYOUT_QUERY`, the same `lg` breakpoint), because the split changes
+which tabs even exist (the Preview tab disappears) rather than just spacing — that
+can't be expressed with a `lg:` class alone. See
+`src/components/chord-builder/CLAUDE.md` for how `tab`/`structureTab` and the
+`--editor-chrome-h` sticky offset fit together.
+
 ## Documentation maintenance
 
 When implementing new features or fixes, **update all affected CLAUDE.md files** (root

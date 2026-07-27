@@ -31,6 +31,51 @@ into conditional rendering.** A consequence to be aware of: the Chord tab and th
 Lyrics tab each keep their *own* `collapsedSections` set, so collapsing in one
 does not affect the other.
 
+## Responsive: `tab` vs `structureTab`, and the desktop split layout
+
+`useIsSplitLayout()` (`@/hooks/use-media-query`) reports whether the viewport is
+`≥lg` (1024px). Below that, the editor behaves exactly as before: three tabs
+(Chord/Lyrics/Preview), single `EditorTab` state, one wide column via
+`EDITOR_SHELL`. At `≥lg` the editor and preview sit side by side and the Preview
+tab disappears (`EditorToolbar`'s `showPreviewTab` prop) since the preview is
+always visible — so the tab bar only needs to pick which of Chord/Lyrics shows
+in the left column.
+
+This is why `ChordBuilderEditor` holds two pieces of tab state instead of one:
+
+- `tab: EditorTab` ("edit" | "lyrics" | "preview") — what narrow-mode shows.
+- `structureTab: "edit" | "lyrics"` — which structure pane split-mode shows,
+  remembered independently so resizing narrow→wide while on Preview (which
+  doesn't exist as a concept in split mode) still has something to display, and
+  resizing wide→narrow again restores the tab you were last actually looking at.
+
+`changeTab()` sets both in one call (`setTab(next)`, then `setStructureTab(next)`
+if `next !== "preview"`) rather than deriving one from the other, so callers
+(`onTabChange`, `LyricsList`'s `onGoToEdit`) don't need to know which mode is
+active. `EditorToolbar` is always given "the tab that should look active"
+(`isSplit ? structureTab : tab`) — this is also what makes the toolbar's
+`tab === "edit"` Time-signature-selector condition correct in both modes with no
+extra prop.
+
+The pane visibility booleans (`hideEdit`/`hideLyrics`/`hidePreview` in
+`chord-builder-editor.tsx`) branch on `isSplit` the same way. **`min-w-0` on both
+the structure column and the preview column is load-bearing** — without it the
+`overflow-x-auto` bar row in `section-card.tsx` and the `whitespace-nowrap`
+monospace preview push the flex item wider than the shell instead of scrolling
+inside it, which reintroduces page-level horizontal scroll.
+
+The preview column is `sticky top-[var(--editor-chrome-h)]` in split mode, where
+`--editor-chrome-h` (`src/globals.css`) is the combined height of `SiteHeader`
+plus the sticky `EditorToolbar`. **This is a hand-maintained invariant, not a
+computed one** — if either component's row count or height changes, re-measure
+with `preview_inspect` (bounding-box bottom of the toolbar) and update the
+variable, the same way `PANEL_CLOSE_ANIMATION_MS` must track the picker sheet's
+`duration-[…]` classes.
+
+`chord-picker-sheet.tsx` deliberately stays at `max-w-lg` in every layout mode —
+widening a thumb-reach bottom sheet to the split-layout column width would make
+its buttons absurdly large for no benefit.
+
 ## Drag-and-drop: sortable ids are not uniform
 
 Every list uses the same setup — `DndContext` + `PointerSensor` with

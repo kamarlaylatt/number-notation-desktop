@@ -7,6 +7,7 @@ import {
   ClipboardCopyIcon,
   SaveIcon,
 } from "lucide-react";
+import { EDITOR_SHELL } from "@/lib/constants";
 import { KEY_OPTIONS, TIME_SIGNATURES } from "@/lib/music";
 import { isTauri } from "@/lib/platform";
 import { cn } from "@/lib/utils";
@@ -36,6 +37,9 @@ interface Props {
   onOpen: () => void;
   onExportPdf: () => void;
   onCopyText: () => void;
+  /** False in the desktop split layout, where the preview is always visible
+   *  alongside the editor and doesn't need its own tab. */
+  showPreviewTab: boolean;
 }
 
 /** Sticky toolbar under the SiteHeader: title, file actions, key/time, tabs. */
@@ -56,10 +60,11 @@ export default function EditorToolbar({
   onOpen,
   onExportPdf,
   onCopyText,
+  showPreviewTab,
 }: Props) {
   return (
     <div className="sticky top-14 z-30 border-b bg-background">
-      <div className="mx-auto max-w-lg px-4 py-2 space-y-1.5">
+      <div className={cn(EDITOR_SHELL, "py-2 space-y-1.5")}>
         {/* Row 1: title + actions */}
         <div className="flex items-center gap-2">
           <input
@@ -191,15 +196,17 @@ export default function EditorToolbar({
           >
             Lyrics
           </button>
-          <button
-            onClick={() => onTabChange("preview")}
-            className={cn(
-              "flex-1 py-1.5 transition-colors",
-              tab === "preview" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
-            )}
-          >
-            Preview
-          </button>
+          {showPreviewTab && (
+            <button
+              onClick={() => onTabChange("preview")}
+              className={cn(
+                "flex-1 py-1.5 transition-colors",
+                tab === "preview" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
+              )}
+            >
+              Preview
+            </button>
+          )}
         </div>
       </div>
     </div>

@@ -18,7 +18,14 @@ stay unit-testable in a plain Node environment.
 - `pdf-export.ts` — jsPDF layout built on top of `renderArrangement()`.
 - `constants.ts` — shared numeric limits and UI timing constants, several of
   which are duplicated on the Rust side (see below) or in a component's class
-  string — check both ends before changing a value here.
+  string — check both ends before changing a value here. Also holds two
+  responsive-layout constants: `EDITOR_SHELL` (the shared column-width class
+  string used by `SiteHeader`, `EditorToolbar`, and the editor pane shell) and
+  `SPLIT_LAYOUT_QUERY` (the media query `useIsSplitLayout()` matches against) —
+  these must stay in sync with each other, since `EDITOR_SHELL`'s `lg:` class
+  and `SPLIT_LAYOUT_QUERY`'s `64rem` encode the same breakpoint two different
+  ways (Tailwind class vs. JS-evaluated media query) for reasons explained in
+  the root `CLAUDE.md`.
 
 ## `renderArrangement()` is the one place bars become display strings
 

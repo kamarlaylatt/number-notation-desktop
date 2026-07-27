@@ -48,3 +48,9 @@ renders differently per theme.
   dark mode works via the `.dark` class variant.
 - There are no component tests (Vitest is configured for `src/**/*.test.ts` in a
   `node` environment only). Logic that deserves a test belongs in `src/lib/`.
+- `EDITOR_SHELL` (`@/lib/constants`) is the one column-width class string —
+  `mx-auto w-full px-4` plus the `md`/`lg` width ladder. `SiteHeader` and
+  `EditorToolbar` both apply it via `cn(EDITOR_SHELL, …)` so the header, toolbar,
+  and editor content stay aligned at every breakpoint. Don't hardcode a
+  `max-w-*` at a new call site that should track this — extend `EDITOR_SHELL`
+  in one place instead.

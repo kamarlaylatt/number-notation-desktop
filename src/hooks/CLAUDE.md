@@ -8,7 +8,7 @@ setters.** Components consume these hooks and never reach past them.
 > **When adding new hooks or changing the Tauri boundary, update this file** — it
 > defines the contract between platform calls and the component layer.
 
-## Five hooks, five jobs — don't blur them
+## Six hooks, six jobs — don't blur them
 
 - `use-song-actions.ts` — structure CRUD (sections/bars/beats/key/arrangement/lyrics).
   Pure store glue, zero Tauri.
@@ -19,6 +19,11 @@ setters.** Components consume these hooks and never reach past them.
   once, for the lifetime of the app.
 - `use-unsaved-changes-guard.ts` / `use-export-format-prompt.ts` — promise-based
   "ask the user, then continue" plumbing for a dialog the *caller* renders.
+- `use-media-query.ts` — `useMediaQuery(query)` wraps `window.matchMedia`, seeded
+  synchronously so there's no flash on first paint; `useIsSplitLayout()` is the
+  one call site the editor actually needs (see
+  `src/components/chord-builder/CLAUDE.md`). No Tauri involved — it lives here
+  because it's not pure, not because it touches native APIs.
 
 ## `isDirty` is derived, not tracked
 

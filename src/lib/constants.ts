@@ -19,3 +19,12 @@ export const MAX_SONG_FILE_BYTES = 1_000_000;
 
 /** Pixels a pointer must travel before a drag starts (lets clicks through). */
 export const DRAG_ACTIVATION_DISTANCE = 5;
+
+/** Centring, padding and responsive width ladder for the app shell. Shared by
+ *  `SiteHeader`, `EditorToolbar` and the editor pane shell so all three stay
+ *  aligned at every breakpoint — don't hardcode a `max-w-*` at those call sites. */
+export const EDITOR_SHELL = "mx-auto w-full px-4 max-w-lg md:max-w-2xl lg:max-w-7xl";
+
+/** Viewport width at which the editor switches to the two-column split layout.
+ *  Must stay in sync with the `lg:` breakpoint (64rem) used in `EDITOR_SHELL`. */
+export const SPLIT_LAYOUT_QUERY = "(min-width: 64rem)";

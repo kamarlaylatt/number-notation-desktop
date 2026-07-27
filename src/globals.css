@@ -85,6 +85,13 @@
   --sidebar-ring: oklch(0.708 0 0);
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
+
+  /* SiteHeader (h-14) + the 3-row sticky EditorToolbar; the split-layout
+     preview column sticks to this offset. Measured via preview_inspect at
+     178px (the toolbar's 3 rows vary slightly with content, so this carries
+     a couple of px of margin) — re-measure if header/toolbar row heights
+     change. */
+  --editor-chrome-h: 11.25rem;
 }
 
 .dark {
