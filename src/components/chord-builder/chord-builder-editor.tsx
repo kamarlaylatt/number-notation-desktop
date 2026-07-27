@@ -111,7 +111,7 @@ export function ChordBuilderEditor() {
         <div className={cn(EDITOR_SHELL, isSplit && "flex items-start gap-6")}>
           <div
             className={cn(
-              isSplit && "min-w-0 flex-[3]",
+              isSplit && "min-w-0 flex-[2]",
               !isSplit && tab === "preview" && "hidden",
               "space-y-4"
             )}
@@ -175,7 +175,7 @@ export function ChordBuilderEditor() {
             className={cn(
               !isSplit && tab !== "preview" && "hidden",
               isSplit &&
-                "min-w-0 flex-[2] sticky top-[var(--editor-chrome-h)] max-h-[calc(100dvh-var(--editor-chrome-h)-1rem)] overflow-y-auto"
+                "min-w-0 flex-[3] sticky top-[var(--editor-chrome-h)] max-h-[calc(100dvh-var(--editor-chrome-h)-1rem)] overflow-y-auto"
             )}
           >
             {song.arrangement.length === 0 ? (
