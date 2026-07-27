@@ -45,6 +45,18 @@ from the filter and `application/octet-stream` used instead). `decodeSongFile`
 still works regardless of what the user picks, since format detection is by
 magic bytes, not extension.
 
+## Browser fallback for PDF export
+
+`isTauri()` (`lib/platform.ts`, checks `window.__TAURI_INTERNALS__`) tells
+`savePdf()` whether it can use the native `save()` dialog + `writeFile()`, or
+must fall back to a plain browser download (`Blob` + `URL.createObjectURL` +
+a synthetic `<a download>` click, see `downloadBytes()` in this file). This is
+the only file-io action with a browser fallback — `saveSong`/`saveSongAs`/
+`openFile` still require Tauri, since `.sn` encode/decode is Rust-only (see
+root `CLAUDE.md`). If you add another browser-safe export (e.g. a plain-text
+download), branch on `isTauri()` the same way rather than introducing a
+different detection method.
+
 ## Guarded vs. unguarded actions
 
 `withGuard()` (from `use-unsaved-changes-guard`) wraps only actions that would

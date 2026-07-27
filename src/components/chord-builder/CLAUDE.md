@@ -99,6 +99,13 @@ button and a dropdown item; `New`, `Open`, `Export PDF`, and `Copy text` live in
 the dropdown. Anything new added to the Rust menu needs a toolbar counterpart
 here.
 
+Both `onSave` entry points (`editor-toolbar.tsx`) are wrapped in `isTauri()`
+(`lib/platform.ts`) and hidden entirely in a plain browser — `.sn` save is
+Rust-only (see root `CLAUDE.md`), so there's nothing for the button to do there.
+`Export PDF` has a browser-safe fallback instead (see `hooks/CLAUDE.md`), so it
+stays visible everywhere. `Open song` is still shown in both places even though
+it also requires Tauri — untouched pending a browser-side open flow.
+
 Guarded vs unguarded matters: `New`, `Open`, and open-recent go through
 `guard.withGuard(...)`; plain `Save`/`Save As` do not. Wire new destructive
 actions through the guard.

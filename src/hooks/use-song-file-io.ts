@@ -6,6 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { toast } from "sonner";
 import { buildPreviewText, type PreviewMode } from "@/lib/music";
 import { buildSongPdf } from "@/lib/pdf-export";
+import { isTauri } from "@/lib/platform";
 import {
   decodeSongFile,
   encodeSongFile,
@@ -13,6 +14,16 @@ import {
   serializeSongFile,
 } from "@/lib/song-file";
 import { useEditorStore } from "@/store/editor-store";
+
+/** Browser fallback for native save: triggers a normal file download. */
+function downloadBytes(bytes: Uint8Array, filename: string, mimeType: string) {
+  const url = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
 
 /**
  * Native save/open/export for the current draft. All Tauri file APIs live
@@ -100,13 +111,21 @@ export function useSongFileIo() {
   }
 
   async function savePdf(mode: PreviewMode) {
+    const bytes = buildSongPdf(title, style, structure, mode);
+
+    if (!isTauri()) {
+      downloadBytes(bytes, `${baseName}.pdf`, "application/pdf");
+      toast.success("PDF downloaded");
+      return;
+    }
+
     try {
       const path = await save({
         defaultPath: `${baseName}.pdf`,
         filters: [{ name: "PDF", extensions: ["pdf"] }],
       });
       if (!path) return; // user cancelled
-      await writeFile(path, buildSongPdf(title, style, structure, mode));
+      await writeFile(path, bytes);
       toast.success("PDF exported");
     } catch (err) {
       toast.error(`Could not export PDF: ${String(err)}`);
