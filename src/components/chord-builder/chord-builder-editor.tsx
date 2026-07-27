@@ -85,7 +85,7 @@ export function ChordBuilderEditor() {
         onTitleChange={setTitle}
         tab={isSplit ? structureTab : tab}
         onTabChange={changeTab}
-        showPreviewTab={!isSplit}
+        showTabBar={!isSplit}
         musicKey={song.key}
         onKeyChange={song.setKey}
         onTranspose={song.transpose}
@@ -100,23 +100,55 @@ export function ChordBuilderEditor() {
         onCopyText={requestCopyText}
       />
 
-      {/* All three panes stay mounted and are only hidden via CSS, so local
-          component state (open pickers, collapsed sections, edit-in-progress
-          fields) survives switching tabs instead of resetting on remount. In
-          the split layout (isSplit) the structure column shows Chord/Lyrics
-          per `structureTab` while the preview column is always visible. */}
+      {/* SectionList and LyricsList stay mounted and are only hidden via CSS,
+          so local component state (open pickers, collapsed sections,
+          edit-in-progress fields) survives switching tabs instead of
+          resetting on remount. In the split layout (isSplit) the structure
+          column shows Chord/Lyrics per `structureTab` via a local segmented
+          control (styled like PreviewPanel's mode switch) instead of the
+          toolbar's tab row, while the preview column is always visible. */}
       <div className="flex-1 py-4">
         <div className={cn(EDITOR_SHELL, isSplit && "flex items-start gap-6")}>
-          <div className={cn(isSplit && "min-w-0 flex-[3]")}>
-            <div className={cn("space-y-4", (isSplit ? structureTab !== "edit" : tab !== "edit") && "hidden")}>
-              <ArrangementStrip
-                arrangement={song.arrangement}
-                sections={song.sections}
-                sectionById={song.sectionById}
-                onAdd={song.addToArrangement}
-                onRemove={song.removeFromArrangement}
-                onReorder={song.reorderArrangement}
-              />
+          <div
+            className={cn(
+              isSplit && "min-w-0 flex-[3]",
+              !isSplit && tab === "preview" && "hidden",
+              "space-y-4"
+            )}
+          >
+            <ArrangementStrip
+              arrangement={song.arrangement}
+              sections={song.sections}
+              sectionById={song.sectionById}
+              onAdd={song.addToArrangement}
+              onRemove={song.removeFromArrangement}
+              onReorder={song.reorderArrangement}
+            />
+
+            {isSplit && (
+              <div className="flex rounded-md border border-border overflow-hidden text-xs">
+                <button
+                  onClick={() => changeTab("edit")}
+                  className={cn(
+                    "flex-1 py-1.5 transition-colors",
+                    structureTab === "edit" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
+                  )}
+                >
+                  Chord
+                </button>
+                <button
+                  onClick={() => changeTab("lyrics")}
+                  className={cn(
+                    "flex-1 py-1.5 transition-colors",
+                    structureTab === "lyrics" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
+                  )}
+                >
+                  Lyrics
+                </button>
+              </div>
+            )}
+
+            <div className={cn((isSplit ? structureTab !== "edit" : tab !== "edit") && "hidden")}>
               <SectionList
                 sections={song.sections}
                 musicKey={song.key}
@@ -127,15 +159,7 @@ export function ChordBuilderEditor() {
               />
             </div>
 
-            <div className={cn("space-y-4", (isSplit ? structureTab !== "lyrics" : tab !== "lyrics") && "hidden")}>
-              <ArrangementStrip
-                arrangement={song.arrangement}
-                sections={song.sections}
-                sectionById={song.sectionById}
-                onAdd={song.addToArrangement}
-                onRemove={song.removeFromArrangement}
-                onReorder={song.reorderArrangement}
-              />
+            <div className={cn((isSplit ? structureTab !== "lyrics" : tab !== "lyrics") && "hidden")}>
               <LyricsList
                 sections={song.sections}
                 musicKey={song.key}

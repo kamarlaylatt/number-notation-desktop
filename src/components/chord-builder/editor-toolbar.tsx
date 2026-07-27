@@ -37,9 +37,10 @@ interface Props {
   onOpen: () => void;
   onExportPdf: () => void;
   onCopyText: () => void;
-  /** False in the desktop split layout, where the preview is always visible
-   *  alongside the editor and doesn't need its own tab. */
-  showPreviewTab: boolean;
+  /** False in the desktop split layout, where Chord/Lyrics move to a local
+   *  control in the structure column and Preview is always visible alongside
+   *  the editor — none of the three tabs are needed there. */
+  showTabBar: boolean;
 }
 
 /** Sticky toolbar under the SiteHeader: title, file actions, key/time, tabs. */
@@ -60,7 +61,7 @@ export default function EditorToolbar({
   onOpen,
   onExportPdf,
   onCopyText,
-  showPreviewTab,
+  showTabBar,
 }: Props) {
   return (
     <div className="sticky top-14 z-30 border-b bg-background">
@@ -176,27 +177,30 @@ export default function EditorToolbar({
           </div>
         </div>
 
-        {/* Row 3: full-width Chord / Lyrics / Preview tab toggle */}
-        <div className="flex rounded-md border border-border overflow-hidden text-sm">
-          <button
-            onClick={() => onTabChange("edit")}
-            className={cn(
-              "flex-1 py-1.5 transition-colors",
-              tab === "edit" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
-            )}
-          >
-            Chord
-          </button>
-          <button
-            onClick={() => onTabChange("lyrics")}
-            className={cn(
-              "flex-1 py-1.5 transition-colors",
-              tab === "lyrics" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
-            )}
-          >
-            Lyrics
-          </button>
-          {showPreviewTab && (
+        {/* Row 3: full-width Chord / Lyrics / Preview tab toggle. Hidden
+            entirely in the split layout — Chord/Lyrics move to a local
+            control in the structure column, and Preview is always visible
+            there, so none of these three tabs are needed. */}
+        {showTabBar && (
+          <div className="flex rounded-md border border-border overflow-hidden text-sm">
+            <button
+              onClick={() => onTabChange("edit")}
+              className={cn(
+                "flex-1 py-1.5 transition-colors",
+                tab === "edit" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
+              )}
+            >
+              Chord
+            </button>
+            <button
+              onClick={() => onTabChange("lyrics")}
+              className={cn(
+                "flex-1 py-1.5 transition-colors",
+                tab === "lyrics" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
+              )}
+            >
+              Lyrics
+            </button>
             <button
               onClick={() => onTabChange("preview")}
               className={cn(
@@ -206,8 +210,8 @@ export default function EditorToolbar({
             >
               Preview
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );
