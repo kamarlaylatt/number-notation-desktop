@@ -19,13 +19,19 @@ import {
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 
-export type EditorTab = "edit" | "lyrics" | "preview";
+export type EditorTab = "edit" | "preview";
+export type StructureTab = "edit" | "lyrics";
 
 interface Props {
   title: string;
   onTitleChange: (title: string) => void;
   tab: EditorTab;
   onTabChange: (tab: EditorTab) => void;
+  /** Which of Chord/Lyrics is active — used identically in narrow and split
+   *  layouts (only the Time-selector visibility here reads it directly; the
+   *  Chord/Lyrics buttons themselves live in the local segmented control in
+   *  `chord-builder-editor.tsx`, not in this toolbar). */
+  structureTab: StructureTab;
   musicKey: string;
   onKeyChange: (key: string) => void;
   onTranspose: (direction: 1 | -1) => void;
@@ -42,9 +48,9 @@ interface Props {
   /** Build-time developer flag (APP_MODE=development) — gates the
    *  "Export JSON" action, which dumps the raw song data for debugging. */
   isDevMode: boolean;
-  /** False in the desktop split layout, where Chord/Lyrics move to a local
-   *  control in the structure column and Preview is always visible alongside
-   *  the editor — none of the three tabs are needed there. */
+  /** False in the desktop split layout, where Preview is always visible
+   *  alongside the editor and Chord/Lyrics live in a local control in the
+   *  structure column instead — neither of these two tabs is needed there. */
   showTabBar: boolean;
 }
 
@@ -61,6 +67,7 @@ export default function EditorToolbar({
   onDefaultTimeSigChange,
   style,
   onStyleChange,
+  structureTab,
   onSave,
   onNew,
   onOpen,
@@ -160,7 +167,7 @@ export default function EditorToolbar({
             </button>
           </div>
 
-          {tab === "edit" && (
+          {structureTab === "edit" && (
             <div className="flex items-center gap-1.5">
               <span className="text-muted-foreground">Time</span>
               <select
@@ -190,10 +197,11 @@ export default function EditorToolbar({
           </div>
         </div>
 
-        {/* Row 3: full-width Chord / Lyrics / Preview tab toggle. Hidden
-            entirely in the split layout — Chord/Lyrics move to a local
-            control in the structure column, and Preview is always visible
-            there, so none of these three tabs are needed. */}
+        {/* Row 3: full-width Edit / Preview tab toggle. Hidden entirely in
+            the split layout — Preview is always visible there alongside the
+            editor, so this toggle isn't needed. Chord vs Lyrics is a
+            sub-choice within Edit, made via the local segmented control in
+            the structure column (see `structureTab`), not here. */}
         {showTabBar && (
           <div className="flex rounded-md border border-border overflow-hidden text-sm">
             <button
@@ -203,16 +211,7 @@ export default function EditorToolbar({
                 tab === "edit" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
               )}
             >
-              Chord
-            </button>
-            <button
-              onClick={() => onTabChange("lyrics")}
-              className={cn(
-                "flex-1 py-1.5 transition-colors",
-                tab === "lyrics" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
-              )}
-            >
-              Lyrics
+              Edit
             </button>
             <button
               onClick={() => onTabChange("preview")}

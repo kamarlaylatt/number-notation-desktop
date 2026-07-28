@@ -34,37 +34,42 @@ does not affect the other.
 ## Responsive: `tab` vs `structureTab`, and the desktop split layout
 
 `useIsSplitLayout()` (`@/hooks/use-media-query`) reports whether the viewport is
-`≥lg` (1024px). Below that, the editor behaves exactly as before: three toolbar
-tabs (Chord/Lyrics/Preview), single `EditorTab` state, one wide column via
-`EDITOR_SHELL`. At `≥lg` the editor and preview sit side by side; the toolbar's
-whole tab-bar row disappears (`EditorToolbar`'s `showTabBar` prop — it's
-all-or-nothing, not per-button) because neither half of it is needed there:
-Preview is always visible in the right column, and Chord/Lyrics move to a small
-local segmented control at the top of the left column instead, styled like
-`PreviewPanel`'s own mode switch (`preview-panel.tsx:25-38` — same classes:
-`flex rounded-md border border-border overflow-hidden text-xs`, active state
-`bg-primary text-primary-foreground`).
+`≥lg` (1024px). Below that (mobile/tablet), the toolbar shows two top-level
+tabs, Edit/Preview, single `EDITOR_SHELL` column. At `≥lg` the editor and
+preview sit side by side; the toolbar's whole tab-bar row disappears
+(`EditorToolbar`'s `showTabBar` prop — it's all-or-nothing, not per-button)
+because it isn't needed there: Preview is always visible in the right column.
 
-This is why `ChordBuilderEditor` holds two pieces of tab state instead of one:
+`ChordBuilderEditor` holds two independent pieces of tab state:
 
-- `tab: EditorTab` ("edit" | "lyrics" | "preview") — what narrow-mode shows.
-- `structureTab: "edit" | "lyrics"` — which structure pane split-mode shows,
-  remembered independently so resizing narrow→wide while on Preview (which
-  doesn't exist as a concept in split mode) still has something to display, and
-  resizing wide→narrow again restores the tab you were last actually looking at.
+- `tab: EditorTab` ("edit" | "preview") — which pane narrow-mode shows. Has no
+  meaning in split mode (both panes are always visible there), and `showTabBar`
+  is what hides its toolbar buttons in that mode.
+- `structureTab: "edit" | "lyrics"` — which of Chord/Lyrics is shown, via a
+  small local segmented control at the top of the left/structure column,
+  styled like `PreviewPanel`'s own mode switch (`preview-panel.tsx:25-38` —
+  same classes: `flex rounded-md border border-border overflow-hidden
+  text-xs`, active state `bg-primary text-primary-foreground`). This control
+  renders whenever `isSplit || tab === "edit"` — i.e. always in split mode,
+  and only while the narrow-mode Edit tab is active otherwise — and is the
+  single source of truth for Chord vs Lyrics in *both* layouts. There's no
+  narrow/wide coupling to maintain: switching `tab` to "preview" and back
+  leaves `structureTab` untouched, so whichever of Chord/Lyrics you had open
+  is still there when you return to Edit.
 
-`changeTab()` sets both in one call (`setTab(next)`, then `setStructureTab(next)`
-if `next !== "preview"`) rather than deriving one from the other, so callers
-(the toolbar's `onTabChange`, the local segmented control, `LyricsList`'s
-`onGoToEdit`) don't need to know which mode is active. `EditorToolbar` is always
-given "the tab that should look active" (`isSplit ? structureTab : tab`) — this
-is also what makes the toolbar's `tab === "edit"` Time-signature-selector
-condition correct in both modes with no extra prop.
+Because the two states are fully independent, callers only ever set the one
+that's actually changing — `setTab` for the toolbar's Edit/Preview buttons and
+the empty-preview "Go to Edit" button, `setStructureTab` for the segmented
+control and `LyricsList`'s `onGoToEdit`. `EditorToolbar` takes both `tab` (for
+its own two buttons) and `structureTab` (its Time-signature-selector condition
+checks `structureTab === "edit"`, since the time signature only applies to
+chord editing, not lyrics, in either layout).
 
-**`ArrangementStrip` renders exactly once**, above the Chord/Lyrics switch
-(toolbar tab bar or local control, whichever mode is active) rather than once
-per pane — it holds no local component state (just a `dnd-kit` sensors hook
-derived from props), so a single shared instance is safe in every layout mode.
+**`ArrangementStrip` renders exactly once**, above the local Chord/Lyrics
+segmented control, rather than once per pane — it holds no local component
+state (just a `dnd-kit` sensors hook derived from props), so a single shared
+instance is safe in every layout mode, and it's the same arrangement
+regardless of which of Chord/Lyrics/Preview is currently showing.
 Its wrapper hides as a whole on the narrow-mode Preview tab
 (`!isSplit && tab === "preview"`); in split mode it's never hidden. `SectionList`
 and `LyricsList` stay mounted underneath it exactly as before, each in their own

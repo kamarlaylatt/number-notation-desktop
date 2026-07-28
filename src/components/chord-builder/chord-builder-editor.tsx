@@ -9,7 +9,10 @@ import { useMenuEvents } from "@/hooks/use-menu-events";
 import { useIsSplitLayout } from "@/hooks/use-media-query";
 
 import ArrangementStrip from "@/components/chord-builder/arrangement-strip";
-import EditorToolbar, { type EditorTab } from "@/components/chord-builder/editor-toolbar";
+import EditorToolbar, {
+  type EditorTab,
+  type StructureTab,
+} from "@/components/chord-builder/editor-toolbar";
 import ExportFormatDialog from "@/components/chord-builder/export-format-dialog";
 import LyricsList from "@/components/chord-builder/lyrics-list";
 import PreviewPanel from "@/components/chord-builder/preview-panel";
@@ -18,8 +21,6 @@ import UnsavedChangesDialog from "@/components/chord-builder/unsaved-changes-dia
 import { EDITOR_SHELL } from "@/lib/constants";
 import { type PreviewMode } from "@/lib/music";
 import { cn } from "@/lib/utils";
-
-type StructureTab = "edit" | "lyrics";
 
 export function ChordBuilderEditor() {
   const title = useEditorStore((s) => s.title);
@@ -32,11 +33,6 @@ export function ChordBuilderEditor() {
   const [structureTab, setStructureTab] = useState<StructureTab>("edit");
   const [previewMode, setPreviewMode] = useState<PreviewMode>("chords");
   const isSplit = useIsSplitLayout();
-
-  function changeTab(next: EditorTab) {
-    setTab(next);
-    if (next !== "preview") setStructureTab(next);
-  }
 
   const song = useSongActions();
   const fileIo = useSongFileIo();
@@ -84,8 +80,9 @@ export function ChordBuilderEditor() {
       <EditorToolbar
         title={title}
         onTitleChange={setTitle}
-        tab={isSplit ? structureTab : tab}
-        onTabChange={changeTab}
+        tab={tab}
+        onTabChange={setTab}
+        structureTab={structureTab}
         showTabBar={!isSplit}
         musicKey={song.key}
         onKeyChange={song.setKey}
@@ -106,10 +103,12 @@ export function ChordBuilderEditor() {
       {/* SectionList and LyricsList stay mounted and are only hidden via CSS,
           so local component state (open pickers, collapsed sections,
           edit-in-progress fields) survives switching tabs instead of
-          resetting on remount. In the split layout (isSplit) the structure
-          column shows Chord/Lyrics per `structureTab` via a local segmented
-          control (styled like PreviewPanel's mode switch) instead of the
-          toolbar's tab row, while the preview column is always visible. */}
+          resetting on remount. `structureTab` (Chord vs Lyrics) is shown via
+          the same local segmented control (styled like PreviewPanel's mode
+          switch) in both layouts: always in the split layout, and only while
+          the narrow-mode `tab` is "edit" otherwise — `tab` itself only
+          toggles the narrow-mode Edit/Preview pane and has no split-layout
+          meaning, since the preview column is always visible there. */}
       <div className="flex-1 py-4">
         <div className={cn(EDITOR_SHELL, isSplit && "flex items-start gap-6")}>
           <div
@@ -128,10 +127,10 @@ export function ChordBuilderEditor() {
               onReorder={song.reorderArrangement}
             />
 
-            {isSplit && (
+            {(isSplit || tab === "edit") && (
               <div className="flex rounded-md border border-border overflow-hidden text-xs">
                 <button
-                  onClick={() => changeTab("edit")}
+                  onClick={() => setStructureTab("edit")}
                   className={cn(
                     "flex-1 py-1.5 transition-colors",
                     structureTab === "edit" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
@@ -140,7 +139,7 @@ export function ChordBuilderEditor() {
                   Chord
                 </button>
                 <button
-                  onClick={() => changeTab("lyrics")}
+                  onClick={() => setStructureTab("lyrics")}
                   className={cn(
                     "flex-1 py-1.5 transition-colors",
                     structureTab === "lyrics" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
@@ -151,7 +150,7 @@ export function ChordBuilderEditor() {
               </div>
             )}
 
-            <div className={cn((isSplit ? structureTab !== "edit" : tab !== "edit") && "hidden")}>
+            <div className={cn(structureTab !== "edit" && "hidden")}>
               <SectionList
                 sections={song.sections}
                 musicKey={song.key}
@@ -162,14 +161,14 @@ export function ChordBuilderEditor() {
               />
             </div>
 
-            <div className={cn((isSplit ? structureTab !== "lyrics" : tab !== "lyrics") && "hidden")}>
+            <div className={cn(structureTab !== "lyrics" && "hidden")}>
               <LyricsList
                 sections={song.sections}
                 musicKey={song.key}
                 actions={song.sectionActions}
                 onAddSection={song.addSection}
                 onReorderSections={song.reorderSections}
-                onGoToEdit={() => changeTab("edit")}
+                onGoToEdit={() => setStructureTab("edit")}
               />
             </div>
           </div>
@@ -186,7 +185,7 @@ export function ChordBuilderEditor() {
                 <p className="text-muted-foreground">Nothing to preview yet.</p>
                 {!isSplit && (
                   <button
-                    onClick={() => changeTab("edit")}
+                    onClick={() => setTab("edit")}
                     className="text-sm px-4 py-2 rounded-md border border-border hover:bg-muted transition-colors"
                   >
                     Go to Edit
