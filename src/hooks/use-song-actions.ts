@@ -79,7 +79,7 @@ export function useSongActions() {
   function addSection() {
     const id = nextSectionId;
     setNextSectionId(nextSectionId + 1);
-    updateData({ sections: [...sections, emptySection(id)] });
+    updateData({ sections: [...sections, emptySection(id, defaultTimeSig)] });
   }
 
   function removeSection(id: number) {
@@ -109,8 +109,8 @@ export function useSongActions() {
     updateData({
       sections: sections.map((s) => {
         if (s.id !== sectionId) return s;
-        const beats = s.bars.at(-1)?.timeSignature[0] ?? 4;
-        return { ...s, bars: [...s.bars, emptyBar(beats, nextBarIdFor(s))] };
+        const [beats, noteValue] = s.bars.at(-1)?.timeSignature ?? defaultTimeSig;
+        return { ...s, bars: [...s.bars, emptyBar(beats, nextBarIdFor(s), noteValue)] };
       }),
     });
   }

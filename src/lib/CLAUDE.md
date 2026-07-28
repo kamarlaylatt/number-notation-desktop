@@ -61,6 +61,19 @@ threading the raw structure through more of the render path.
   a lyric line indexes into shifts the moment its linked bars change, so a stale
   `chordWordIndices` would silently point a chord at the wrong word.
 
+## New bars inherit time signature, they don't reset to a default
+
+`emptyBar(beats, id, noteValue)` takes both halves of the time signature
+tuple — a `noteValue` of `4` is only the fallback for a genuinely new section,
+not something callers should assume. `use-song-actions.ts`'s `addBar` copies
+the *previous bar's* full `timeSignature` (falling back to the song-level
+`defaultTimeSig` only when the section has no bars yet), and `addSection`
+seeds its first bar from `defaultTimeSig` via `emptySection(id, timeSignature)`
+rather than hardcoding `[4, 4]`. If you add another bar-creation call site
+(e.g. "insert bar at index"), thread the same fallback chain through instead of
+defaulting straight to 4/4 — otherwise changing a section to e.g. 6/8 and
+adding a bar silently drops back to a 4-beat bar.
+
 ## `UNLINKED_WORD_INDEX` is a sentinel, not a real index
 
 `-1` never appears as a legitimate word index (`lyricWords(text).length` is the

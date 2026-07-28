@@ -400,16 +400,16 @@ export function renderLyricsOnly(
   }))
 }
 
-export function emptyBar(beats = 4, id = 1): Bar {
+export function emptyBar(beats = 4, id = 1, noteValue = 4): Bar {
   return {
     id,
-    timeSignature: [beats, 4],
+    timeSignature: [beats, noteValue],
     notes: Array.from({ length: beats }, () => ({ chord: { note: '-' as Degree } })),
   }
 }
 
-export function emptySection(id: number): Section {
-  return { id, name: 'New Section', bars: [emptyBar(4, 1)], lyrics: [] }
+export function emptySection(id: number, timeSignature: [number, number] = [4, 4]): Section {
+  return { id, name: 'New Section', bars: [emptyBar(timeSignature[0], 1, timeSignature[1])], lyrics: [] }
 }
 
 export function emptyLyricLine(id: number): LyricLine {
