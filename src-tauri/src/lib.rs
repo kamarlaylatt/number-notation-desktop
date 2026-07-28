@@ -39,6 +39,25 @@ const XOR_KEY: &str = match option_env!("SN_XOR_KEY") {
     None => "number-notation-default-obfuscation-key",
 };
 
+/// Set at compile time from src-tauri/.env (see build.rs). Controls
+/// developer-only features (currently: the "Export JSON" menu/toolbar
+/// action). Falls back to "production" if .env is missing or unset.
+const APP_MODE: &str = match option_env!("APP_MODE") {
+    Some(m) => m,
+    None => "production",
+};
+
+fn is_dev_mode() -> bool {
+    APP_MODE.eq_ignore_ascii_case("development")
+}
+
+/// Exposes the build-time app mode to the frontend, so the toolbar can show
+/// the same developer-only actions the native menu gates on desktop.
+#[tauri::command]
+fn get_app_mode() -> bool {
+    is_dev_mode()
+}
+
 /// Keep in sync with MAX_SONG_FILE_BYTES in src/lib/constants.ts.
 const MAX_SN_FILE_BYTES: usize = 1_000_000;
 
@@ -153,9 +172,11 @@ fn build_menu(app: &AppHandle, recents: &[String]) -> tauri::Result<Menu<Wry>> {
             .build()?
     };
 
-    let export_submenu = SubmenuBuilder::new(app, "Export")
-        .text("export-pdf", "PDF…")
-        .build()?;
+    let mut export_submenu_builder = SubmenuBuilder::new(app, "Export").text("export-pdf", "PDF…");
+    if is_dev_mode() {
+        export_submenu_builder = export_submenu_builder.text("export-json", "JSON… (Dev)");
+    }
+    let export_submenu = export_submenu_builder.build()?;
 
     let file_menu = SubmenuBuilder::new(app, "File")
         .text("new", "New")
@@ -218,7 +239,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             add_recent_file,
             encode_song_bytes,
-            decode_song_bytes
+            decode_song_bytes,
+            get_app_mode
         ])
         .setup(|app| {
             let handle = app.handle().clone();
@@ -254,6 +276,9 @@ pub fn run() {
                         }
                         "export-pdf" => {
                             let _ = app_handle.emit("menu-export-pdf", ());
+                        }
+                        "export-json" => {
+                            let _ = app_handle.emit("menu-export-json", ());
                         }
                         "quit" => {
                             app_handle.exit(0);

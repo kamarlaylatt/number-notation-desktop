@@ -162,6 +162,15 @@ Rust-only (see root `CLAUDE.md`), so there's nothing for the button to do there.
 stays visible everywhere. `Open song` is still shown in both places even though
 it also requires Tauri — untouched pending a browser-side open flow.
 
+`Export JSON` is the one exception to strict parity: it's wired the same way as
+the other actions (native `export-json` menu item on desktop, `onExportJson`
+dropdown item here, both feeding `fileIo.exportJson`), but the dropdown item is
+additionally gated on `isDevMode` (`EditorToolbar`'s `isDevMode` prop, from
+`fileIo.isDevMode`) — a build-time `APP_MODE=development` flag, not a platform
+check (see root `CLAUDE.md`). So unlike every other row here, this one is
+intentionally invisible in ordinary desktop/Android builds, not just in a plain
+browser.
+
 Guarded vs unguarded matters: `New`, `Open`, and open-recent go through
 `guard.withGuard(...)`; plain `Save`/`Save As` do not. Wire new destructive
 actions through the guard.

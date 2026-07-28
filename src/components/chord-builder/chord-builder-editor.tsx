@@ -64,6 +64,7 @@ export function ChordBuilderEditor() {
     onSaveAs: fileIo.saveSongAs,
     onOpen: guardedOpen,
     onExportPdf: requestExportPdf,
+    onExportJson: fileIo.exportJson,
     onOpenRecent: guardedLoadRecent,
   });
 
@@ -97,7 +98,9 @@ export function ChordBuilderEditor() {
         onNew={guardedNew}
         onOpen={guardedOpen}
         onExportPdf={requestExportPdf}
+        onExportJson={fileIo.exportJson}
         onCopyText={requestCopyText}
+        isDevMode={fileIo.isDevMode}
       />
 
       {/* SectionList and LyricsList stay mounted and are only hidden via CSS,

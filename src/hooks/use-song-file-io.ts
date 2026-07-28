@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { readFile, writeFile } from "@tauri-apps/plugin-fs";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
@@ -51,6 +51,16 @@ export function useSongFileIo() {
     () => serializeSongFile(title, tempo, style, structure) !== savedSnapshot,
     [title, tempo, style, structure, savedSnapshot]
   );
+
+  // Developer-only features (e.g. Export JSON) are gated on the build-time
+  // APP_MODE baked into the Rust binary — see get_app_mode in src-tauri/src/lib.rs.
+  const [isDevMode, setIsDevMode] = useState(false);
+  useEffect(() => {
+    if (!isTauri()) return;
+    invoke<boolean>("get_app_mode")
+      .then(setIsDevMode)
+      .catch(() => {});
+  }, []);
 
   function rememberRecent(path: string) {
     invoke("add_recent_file", { path }).catch(() => {});
@@ -132,6 +142,32 @@ export function useSongFileIo() {
     }
   }
 
+  /** Developer-only: dumps the current draft as plain, readable JSON (the
+   *  same shape `.sn` files decode into) rather than the compressed/XOR'd
+   *  on-disk format — useful for inspecting or diffing a song's raw data. */
+  async function exportJson() {
+    const json = serializeSongFile(title, tempo, style, structure);
+    const bytes = new TextEncoder().encode(json);
+
+    if (!isTauri()) {
+      downloadBytes(bytes, `${baseName}.json`, "application/json");
+      toast.success("JSON downloaded");
+      return;
+    }
+
+    try {
+      const path = await save({
+        defaultPath: `${baseName}.json`,
+        filters: [{ name: "JSON", extensions: ["json"] }],
+      });
+      if (!path) return; // user cancelled
+      await writeFile(path, bytes);
+      toast.success("JSON exported");
+    } catch (err) {
+      toast.error(`Could not export JSON: ${String(err)}`);
+    }
+  }
+
   async function copyPreviewText(mode: PreviewMode) {
     const text = buildPreviewText(structure, mode);
     if (!text) {
@@ -191,9 +227,11 @@ export function useSongFileIo() {
 
   return {
     isDirty,
+    isDevMode,
     saveSong,
     saveSongAs,
     savePdf,
+    exportJson,
     copyPreviewText,
     loadSongFromPath,
     openFile,

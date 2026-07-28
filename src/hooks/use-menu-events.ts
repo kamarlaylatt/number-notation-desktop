@@ -7,6 +7,7 @@ export interface MenuEventHandlers {
   onSaveAs: () => void;
   onOpen: () => void;
   onExportPdf: () => void;
+  onExportJson: () => void;
   onOpenRecent: (path: string) => void;
 }
 
@@ -26,6 +27,7 @@ export function useMenuEvents(handlers: MenuEventHandlers) {
       listen("menu-save-as", () => handlersRef.current.onSaveAs()),
       listen("menu-open", () => handlersRef.current.onOpen()),
       listen("menu-export-pdf", () => handlersRef.current.onExportPdf()),
+      listen("menu-export-json", () => handlersRef.current.onExportJson()),
       listen<string>("menu-open-recent", (event) =>
         handlersRef.current.onOpenRecent(event.payload)
       ),

@@ -15,8 +15,8 @@ setters.** Components consume these hooks and never reach past them.
 - `use-song-file-io.ts` — the only file that imports `@tauri-apps/plugin-dialog`,
   `plugin-fs`, `plugin-clipboard-manager`, and `@tauri-apps/api/core`'s `invoke`
   directly. New native calls belong here, not scattered elsewhere.
-- `use-menu-events.ts` — subscribes to the six `menu-*` events emitted from Rust,
-  once, for the lifetime of the app.
+- `use-menu-events.ts` — subscribes to the seven `menu-*` events emitted from
+  Rust, once, for the lifetime of the app.
 - `use-unsaved-changes-guard.ts` / `use-export-format-prompt.ts` — promise-based
   "ask the user, then continue" plumbing for a dialog the *caller* renders.
 - `use-media-query.ts` — `useMediaQuery(query)` wraps `window.matchMedia`, seeded
@@ -50,17 +50,27 @@ from the filter and `application/octet-stream` used instead). `decodeSongFile`
 still works regardless of what the user picks, since format detection is by
 magic bytes, not extension.
 
-## Browser fallback for PDF export
+## Browser fallback for PDF/JSON export
 
 `isTauri()` (`lib/platform.ts`, checks `window.__TAURI_INTERNALS__`) tells
-`savePdf()` whether it can use the native `save()` dialog + `writeFile()`, or
-must fall back to a plain browser download (`Blob` + `URL.createObjectURL` +
-a synthetic `<a download>` click, see `downloadBytes()` in this file). This is
-the only file-io action with a browser fallback — `saveSong`/`saveSongAs`/
-`openFile` still require Tauri, since `.sn` encode/decode is Rust-only (see
-root `CLAUDE.md`). If you add another browser-safe export (e.g. a plain-text
-download), branch on `isTauri()` the same way rather than introducing a
-different detection method.
+`savePdf()`/`exportJson()` whether they can use the native `save()` dialog +
+`writeFile()`, or must fall back to a plain browser download (`Blob` +
+`URL.createObjectURL` + a synthetic `<a download>` click, see `downloadBytes()`
+in this file). `saveSong`/`saveSongAs`/`openFile` still require Tauri, since
+`.sn` encode/decode is Rust-only (see root `CLAUDE.md`). If you add another
+browser-safe export, branch on `isTauri()` the same way rather than introducing
+a different detection method.
+
+## Developer-only actions are gated by `isDevMode`, fetched async
+
+`isDevMode` starts `false` and is only flipped by an `invoke("get_app_mode")`
+call in a mount effect — it stays `false` (not an error) in a plain browser,
+since that `invoke` has nothing to talk to and the `.catch(() => {})` swallows
+the rejection. This is why `exportJson()` (gated on `isDevMode` in the toolbar,
+see `editor-toolbar.tsx`) is unreachable outside `tauri dev`/a build with
+`APP_MODE=development` baked in via `src-tauri/.env` — see root `CLAUDE.md`.
+Don't assume `isDevMode` is known on first render; a feature gated on it should
+tolerate the brief `false` before the invoke resolves.
 
 ## Guarded vs. unguarded actions
 

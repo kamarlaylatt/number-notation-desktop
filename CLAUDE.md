@@ -84,6 +84,15 @@ fields rather than rejecting; only an unrecognizable payload throws. Preserve th
 behavior when extending the schema, and add the corresponding normalization —
 see the sanitization list in `docs/song-file-format.md`.
 
+**Developer-only features are gated by a build-time `APP_MODE` flag**, following
+the same pattern as `SN_XOR_KEY`: set in the gitignored `src-tauri/.env`, baked
+into the binary via `build.rs`/`option_env!`, and exposed to the frontend through
+the `get_app_mode` Tauri command (`src-tauri/src/lib.rs`). `APP_MODE=development`
+currently unlocks the "Export JSON" menu/toolbar action (dumps the raw
+`serializeSongFile()` output instead of the compressed/XOR'd `.sn` format) — it's
+hidden in a plain browser (`get_app_mode` can't be invoked without Tauri) and in
+any build where `.env` is absent or `APP_MODE` isn't `"development"`.
+
 **Responsive layout is JS-driven above `lg`, CSS-driven below it.** `EDITOR_SHELL`
 (`src/lib/constants.ts`) is the one column-width string shared by `SiteHeader`,
 `EditorToolbar`, and the editor pane shell — it widens at `md`/`lg` purely via

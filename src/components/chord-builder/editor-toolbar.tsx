@@ -1,5 +1,6 @@
 import {
   DownloadIcon,
+  FileJsonIcon,
   FilePlusIcon,
   FileTextIcon,
   FolderOpenIcon,
@@ -36,7 +37,11 @@ interface Props {
   onNew: () => void;
   onOpen: () => void;
   onExportPdf: () => void;
+  onExportJson: () => void;
   onCopyText: () => void;
+  /** Build-time developer flag (APP_MODE=development) — gates the
+   *  "Export JSON" action, which dumps the raw song data for debugging. */
+  isDevMode: boolean;
   /** False in the desktop split layout, where Chord/Lyrics move to a local
    *  control in the structure column and Preview is always visible alongside
    *  the editor — none of the three tabs are needed there. */
@@ -60,7 +65,9 @@ export default function EditorToolbar({
   onNew,
   onOpen,
   onExportPdf,
+  onExportJson,
   onCopyText,
+  isDevMode,
   showTabBar,
 }: Props) {
   return (
@@ -108,6 +115,12 @@ export default function EditorToolbar({
                 <ClipboardCopyIcon className="size-3.5" />
                 Copy text
               </DropdownMenuItem>
+              {isDevMode && (
+                <DropdownMenuItem onClick={onExportJson}>
+                  <FileJsonIcon className="size-3.5" />
+                  Export JSON
+                </DropdownMenuItem>
+              )}
               {isTauri() && (
                 <DropdownMenuItem onClick={onSave}>
                   <DownloadIcon className="size-3.5" />
