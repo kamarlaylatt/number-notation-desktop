@@ -1,3 +1,5 @@
+import { MAX_QUALITY_LENGTH } from '@/lib/constants'
+
 export type Degree = '-' | '1' | '2' | '3' | '4' | '5' | '6' | '7'
 export type Accidental = '#' | 'b'
 export type Quality =
@@ -173,6 +175,104 @@ export function renderChord(chord: Chord, key: string): string {
       ? '/' + degreeToNoteName(chord.baseDegree, key, chord.baseAccidental)
       : ''
   return root + suffix + base
+}
+
+// Reverse of QUALITY_SUFFIX, case-insensitive keys, built once — lets typed
+// suffix text (e.g. "M7") resolve back to its canonical preset ("min7"), which
+// then always re-renders via the canonical QUALITY_SUFFIX casing ("m7").
+const QUALITY_SUFFIX_TO_PRESET: Record<string, Quality> = Object.fromEntries(
+  (Object.entries(QUALITY_SUFFIX) as [Quality, string][])
+    .filter(([, suffix]) => suffix !== '')
+    .map(([quality, suffix]) => [suffix.toLowerCase(), quality]),
+)
+
+/** Resolve typed note-name text (e.g. "E", "F#", "Bb") to a scale degree +
+ *  accidental in the given key, by searching rather than computing music
+ *  theory directly: try every degree's natural spelling first, then every
+ *  degree's flat spelling, then sharp. This guarantees results agree exactly
+ *  with `degreeToNoteName`'s own spelling choices, and the natural-first order
+ *  means a plain spelling (e.g. "E") always resolves to the degree whose
+ *  natural note it is, never an enharmonic respelling via an adjacent degree
+ *  (e.g. never "F" natural as "E#"). */
+function resolveRootFromNoteName(
+  noteText: string,
+  key: string,
+): { degree: Exclude<Degree, '-'>; accidental?: Accidental } | null {
+  const degrees: Exclude<Degree, '-'>[] = ['1', '2', '3', '4', '5', '6', '7']
+  for (const accidental of [undefined, 'b', '#'] as const) {
+    for (const degree of degrees) {
+      if (degreeToNoteName(degree, key, accidental) === noteText) {
+        return accidental ? { degree, accidental } : { degree }
+      }
+    }
+  }
+  return null
+}
+
+/** Parse freeform chord text (e.g. "Am7/C" in a letter key, or "1m7/5" in
+ *  Number mode) into a Chord, or null if it isn't a resolvable chord. Used by
+ *  the chord picker's quick-entry text box. Accepts either ASCII (#/b) or the
+ *  unicode accidental symbols (♯/♭) that renderChord itself produces. Quality
+ *  text is matched case-insensitively against known preset suffixes first,
+ *  falling back to arbitrary custom text (capped at MAX_QUALITY_LENGTH) —
+ *  same permissiveness as the existing custom-quality input. */
+export function parseChordInput(text: string, key: string): Chord | null {
+  const normalized = text.trim().replace(/♯/g, '#').replace(/♭/g, 'b')
+  if (normalized === '' || normalized === '-') return { note: '-' }
+
+  const slashIndex = normalized.indexOf('/')
+  const rootPart = slashIndex === -1 ? normalized : normalized.slice(0, slashIndex)
+  const basePart = slashIndex === -1 ? null : normalized.slice(slashIndex + 1)
+  if (basePart === '') return null // dangling "/"
+
+  const rootMatch =
+    key === 'Number'
+      ? rootPart.match(/^(b|#)?([1-7])/)
+      : rootPart.match(/^([A-Ga-g])(b|#)?/)
+  if (!rootMatch) return null
+
+  let note: Exclude<Degree, '-'>
+  let accidental: Accidental | undefined
+  let qualityRaw: string
+  if (key === 'Number') {
+    accidental = rootMatch[1] as Accidental | undefined
+    note = rootMatch[2] as Exclude<Degree, '-'>
+    qualityRaw = rootPart.slice(rootMatch[0].length)
+  } else {
+    const letterText = rootMatch[1].toUpperCase() + (rootMatch[2] ?? '')
+    const resolved = resolveRootFromNoteName(letterText, key)
+    if (!resolved) return null
+    note = resolved.degree
+    accidental = resolved.accidental
+    qualityRaw = rootPart.slice(rootMatch[0].length)
+  }
+
+  let baseDegree: Degree | undefined
+  let baseAccidental: Accidental | undefined
+  if (basePart !== null) {
+    if (key === 'Number') {
+      const m = basePart.match(/^(b|#)?([1-7])$/)
+      if (!m) return null
+      baseAccidental = m[1] as Accidental | undefined
+      baseDegree = m[2] as Degree
+    } else {
+      const m = basePart.match(/^([A-Ga-g])(b|#)?$/)
+      if (!m) return null
+      const resolved = resolveRootFromNoteName(m[1].toUpperCase() + (m[2] ?? ''), key)
+      if (!resolved) return null
+      baseDegree = resolved.degree
+      baseAccidental = resolved.accidental
+    }
+  }
+
+  const trimmedQuality = qualityRaw.trim()
+  let quality: string | undefined
+  if (trimmedQuality) {
+    const preset = QUALITY_SUFFIX_TO_PRESET[trimmedQuality.toLowerCase()]
+    quality = preset ?? trimmedQuality.slice(0, MAX_QUALITY_LENGTH)
+  }
+
+  return { note, accidental, quality, baseDegree, baseAccidental }
 }
 
 export function sameTimeSig(a: [number, number], b: [number, number]): boolean {

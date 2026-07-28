@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   type Accidental,
   type Chord,
@@ -9,6 +9,8 @@ import {
   TIME_SIGNATURES,
   degreeToNoteName,
   isPresetQuality,
+  parseChordInput,
+  renderChord,
 } from '@/lib/music'
 import { MAX_QUALITY_LENGTH } from '@/lib/constants'
 import { cn } from '@/lib/utils'
@@ -29,6 +31,7 @@ interface Props {
   onPickQuality: (quality: string | undefined) => void
   onPickBaseDegree: (degree: Degree) => void
   onPickBaseAccidental: (accidental: Accidental | undefined) => void
+  onPickChord: (chord: Chord) => void
   onPickTimeSig: (ts: [number, number]) => void
 }
 
@@ -45,8 +48,52 @@ export default function ChordPickerSheet({
   onPickQuality,
   onPickBaseDegree,
   onPickBaseAccidental,
+  onPickChord,
   onPickTimeSig,
 }: Props) {
+  const [chordDraft, setChordDraft] = useState(() =>
+    panel.type === 'chord' && currentChord ? renderChord(currentChord, musicKey) : '',
+  )
+  const [chordDraftFocused, setChordDraftFocused] = useState(false)
+  const chordDraftRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (!chordDraftFocused && panel.type === 'chord' && currentChord) {
+      setChordDraft(renderChord(currentChord, musicKey))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentChord, musicKey, chordDraftFocused])
+
+  // Focus + select-all on open (the sheet remounts per beat, so this fires each
+  // time it's opened) so typing immediately replaces the whole chord.
+  useEffect(() => {
+    if (panel.type === 'chord') chordDraftRef.current?.select()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const chordDraftParsed = panel.type === 'chord' ? parseChordInput(chordDraft, musicKey) : null
+  const chordDraftInvalid = panel.type === 'chord' && chordDraft.trim() !== '' && chordDraftParsed === null
+
+  /** Returns whether the draft is (now) a valid representation of the chord —
+   *  true if committed or already unchanged, false if reverted for being
+   *  invalid. Callers use this to decide whether Enter should close the sheet. */
+  function commitChordDraft(): boolean {
+    if (panel.type !== 'chord' || !currentChord) return false
+    // No-op when the draft still matches the current chord's own rendering (e.g.
+    // the field was merely focused and blurred without editing) — some enharmonic
+    // spellings are ambiguous to re-resolve (see parseChordInput), so re-parsing
+    // unchanged text could otherwise silently swap an equivalent-looking chord.
+    if (chordDraft === renderChord(currentChord, musicKey)) return true
+    const parsed = parseChordInput(chordDraft, musicKey)
+    if (!parsed) {
+      setChordDraft(renderChord(currentChord, musicKey))
+      return false
+    }
+    onPickChord(parsed)
+    setChordDraft(renderChord(parsed, musicKey))
+    return true
+  }
+
   const [baseOpen, setBaseOpen] = useState(
     () => panel.type === 'chord' && !!currentChord?.baseDegree && currentChord.baseDegree !== '-',
   )
@@ -137,6 +184,42 @@ export default function ChordPickerSheet({
           {/* Chord picker */}
           {panel.type === 'chord' && currentChord && (
             <>
+              {/* Quick entry: type a whole chord */}
+              <div>
+                <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2">
+                  Type Chord
+                </p>
+                <input
+                  ref={chordDraftRef}
+                  type="text"
+                  value={chordDraft}
+                  onChange={e => setChordDraft(e.target.value)}
+                  onFocus={() => setChordDraftFocused(true)}
+                  onBlur={() => {
+                    setChordDraftFocused(false)
+                    commitChordDraft()
+                  }}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') {
+                      // A valid chord fully specifies the beat — no need to
+                      // also visit the buttons below, so close the sheet.
+                      if (commitChordDraft()) onClose()
+                      else e.currentTarget.blur()
+                    }
+                  }}
+                  placeholder={musicKey === 'Number' ? 'e.g. 1m7/5' : 'e.g. Am7/C'}
+                  className={cn(
+                    'w-full px-3 py-1.5 rounded border text-sm font-mono bg-background focus:outline-none focus:ring-1',
+                    chordDraftInvalid
+                      ? 'border-destructive focus:ring-destructive'
+                      : 'border-border focus:ring-primary',
+                  )}
+                />
+                {chordDraftInvalid && (
+                  <p className="text-xs text-destructive mt-1">Not a valid chord</p>
+                )}
+              </div>
+
               {/* Degree */}
               <div>
                 <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2">

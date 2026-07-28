@@ -81,6 +81,34 @@ largest valid "trailing" slot), so it's reused to mean "explicitly hide this
 chord" in `chordWordIndices`. Any code reading that map needs to treat `-1` as
 "suppress," not "clamp to 0" or "ignore/pass through."
 
+## `parseChordInput` reuses `degreeToNoteName` rather than re-deriving note math
+
+`parseChordInput(text, key)` (in `music.ts`) is the reverse of `renderChord` — it
+turns freeform typed text (e.g. `"Am7/C"`, or `"1m7/5"` in Number mode) back into
+a `Chord`, for the chord picker's quick-entry text box
+(`chord-picker-sheet.tsx`). Root and bass letters aren't parsed via a from-scratch
+key/semitone computation; instead `resolveRootFromNoteName` **searches**: for
+each degree `1..7`, check whether `degreeToNoteName(degree, key, accidental)`
+equals the typed text, trying `accidental` in the order *undefined, then `'b'`,
+then `'#'`*. This guarantees the parser can only ever produce spellings
+`degreeToNoteName` itself would produce, and the natural-first order means a
+plain letter (e.g. `"E"`) prefers the degree it's the natural note of over an
+enharmonic respelling via an adjacent degree.
+
+This still leaves a genuine ambiguity: for some keys, a flat-tier and a
+sharp-tier spelling coincide on the same letter (e.g. in key `Bb`, degree `5`
+flatted and degree `4` sharped both render as `"E"`). Typed text alone can't
+distinguish these, so the tier order above is also the deterministic tie-break —
+don't "fix" one direction without checking `music.test.ts`'s
+`parseChordInput` describe block, which documents exactly which combinations are
+safe to round-trip and which are expected to resolve to the flat-tier match.
+
+Quality text is matched case-insensitively against `QUALITY_SUFFIX`'s *values*
+(the rendered suffix, e.g. `"m7"`), not its keys (the stored preset name, e.g.
+`"min7"`) — `QUALITY_SUFFIX_TO_PRESET` is the reverse map used for this. Unmatched
+text falls back to custom quality (trimmed, capped at `MAX_QUALITY_LENGTH`), same
+permissiveness as `sanitizeChord` in `song-file.ts`.
+
 ## Sanitization in `song-file.ts` never throws for a plausible file
 
 `parseSongFile`/`normalizeStructure` clamp or drop individual bad fields (bad

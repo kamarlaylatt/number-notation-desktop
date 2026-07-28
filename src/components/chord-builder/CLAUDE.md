@@ -113,6 +113,34 @@ section can appear several times in an arrangement. Bars sort by array index eve
 though `Bar.id` exists and is stable — if you change that, update `reorderBar`'s
 signature to match.
 
+## The quick-entry "Type Chord" text box
+
+`chord-picker-sheet.tsx` also has a free-text field above the Degree buttons that
+accepts a whole chord (e.g. `Am7/C`, or `1m7/5` in Number mode) and parses it via
+`parseChordInput` (`@/lib/music`) — see that file's CLAUDE.md for the parsing
+algorithm. It's two-way synced with the buttons: a `useEffect` re-seeds the draft
+from `renderChord(currentChord, musicKey)` whenever `currentChord` changes and the
+field isn't focused, so clicking Degree/Quality/Base updates the text, and typing
+updates the buttons on commit. On blur or Enter, a valid draft calls the single
+`onPickChord(chord)` prop — **not** the individual `onPick*` callbacks — because
+those each re-merge the *other* current fields (see "whole-chord writes" below);
+firing several of them back-to-back for one parsed chord would clobber each other
+via stale closures. `onPickChord` (→ `section-card.tsx`'s `pickChord`) writes the
+already-complete parsed `Chord` directly. An invalid draft reverts to the current
+chord's rendered text instead of committing. Pressing Enter on a *valid* draft also
+closes the whole sheet (`onClose()`), since typing a complete chord makes the
+button sections below redundant; Enter on invalid text just blurs, leaving the
+sheet open so the user can fix it. The field also auto-focuses and selects all its
+text on mount (`chordDraftRef.current?.select()` in a mount-only effect) so typing
+immediately starts replacing the current chord.
+
+One more wrinkle: some chords are enharmonically ambiguous to reconstruct from
+typed letter-name text (e.g. in key `Bb`, both degree `5` flatted and degree `4`
+sharped render as `"E"` — see `parseChordInput`'s tier-priority note). Committing
+therefore no-ops when the draft still equals the current chord's own rendered
+text, so merely focusing and blurring the field (or its auto-select-all on open)
+can never silently flip a chord to its enharmonic sibling.
+
 ## The picker sheet is remounted per beat
 
 `SectionCard` renders `ChordPickerSheet` with
@@ -139,7 +167,10 @@ occurrences, in and out).
   explicitly. If you add a field to `Chord`, you must thread it through *every*
   `pick*` handler in `section-card.tsx` or that field will be silently dropped
   when the user touches an unrelated control. Rests (`note === '-'`) drop all
-  other fields by design.
+  other fields by design. `pickChord` (backing the quick-entry text box, see
+  below) is the one handler that doesn't re-merge anything — it's only ever
+  called with an already-complete `Chord` from `parseChordInput`, so it writes
+  it straight through.
 - Toggling the Base switch off calls `onPickBaseDegree('-')`, which clears both
   `baseDegree` and `baseAccidental` — the switch is not just a visual affordance.
 

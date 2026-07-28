@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  type Chord,
   type MusicStructure,
   type Section,
   UNLINKED_WORD_INDEX,
@@ -7,6 +8,7 @@ import {
   cloneSection,
   degreeToNoteName,
   emptyBar,
+  parseChordInput,
   renderArrangement,
   renderChord,
   renderCleanLyricLine,
@@ -55,6 +57,88 @@ describe('renderChord', () => {
   it('still renders presets via QUALITY_SUFFIX when quality is a preset name', () => {
     expect(renderChord({ note: '6', quality: 'min' }, 'Number')).toBe('6m')
     expect(renderChord({ note: '5', quality: 'dom7' }, 'C')).toBe('G7')
+  })
+})
+
+describe('parseChordInput', () => {
+  it('round-trips renderChord output in Number mode', () => {
+    const chords: Chord[] = [
+      { note: '1' },
+      { note: '6', quality: 'min' },
+      { note: '7', accidental: 'b' },
+      { note: '5', quality: 'dom7', baseDegree: '3' },
+      { note: '1', quality: 'sus2#11' },
+      { note: '-' },
+    ]
+    for (const chord of chords) {
+      expect(parseChordInput(renderChord(chord, 'Number'), 'Number')).toEqual(chord)
+    }
+  })
+
+  it('round-trips renderChord output in a sharp-preferring and a flat key', () => {
+    const shared: Chord[] = [
+      { note: '1' },
+      { note: '6', quality: 'min' },
+      { note: '5', quality: 'dom7', baseDegree: '3' },
+    ]
+    for (const key of ['E', 'Bb']) {
+      for (const chord of shared) {
+        expect(parseChordInput(renderChord(chord, key), key)).toEqual(chord)
+      }
+    }
+    // Accidentals are only unambiguous to reconstruct from letter-name text when
+    // the rendered spelling doesn't coincide with another degree's spelling in
+    // that key (see the "prefers the natural-tier match" note below) — these two
+    // are unambiguous in their respective keys.
+    expect(parseChordInput(renderChord({ note: '4', accidental: '#' }, 'E'), 'E')).toEqual({
+      note: '4',
+      accidental: '#',
+    })
+    expect(parseChordInput(renderChord({ note: '3', accidental: 'b' }, 'Bb'), 'Bb')).toEqual({
+      note: '3',
+      accidental: 'b',
+    })
+  })
+
+  it('prefers the natural-tier match when a note name is enharmonically ambiguous', () => {
+    // In key Bb, degree 5 flatted ("E") and degree 4 sharped also render as "E" —
+    // typed text can't distinguish them, so parsing deterministically prefers the
+    // no-accidental-first, then-flat-before-sharp priority order.
+    expect(parseChordInput('E', 'Bb')).toEqual({ note: '5', accidental: 'b' })
+  })
+
+  it('normalizes casing on commit', () => {
+    expect(parseChordInput('am7/c', 'C')).toEqual({
+      note: '6',
+      quality: 'min7',
+      baseDegree: '1',
+      baseAccidental: undefined,
+    })
+    expect(parseChordInput('am7/c', 'C')).toEqual(parseChordInput('Am7/C', 'C'))
+  })
+
+  it('preserves custom quality text verbatim', () => {
+    expect(parseChordInput('Cadd9#11', 'C')).toEqual({
+      note: '1',
+      accidental: undefined,
+      quality: 'add9#11',
+      baseDegree: undefined,
+      baseAccidental: undefined,
+    })
+  })
+
+  it('treats blank or "-" input as a rest', () => {
+    expect(parseChordInput('', 'C')).toEqual({ note: '-' })
+    expect(parseChordInput('  ', 'Number')).toEqual({ note: '-' })
+    expect(parseChordInput('-', 'C')).toEqual({ note: '-' })
+  })
+
+  it('rejects unresolvable or malformed text', () => {
+    expect(parseChordInput('hello', 'C')).toBeNull()
+    expect(parseChordInput('H', 'C')).toBeNull()
+    expect(parseChordInput('Am7/', 'C')).toBeNull()
+    expect(parseChordInput('Am7/H', 'C')).toBeNull()
+    expect(parseChordInput('9', 'Number')).toBeNull()
   })
 })
 
