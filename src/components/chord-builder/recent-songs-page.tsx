@@ -26,7 +26,7 @@ export default function RecentSongsPage({ open, entries, onOpenEntry, onClear, o
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-background">
-      <div className="border-b border-border">
+      <div className="border-b border-border pt-[env(safe-area-inset-top)]">
         <div className={cn(EDITOR_SHELL, "flex items-center justify-between gap-2 py-3")}>
           <div className="flex items-center gap-2 font-semibold">
             <HistoryIcon className="size-4" />
