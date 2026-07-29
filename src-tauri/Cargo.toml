@@ -26,3 +26,10 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 flate2 = "1"
 
+# Patched to fix Save-after-Open on Android: upstream's file picker uses
+# ACTION_GET_CONTENT, which never grants write access to the picked file, so
+# every Save after an Open falls back to Save As. See
+# vendor/tauri-plugin-dialog/android/src/main/java/DialogPlugin.kt.
+[patch.crates-io]
+tauri-plugin-dialog = { path = "vendor/tauri-plugin-dialog" }
+

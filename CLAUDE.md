@@ -132,3 +132,8 @@ files are the reference for future work — they decay if left behind.
   release `signingConfig` in `app/build.gradle.kts`) do **not** survive
   `tauri android init` — reapply by hand if regenerating.
 - Keep `MAX_SN_FILE_BYTES` (Rust) and `MAX_SONG_FILE_BYTES` (TS) in sync.
+- `src-tauri/vendor/tauri-plugin-dialog/` is a patched fork of the upstream crate
+  (wired via `[patch.crates-io]` in `src-tauri/Cargo.toml`), fixing Save-after-Open
+  on Android — see docs/ARCHITECTURE.md's Android platform support section. Any
+  upstream `tauri-plugin-dialog` upgrade must be re-applied to this fork by hand
+  (diff `android/src/main/java/DialogPlugin.kt` against the new upstream version).
