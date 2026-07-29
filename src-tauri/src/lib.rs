@@ -201,12 +201,9 @@ fn refresh_menu(app: &AppHandle, recents: &[String]) {
     }
 }
 
-#[tauri::command]
-fn add_recent_file(app: AppHandle, state: State<RecentFiles>, path: String) -> Result<(), String> {
-    // Paths normally come from the dialog plugin, but the command is callable
-    // by any frontend code — reject junk before it reaches the menu or disk.
-    // No existence check: Android passes content:// URIs, not file paths.
-    let path = path.trim().to_string();
+/// Shared path sanity checks for commands that take a raw path string from the
+/// frontend (as opposed to one just handed back by the dialog plugin).
+fn validate_path_arg(path: &str) -> Result<(), String> {
     if path.is_empty() {
         return Err("path must not be empty".into());
     }
@@ -216,6 +213,37 @@ fn add_recent_file(app: AppHandle, state: State<RecentFiles>, path: String) -> R
     if path.chars().any(|c| c.is_control()) {
         return Err("path contains control characters".into());
     }
+    Ok(())
+}
+
+/// Reads a song file straight from disk, bypassing the fs plugin's
+/// dialog-granted scope. Only reachable from the desktop "Recents" menu
+/// (`#[cfg(desktop)]`-gated, so `path` is always a real filesystem path, never
+/// an Android `content://` URI), where the remembered path was never chosen
+/// through the picker in the *current* session and so has no fs scope grant —
+/// see docs/ARCHITECTURE.md's File I/O section. A plain Rust command isn't
+/// subject to that scope, so this keeps the "no static fs scope" security
+/// posture for the JS-facing fs plugin while still letting Recents work.
+#[tauri::command]
+fn read_song_file(path: String) -> Result<Vec<u8>, String> {
+    let path = path.trim().to_string();
+    validate_path_arg(&path)?;
+
+    let metadata = fs::metadata(&path).map_err(|e| format!("could not open file: {e}"))?;
+    if metadata.len() > MAX_SN_FILE_BYTES as u64 {
+        return Err("Song file is too large.".into());
+    }
+
+    fs::read(&path).map_err(|e| format!("could not read file: {e}"))
+}
+
+#[tauri::command]
+fn add_recent_file(app: AppHandle, state: State<RecentFiles>, path: String) -> Result<(), String> {
+    // Paths normally come from the dialog plugin, but the command is callable
+    // by any frontend code — reject junk before it reaches the menu or disk.
+    // No existence check: Android passes content:// URIs, not file paths.
+    let path = path.trim().to_string();
+    validate_path_arg(&path)?;
 
     let recents = {
         let mut guard = lock_recents(&state);
@@ -238,6 +266,7 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .invoke_handler(tauri::generate_handler![
             add_recent_file,
+            read_song_file,
             encode_song_bytes,
             decode_song_bytes,
             get_app_mode

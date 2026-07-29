@@ -182,21 +182,39 @@ export function useSongFileIo() {
     }
   }
 
+  async function applyLoadedSong(path: string, bytes: Uint8Array) {
+    const parsed = await decodeSongFile(bytes);
+    setTitle(parsed.title);
+    setTempo(parsed.tempo);
+    setStyle(parsed.style);
+    setStructure(parsed.structure);
+    setNextSectionId(nextIdFor(parsed.structure));
+    setCurrentFilePath(path);
+    setSavedSnapshot(
+      serializeSongFile(parsed.title, parsed.tempo, parsed.style, parsed.structure)
+    );
+    rememberRecent(path);
+    toast.success("Song opened");
+  }
+
   async function loadSongFromPath(path: string) {
     try {
       const bytes = await readFile(path);
-      const parsed = await decodeSongFile(bytes);
-      setTitle(parsed.title);
-      setTempo(parsed.tempo);
-      setStyle(parsed.style);
-      setStructure(parsed.structure);
-      setNextSectionId(nextIdFor(parsed.structure));
-      setCurrentFilePath(path);
-      setSavedSnapshot(
-        serializeSongFile(parsed.title, parsed.tempo, parsed.style, parsed.structure)
-      );
-      rememberRecent(path);
-      toast.success("Song opened");
+      await applyLoadedSong(path, bytes);
+    } catch (err) {
+      toast.error(`Could not open song: ${String(err)}`);
+    }
+  }
+
+  /** Opens a path from the desktop "Recents" menu. Unlike `loadSongFromPath`
+   *  (used by the Open… dialog), the path here was never picked through the
+   *  dialog plugin in this session, so it carries no fs-plugin scope grant —
+   *  see docs/ARCHITECTURE.md's File I/O section. Reads via the `read_song_file`
+   *  Rust command instead, which isn't subject to that scope. */
+  async function loadSongFromRecent(path: string) {
+    try {
+      const bytes = await invoke<number[]>("read_song_file", { path });
+      await applyLoadedSong(path, new Uint8Array(bytes));
     } catch (err) {
       toast.error(`Could not open song: ${String(err)}`);
     }
@@ -234,6 +252,7 @@ export function useSongFileIo() {
     exportJson,
     copyPreviewText,
     loadSongFromPath,
+    loadSongFromRecent,
     openFile,
     newSong,
   };
