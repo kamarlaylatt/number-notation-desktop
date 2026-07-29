@@ -7,6 +7,7 @@ import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { useExportFormatPrompt } from "@/hooks/use-export-format-prompt";
 import { useMenuEvents } from "@/hooks/use-menu-events";
 import { useIsSplitLayout } from "@/hooks/use-media-query";
+import { useRecentSongs } from "@/hooks/use-recent-songs";
 
 import ArrangementStrip from "@/components/chord-builder/arrangement-strip";
 import EditorToolbar, {
@@ -16,6 +17,7 @@ import EditorToolbar, {
 import ExportFormatDialog from "@/components/chord-builder/export-format-dialog";
 import LyricsList from "@/components/chord-builder/lyrics-list";
 import PreviewPanel from "@/components/chord-builder/preview-panel";
+import RecentSongsPage from "@/components/chord-builder/recent-songs-page";
 import SectionList from "@/components/chord-builder/section-list";
 import UnsavedChangesDialog from "@/components/chord-builder/unsaved-changes-dialog";
 import { EDITOR_SHELL } from "@/lib/constants";
@@ -32,17 +34,25 @@ export function ChordBuilderEditor() {
   const [tab, setTab] = useState<EditorTab>("preview");
   const [structureTab, setStructureTab] = useState<StructureTab>("edit");
   const [previewMode, setPreviewMode] = useState<PreviewMode>("chords");
+  const [recentSongsOpen, setRecentSongsOpen] = useState(false);
   const isSplit = useIsSplitLayout();
 
   const song = useSongActions();
   const fileIo = useSongFileIo();
   const guard = useUnsavedChangesGuard({ isDirty: fileIo.isDirty, save: fileIo.saveSong });
   const formatPrompt = useExportFormatPrompt();
+  const recentSongs = useRecentSongs(fileIo, recentSongsOpen);
 
   const guardedNew = () => guard.withGuard(fileIo.newSong);
   const guardedOpen = () => guard.withGuard(fileIo.openFile);
   const guardedLoadRecent = (path: string) =>
     guard.withGuard(() => fileIo.loadSongFromPath(path));
+  const guardedOpenRecentEntry = (path: string) => {
+    // Close the page first so the guard's own confirmation dialog (if the
+    // current draft is dirty) isn't stacked visually underneath it.
+    setRecentSongsOpen(false);
+    guard.withGuard(() => fileIo.loadSongFromPath(path));
+  };
 
   async function requestExportPdf() {
     const mode = await formatPrompt.promptFormat("pdf");
@@ -62,6 +72,7 @@ export function ChordBuilderEditor() {
     onExportPdf: requestExportPdf,
     onExportJson: fileIo.exportJson,
     onOpenRecent: guardedLoadRecent,
+    onOpenRecentSongs: () => setRecentSongsOpen(true),
   });
 
   return (
@@ -75,6 +86,13 @@ export function ChordBuilderEditor() {
         open={formatPrompt.dialogOpen}
         action={formatPrompt.action}
         onResolve={formatPrompt.resolveDialog}
+      />
+      <RecentSongsPage
+        open={recentSongsOpen}
+        entries={recentSongs.entries}
+        onOpenEntry={guardedOpenRecentEntry}
+        onClear={recentSongs.clear}
+        onClose={() => setRecentSongsOpen(false)}
       />
 
       <EditorToolbar
@@ -94,6 +112,7 @@ export function ChordBuilderEditor() {
         onSave={fileIo.saveSong}
         onNew={guardedNew}
         onOpen={guardedOpen}
+        onOpenRecentSongs={() => setRecentSongsOpen(true)}
         onExportPdf={requestExportPdf}
         onExportJson={fileIo.exportJson}
         onCopyText={requestCopyText}

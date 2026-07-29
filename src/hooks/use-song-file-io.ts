@@ -70,6 +70,31 @@ export function useSongFileIo() {
     invoke("add_recent_file", { path }).catch(() => {});
   }
 
+  /** Reads a song file's raw bytes off disk/content-URI. See
+   *  read_song_file's doc comment in src-tauri/src/lib.rs for why desktop
+   *  goes through the Rust command instead of the fs plugin. */
+  async function readSongBytes(path: string): Promise<Uint8Array> {
+    return isAndroid()
+      ? await readFile(path)
+      : new Uint8Array(await invoke<number[]>("read_song_file", { path }));
+  }
+
+  async function getRecentFiles(): Promise<string[]> {
+    return invoke<string[]>("get_recent_files");
+  }
+
+  async function clearRecentFiles(): Promise<void> {
+    await invoke("clear_recent_files");
+  }
+
+  /** Reads just the title out of a recent song file, without loading it into
+   *  the editor draft — used by the Recent Songs page to label each entry. */
+  async function readSongTitle(path: string): Promise<string> {
+    const bytes = await readSongBytes(path);
+    const parsed = await decodeSongFile(bytes);
+    return parsed.title;
+  }
+
   async function writeSongTo(path: string) {
     // Keep the plain JSON string for dirty-tracking; the .sn bytes are
     // compressed + obfuscated on disk.
@@ -219,9 +244,7 @@ export function useSongFileIo() {
    *  read_song_file's doc comment in src-tauri/src/lib.rs. */
   async function loadSongFromPath(path: string) {
     try {
-      const bytes = isAndroid()
-        ? await readFile(path)
-        : new Uint8Array(await invoke<number[]>("read_song_file", { path }));
+      const bytes = await readSongBytes(path);
       await applyLoadedSong(path, bytes);
     } catch (err) {
       toast.error(`Could not open song: ${String(err)}`);
@@ -259,6 +282,9 @@ export function useSongFileIo() {
     exportJson,
     copyPreviewText,
     loadSongFromPath,
+    getRecentFiles,
+    clearRecentFiles,
+    readSongTitle,
     openFile,
     newSong,
   };

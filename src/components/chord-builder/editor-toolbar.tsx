@@ -6,6 +6,7 @@ import {
   FolderOpenIcon,
   EllipsisVertical,
   ClipboardCopyIcon,
+  HistoryIcon,
   SaveIcon,
 } from "lucide-react";
 import { EDITOR_SHELL } from "@/lib/constants";
@@ -42,6 +43,7 @@ interface Props {
   onSave: () => void;
   onNew: () => void;
   onOpen: () => void;
+  onOpenRecentSongs: () => void;
   onExportPdf: () => void;
   onExportJson: () => void;
   onCopyText: () => void;
@@ -71,6 +73,7 @@ export default function EditorToolbar({
   onSave,
   onNew,
   onOpen,
+  onOpenRecentSongs,
   onExportPdf,
   onExportJson,
   onCopyText,
@@ -113,6 +116,10 @@ export default function EditorToolbar({
               <DropdownMenuItem onClick={onOpen}>
                 <FolderOpenIcon className="size-3.5" />
                 Open song
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={onOpenRecentSongs}>
+                <HistoryIcon className="size-3.5" />
+                Recent Songs
               </DropdownMenuItem>
               <DropdownMenuItem onClick={onExportPdf}>
                 <FileTextIcon className="size-3.5" />

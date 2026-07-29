@@ -10,9 +10,10 @@ The editor UI. See `../CLAUDE.md` for the component-layer rules and the repo roo
 ## Ownership
 
 `chord-builder-editor.tsx` is the only stateful hub: it reads the Zustand store,
-calls all five hooks (`useSongActions`, `useSongFileIo`, `useUnsavedChangesGuard`,
-`useExportFormatPrompt`, `useMenuEvents`), and passes everything down. It owns
-exactly two pieces of local state — the active `tab` and the `previewMode`.
+calls all six hooks (`useSongActions`, `useSongFileIo`, `useUnsavedChangesGuard`,
+`useExportFormatPrompt`, `useMenuEvents`, `useRecentSongs`), and passes
+everything down. It owns three pieces of local state — the active `tab`, the
+`previewMode`, and `recentSongsOpen` (whether the Recent Songs page is shown).
 Everything else in this directory is either presentational or owns only ephemeral
 UI state (open picker, in-progress rename, collapse set).
 
@@ -187,9 +188,24 @@ not here. `PreviewPanel` returns `null` on an empty arrangement, and
 
 Android has no native menu bar, so every File action must be reachable from
 `editor-toolbar.tsx` too. `onSave` is currently wired to both the standalone save
-button and a dropdown item; `New`, `Open`, `Export PDF`, and `Copy text` live in
-the dropdown. Anything new added to the Rust menu needs a toolbar counterpart
-here.
+button and a dropdown item; `New`, `Open`, `Recent Songs`, `Export PDF`, and
+`Copy text` live in the dropdown. Anything new added to the Rust menu needs a
+toolbar counterpart here.
+
+`Recent Songs` is the one item with no per-file quick-open counterpart in the
+dropdown — it opens `RecentSongsPage` (`recent-songs-page.tsx`) rather than a
+path directly, mirroring the desktop File menu's separate `"recent-songs"`
+item (distinct from the existing `Recents` submenu, which still quick-opens a
+path by filename and is untouched). This is the one full-viewport "page"
+pattern in this directory, as opposed to `chord-picker-sheet.tsx`'s bottom
+sheet (`max-w-lg`) or the small `AlertDialog`-based dialogs — it's a
+`fixed inset-0 z-50` overlay that takes over the whole viewport, since a
+recent-files list with title/filename/full path per row benefits from full
+width on desktop too, not just mobile thumb-reach. Opening the page
+(`setRecentSongsOpen(true)`) is not destructive and isn't guarded; picking a
+row (`guardedOpenRecentEntry`) closes the page first, then routes through
+`guard.withGuard(...)` exactly like the native Recents submenu's handler,
+since it discards the current draft the same way.
 
 Both `onSave` entry points (`editor-toolbar.tsx`) are wrapped in `isTauri()`
 (`lib/platform.ts`) and hidden entirely in a plain browser — `.sn` save is

@@ -184,6 +184,7 @@ fn build_menu(app: &AppHandle, recents: &[String]) -> tauri::Result<Menu<Wry>> {
         .text("save", "Save")
         .text("save-as", "Save As…")
         .text("open", "Open…")
+        .text("recent-songs", "Recent Songs…")
         .item(&recents_submenu)
         .separator()
         .item(&export_submenu)
@@ -272,6 +273,33 @@ fn add_recent_file(app: AppHandle, state: State<RecentFiles>, path: String) -> R
     Ok(())
 }
 
+/// Full list of recent song paths, for the frontend's Recent Songs page (the
+/// native "Recents" submenu builds its own list straight from Rust state, but
+/// the frontend has no other way to read it).
+#[tauri::command]
+fn get_recent_files(state: State<RecentFiles>) -> Vec<String> {
+    lock_recents(&state).clone()
+}
+
+/// Shared by the native "Clear Recent Files" menu item and the
+/// `clear_recent_files` command, so both stay in sync with the same logic.
+fn clear_recents_state(app: &AppHandle, state: &RecentFiles) {
+    let recents = {
+        let mut guard = lock_recents(state);
+        guard.clear();
+        guard.clone()
+    };
+    persist_recents(app, &recents);
+    #[cfg(desktop)]
+    refresh_menu(app, &recents);
+}
+
+#[tauri::command]
+fn clear_recent_files(app: AppHandle, state: State<RecentFiles>) -> Result<(), String> {
+    clear_recents_state(&app, &state);
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -280,6 +308,8 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .invoke_handler(tauri::generate_handler![
             add_recent_file,
+            get_recent_files,
+            clear_recent_files,
             read_song_file,
             write_song_file,
             encode_song_bytes,
@@ -318,6 +348,9 @@ pub fn run() {
                         "open" => {
                             let _ = app_handle.emit("menu-open", ());
                         }
+                        "recent-songs" => {
+                            let _ = app_handle.emit("menu-recent-songs", ());
+                        }
                         "export-pdf" => {
                             let _ = app_handle.emit("menu-export-pdf", ());
                         }
@@ -329,13 +362,7 @@ pub fn run() {
                         }
                         "clear-recents" => {
                             let state = app_handle.state::<RecentFiles>();
-                            let recents = {
-                                let mut guard = lock_recents(&state);
-                                guard.clear();
-                                guard.clone()
-                            };
-                            persist_recents(app_handle, &recents);
-                            refresh_menu(app_handle, &recents);
+                            clear_recents_state(app_handle, &state);
                         }
                         _ => {}
                     }

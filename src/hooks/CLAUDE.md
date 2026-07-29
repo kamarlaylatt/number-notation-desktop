@@ -8,14 +8,20 @@ setters.** Components consume these hooks and never reach past them.
 > **When adding new hooks or changing the Tauri boundary, update this file** — it
 > defines the contract between platform calls and the component layer.
 
-## Six hooks, six jobs — don't blur them
+## Seven hooks, seven jobs — don't blur them
 
 - `use-song-actions.ts` — structure CRUD (sections/bars/beats/key/arrangement/lyrics).
   Pure store glue, zero Tauri.
 - `use-song-file-io.ts` — the only file that imports `@tauri-apps/plugin-dialog`,
   `plugin-fs`, `plugin-clipboard-manager`, and `@tauri-apps/api/core`'s `invoke`
-  directly. New native calls belong here, not scattered elsewhere.
-- `use-menu-events.ts` — subscribes to the seven `menu-*` events emitted from
+  directly. New native calls belong here, not scattered elsewhere. Besides the
+  save/open/export flows, it also exposes `getRecentFiles`/`clearRecentFiles`
+  (thin wrappers around the `get_recent_files`/`clear_recent_files` Rust
+  commands) and `readSongTitle` (reads a path's bytes via the shared internal
+  `readSongBytes` helper — the same `isAndroid()`-branching read
+  `loadSongFromPath` uses — then decodes just the title, without touching the
+  editor draft) for the Recent Songs page.
+- `use-menu-events.ts` — subscribes to the eight `menu-*` events emitted from
   Rust, once, for the lifetime of the app.
 - `use-unsaved-changes-guard.ts` / `use-export-format-prompt.ts` — promise-based
   "ask the user, then continue" plumbing for a dialog the *caller* renders.
@@ -24,6 +30,16 @@ setters.** Components consume these hooks and never reach past them.
   one call site the editor actually needs (see
   `src/components/chord-builder/CLAUDE.md`). No Tauri involved — it lives here
   because it's not pure, not because it touches native APIs.
+- `use-recent-songs.ts` — owns the Recent Songs page's data: fetches the
+  recent-path list from `fileIo.getRecentFiles()` when the page opens, then
+  fetches each entry's title independently via `fileIo.readSongTitle()` (not
+  `Promise.all` — one moved/deleted/corrupt file must not block the rest of
+  the list from rendering). Takes the `useSongFileIo()` return value as a
+  parameter rather than calling `invoke` itself, so the Tauri-boundary rule
+  above still holds — it composes on top of `use-song-file-io.ts` instead of
+  duplicating its native calls. Reads through a ref to the latest `fileIo`
+  (same shape as `use-menu-events.ts`'s `handlersRef`) so the fetch effect
+  only depends on `open`, not on `fileIo`'s unmemoized function identities.
 
 ## `isDirty` is derived, not tracked
 
@@ -91,7 +107,8 @@ tolerate the brief `false` before the invoke resolves.
 ## Guarded vs. unguarded actions
 
 `withGuard()` (from `use-unsaved-changes-guard`) wraps only actions that would
-discard the current draft: `newSong`, `openFile`, opening a recent file. Plain
+discard the current draft: `newSong`, `openFile`, opening a recent file (from
+either the native Recents submenu or the Recent Songs page). Plain
 `saveSong`/`saveSongAs` are never guarded — guarding them would be circular,
 since the guard itself may call `save()` internally when the user picks "Save"
 in the confirmation dialog. If you add a new destructive entry point (another
@@ -101,7 +118,7 @@ way to replace the draft), route it through `guard.withGuard(...)` in
 ## Menu event wiring
 
 `useMenuEvents` stores handlers in a ref and subscribes exactly once (empty
-effect deps), so the six `listen(...)` calls aren't re-registered on every
+effect deps), so the eight `listen(...)` calls aren't re-registered on every
 render — dispatch always goes through `handlersRef.current`, so handlers can
 close over fresh state without the subscription itself needing to change. Follow
 this pattern for any new `menu-*` event rather than adding a `useEffect` with

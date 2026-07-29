@@ -9,6 +9,7 @@ export interface MenuEventHandlers {
   onExportPdf: () => void;
   onExportJson: () => void;
   onOpenRecent: (path: string) => void;
+  onOpenRecentSongs: () => void;
 }
 
 /**
@@ -31,6 +32,7 @@ export function useMenuEvents(handlers: MenuEventHandlers) {
       listen<string>("menu-open-recent", (event) =>
         handlersRef.current.onOpenRecent(event.payload)
       ),
+      listen("menu-recent-songs", () => handlersRef.current.onOpenRecentSongs()),
     ];
     return () => {
       // Unlisten once registration resolves, even if we unmounted first.

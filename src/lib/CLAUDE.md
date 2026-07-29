@@ -16,6 +16,10 @@ stay unit-testable in a plain Node environment.
   parser/normalizer/serializer, and thin async wrappers around the Rust `.sn`
   codec.
 - `pdf-export.ts` — jsPDF layout built on top of `renderArrangement()`.
+- `recent-files.ts` — `recentFileDisplayName(path)`, a one-function best-effort
+  basename extractor for the Recent Songs page, mirroring the same
+  last-path-segment logic `build_menu` uses in `src-tauri/src/lib.rs` for the
+  native Recents submenu's labels.
 - `constants.ts` — shared numeric limits and UI timing constants, several of
   which are duplicated on the Rust side (see below) or in a component's class
   string — check both ends before changing a value here. Also holds two
