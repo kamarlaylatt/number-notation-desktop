@@ -216,14 +216,16 @@ fn validate_path_arg(path: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Reads a song file straight from disk, bypassing the fs plugin's
-/// dialog-granted scope. Only reachable from the desktop "Recents" menu
-/// (`#[cfg(desktop)]`-gated, so `path` is always a real filesystem path, never
-/// an Android `content://` URI), where the remembered path was never chosen
-/// through the picker in the *current* session and so has no fs scope grant —
-/// see docs/ARCHITECTURE.md's File I/O section. A plain Rust command isn't
-/// subject to that scope, so this keeps the "no static fs scope" security
-/// posture for the JS-facing fs plugin while still letting Recents work.
+/// Reads/writes a song file straight off disk, bypassing the fs plugin's
+/// dialog-granted scope entirely. Used for every desktop song-file path —
+/// Open, Save/Save As, and Recents alike — never for Android, where `path` is
+/// a `content://` URI that plain `std::fs` calls can't resolve at all (the fs
+/// plugin's JNI bridge to `ContentResolver` is required there instead). On
+/// desktop these are always real filesystem paths, so a plain Rust command
+/// works and isn't subject to the fs plugin's scope, which only ever covers a
+/// path for the session in which a dialog handed it back — see
+/// docs/ARCHITECTURE.md's File I/O section for why that's unreliable for a
+/// path remembered across sessions (e.g. from the Recents menu).
 #[tauri::command]
 fn read_song_file(path: String) -> Result<Vec<u8>, String> {
     let path = path.trim().to_string();
@@ -235,6 +237,18 @@ fn read_song_file(path: String) -> Result<Vec<u8>, String> {
     }
 
     fs::read(&path).map_err(|e| format!("could not read file: {e}"))
+}
+
+/// Write-side counterpart to `read_song_file` — see its doc comment.
+#[tauri::command]
+fn write_song_file(path: String, bytes: Vec<u8>) -> Result<(), String> {
+    let path = path.trim().to_string();
+    validate_path_arg(&path)?;
+    if bytes.len() > MAX_SN_FILE_BYTES {
+        return Err("Song file is too large.".into());
+    }
+
+    fs::write(&path, &bytes).map_err(|e| format!("could not write file: {e}"))
 }
 
 #[tauri::command]
@@ -267,6 +281,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             add_recent_file,
             read_song_file,
+            write_song_file,
             encode_song_bytes,
             decode_song_bytes,
             get_app_mode

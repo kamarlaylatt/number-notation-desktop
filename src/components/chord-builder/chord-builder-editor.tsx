@@ -42,7 +42,7 @@ export function ChordBuilderEditor() {
   const guardedNew = () => guard.withGuard(fileIo.newSong);
   const guardedOpen = () => guard.withGuard(fileIo.openFile);
   const guardedLoadRecent = (path: string) =>
-    guard.withGuard(() => fileIo.loadSongFromRecent(path));
+    guard.withGuard(() => fileIo.loadSongFromPath(path));
 
   async function requestExportPdf() {
     const mode = await formatPrompt.promptFormat("pdf");

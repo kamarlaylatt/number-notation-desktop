@@ -39,16 +39,32 @@ shape** (`lib/song-file.ts`), or edits to it will never mark the draft dirty and
 `saveSong()` in `use-song-file-io.ts` tries a silent write to `currentFilePath`
 first; if that throws, it clears `currentFilePath` and falls through to a
 `save()` file-picker dialog instead of surfacing the error. This exists because
-Android `content://` write grants on a previously-opened file can expire between
-sessions (documented in `docs/ARCHITECTURE.md`) — treat a failed known-path write
-as "need a new picker round-trip," not as a hard error, if you touch this code.
+Android `content://` write grants on a previously-opened file can still expire
+between sessions even with the vendored dialog-plugin fork (see below) —
+treat a failed known-path write as "need a new picker round-trip," not as a
+hard error, if you touch this code.
 
-`openFile()` branches on `navigator.userAgent` to build different filter
-extensions for Android vs. desktop — see the comment inline for why (`.sn`
-resolves to no MIME type via Android's `MimeTypeMap`, so `.sn` must be dropped
-from the filter and `application/octet-stream` used instead). `decodeSongFile`
-still works regardless of what the user picks, since format detection is by
-magic bytes, not extension.
+## Desktop file I/O bypasses the fs plugin's scope; Android can't
+
+`loadSongFromPath`/`writeSongTo` branch on `isAndroid()` (`lib/platform.ts`):
+everywhere except Android, they `invoke` the `read_song_file`/`write_song_file`
+Rust commands (`src-tauri/src/lib.rs`), which read/write with plain `std::fs`
+and so aren't subject to the fs plugin's dialog-granted scope at all — a path
+remembered from Recents works exactly like one just picked. Android is the one
+platform that still goes through `@tauri-apps/plugin-fs`'s `readFile`/
+`writeFile`, because its paths are `content://` URIs that only the fs plugin's
+JNI bridge can resolve; `std::fs` can't touch them. If you add another
+path-based file operation, follow this same branch rather than calling the fs
+plugin unconditionally — the fs-plugin-only path is what caused the original
+"forbidden path" (read) and repeated "choose where to save" (write) bugs for
+paths opened via Recents.
+
+`openFile()` branches on `isAndroid()` to build different filter extensions
+for Android vs. desktop — see the comment inline for why (`.sn` resolves to no
+MIME type via Android's `MimeTypeMap`, so `.sn` must be dropped from the filter
+and `application/octet-stream` used instead). `decodeSongFile` still works
+regardless of what the user picks, since format detection is by magic bytes,
+not extension.
 
 ## Browser fallback for PDF/JSON export
 

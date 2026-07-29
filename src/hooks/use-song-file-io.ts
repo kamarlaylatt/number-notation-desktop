@@ -6,7 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { toast } from "sonner";
 import { buildPreviewText, type PreviewMode } from "@/lib/music";
 import { buildSongPdf } from "@/lib/pdf-export";
-import { isTauri } from "@/lib/platform";
+import { isAndroid, isTauri } from "@/lib/platform";
 import {
   decodeSongFile,
   encodeSongFile,
@@ -27,8 +27,12 @@ function downloadBytes(bytes: Uint8Array, filename: string, mimeType: string) {
 
 /**
  * Native save/open/export for the current draft. All Tauri file APIs live
- * here; paths only ever come from the dialog plugin (which grants fs scope
- * per picked path) or the recents menu.
+ * here; paths come from the dialog plugin or the recents menu. Desktop reads
+ * and writes go through the read_song_file/write_song_file Rust commands
+ * (src-tauri/src/lib.rs) rather than the fs plugin, so a remembered path
+ * works regardless of whether the dialog plugin granted it fs-plugin scope in
+ * this session — Android is the one platform that still needs the fs
+ * plugin, since only it can resolve a content:// URI.
  */
 export function useSongFileIo() {
   const title = useEditorStore((s) => s.title);
@@ -70,7 +74,16 @@ export function useSongFileIo() {
     // Keep the plain JSON string for dirty-tracking; the .sn bytes are
     // compressed + obfuscated on disk.
     const snapshot = serializeSongFile(title, tempo, style, structure);
-    await writeFile(path, await encodeSongFile(title, tempo, style, structure));
+    const bytes = await encodeSongFile(title, tempo, style, structure);
+    // Android needs the fs plugin's content:// URI support; everywhere else,
+    // write straight through Rust so a remembered path (e.g. from Recents)
+    // doesn't depend on the fs plugin's session-scoped dialog grant — see
+    // read_song_file's doc comment in src-tauri/src/lib.rs.
+    if (isAndroid()) {
+      await writeFile(path, bytes);
+    } else {
+      await invoke("write_song_file", { path, bytes: Array.from(bytes) });
+    }
     setCurrentFilePath(path);
     setSavedSnapshot(snapshot);
     rememberRecent(path);
@@ -86,8 +99,9 @@ export function useSongFileIo() {
           await writeSongTo(currentFilePath);
           return true;
         } catch {
-          // The remembered path may no longer be writable (e.g. an Android
-          // content:// URI whose grant expired) — fall back to Save As.
+          // The remembered path may no longer be writable (e.g. a deleted
+          // file, or an Android content:// URI whose grant expired) — fall
+          // back to Save As.
           setCurrentFilePath(null);
           toast.info("Couldn't save to the previous location — choose where to save.");
         }
@@ -197,24 +211,18 @@ export function useSongFileIo() {
     toast.success("Song opened");
   }
 
+  /** Loads a song from a path/URI, whether it came from the Open… dialog or
+   *  the desktop Recents menu. On Android `path` is a `content://` URI, only
+   *  resolvable via the fs plugin's content:// support; everywhere else this
+   *  reads straight through Rust so it works regardless of whether a dialog
+   *  granted fs-plugin scope for this path in the current session — see
+   *  read_song_file's doc comment in src-tauri/src/lib.rs. */
   async function loadSongFromPath(path: string) {
     try {
-      const bytes = await readFile(path);
+      const bytes = isAndroid()
+        ? await readFile(path)
+        : new Uint8Array(await invoke<number[]>("read_song_file", { path }));
       await applyLoadedSong(path, bytes);
-    } catch (err) {
-      toast.error(`Could not open song: ${String(err)}`);
-    }
-  }
-
-  /** Opens a path from the desktop "Recents" menu. Unlike `loadSongFromPath`
-   *  (used by the Open… dialog), the path here was never picked through the
-   *  dialog plugin in this session, so it carries no fs-plugin scope grant —
-   *  see docs/ARCHITECTURE.md's File I/O section. Reads via the `read_song_file`
-   *  Rust command instead, which isn't subject to that scope. */
-  async function loadSongFromRecent(path: string) {
-    try {
-      const bytes = await invoke<number[]>("read_song_file", { path });
-      await applyLoadedSong(path, new Uint8Array(bytes));
     } catch (err) {
       toast.error(`Could not open song: ${String(err)}`);
     }
@@ -226,8 +234,7 @@ export function useSongFileIo() {
     // silently disappears from the filter, leaving only .json selectable.
     // "application/octet-stream" is passed through as-is (it contains a
     // slash) and matches the generic type Android reports for .sn files.
-    const isAndroid = /android/i.test(navigator.userAgent);
-    const extensions = isAndroid
+    const extensions = isAndroid()
       ? ["json", "application/octet-stream"]
       : ["sn", "json"];
     const selected = await open({
@@ -252,7 +259,6 @@ export function useSongFileIo() {
     exportJson,
     copyPreviewText,
     loadSongFromPath,
-    loadSongFromRecent,
     openFile,
     newSong,
   };

@@ -150,17 +150,25 @@ All native calls live in [src/hooks/use-song-file-io.ts](src/hooks/use-song-file
 
 - **Permission model:** the `fs:allow-*` permissions in
   [capabilities/default.json](src-tauri/capabilities/default.json) carry no
-  scope entries, so they only work on paths the **dialog plugin grants at pick
-  time**. The app can never touch a file the user didn't choose.
+  scope entries, so `@tauri-apps/plugin-fs`'s `readFile`/`writeFile` only work
+  on paths the **dialog plugin grants at pick time** — a path remembered
+  across sessions (e.g. from Recents) has no such grant. This model is now
+  Android-only in practice: desktop reads/writes bypass it entirely via the
+  `read_song_file`/`write_song_file` Rust commands (`src-tauri/src/lib.rs`),
+  which use plain `std::fs` and aren't subject to fs-plugin scope at all.
+  Android still goes through the scoped fs plugin because its paths are
+  `content://` URIs, which only the fs plugin's JNI bridge can resolve —
+  `isAndroid()` (`src/lib/platform.ts`) is what `loadSongFromPath`/
+  `writeSongTo` branch on.
 - **Smart save:** `saveSong` writes silently to `currentFilePath` when known;
-  if that write fails (e.g. an expired Android `content://` grant), it clears
-  the path and falls back to Save As. This is a known platform limitation —
-  dialog grants don't always persist across sessions.
+  if that write fails (e.g. a deleted file, or an expired Android `content://`
+  grant), it clears the path and falls back to Save As.
 - **Recents flow:** after save/open the frontend `invoke`s `add_recent_file`
   → Rust validates the path, updates `RecentFiles` state, persists
   `recents.json` in the app-config dir, and rebuilds the native menu →
   clicking a recent emits `menu-open-recent` back to the frontend, which routes
-  it through the unsaved-changes guard.
+  it through the unsaved-changes guard into the same `loadSongFromPath` the
+  Open… dialog uses.
 - **Menu wiring:** `useMenuEvents` subscribes to the six `menu-*` events once
   and dispatches through a ref, so handlers always see fresh state without
   re-subscribing per render.
@@ -168,9 +176,10 @@ All native calls live in [src/hooks/use-song-file-io.ts](src/hooks/use-song-file
   dialog (`save` / `discard` / `cancel`); `save` runs the smart save and only
   proceeds if it succeeded.
 - **`.sn` encode/decode:** `writeSongTo`/`loadSongFromPath` call
-  `encodeSongFile`/`decodeSongFile` (async — they `invoke` the Rust commands),
-  then `writeFile`/`readFile` (binary) move the bytes to/from disk. See
-  On-disk format above.
+  `encodeSongFile`/`decodeSongFile` (async — they `invoke` the Rust
+  compress/XOR commands) to get/from raw bytes, then move those bytes to/from
+  disk via `read_song_file`/`write_song_file` (desktop) or
+  `readFile`/`writeFile` (Android). See On-disk format above.
 
 ## Android platform support
 
