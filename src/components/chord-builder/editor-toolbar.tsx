@@ -146,7 +146,7 @@ export default function EditorToolbar({
         </div>
 
         {/* Row 2: key + time selectors */}
-        <div className="flex items-center gap-3 text-sm">
+        <div className="flex flex-wrap items-center gap-3 text-sm">
           <div className="flex items-center gap-1">
             <span className="text-muted-foreground mr-0.5">Key</span>
             <button
@@ -192,14 +192,14 @@ export default function EditorToolbar({
             </div>
           )}
 
-          <div className="flex items-center gap-1.5 flex-1 min-w-0">
+          <div className="flex items-center gap-1.5 w-full sm:w-auto sm:flex-1 min-w-0">
             <span className="text-muted-foreground">Style</span>
             <input
               type="text"
               value={style}
               onChange={(e) => onStyleChange(e.target.value)}
               placeholder="e.g. Pop, Rock"
-              className="flex-1 min-w-0 max-w-[14rem] border border-input rounded-md px-2 py-1 bg-background text-sm"
+              className="flex-1 min-w-0 sm:max-w-[14rem] border border-input rounded-md px-2 py-1 bg-background text-sm"
             />
           </div>
         </div>
