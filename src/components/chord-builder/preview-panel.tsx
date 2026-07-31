@@ -11,11 +11,10 @@ import { useMediaQuery } from '@/hooks/use-media-query'
 
 export type { PreviewMode }
 
-// Below Tailwind's `sm` breakpoint the column padding that keeps chords
-// aligned under each other across bars just reads as excess gap — there's no
-// row above/below to align with on a phone-width readout, so one space is
-// plenty. One-off query, not promoted to use-media-query.ts alongside
-// useIsSplitLayout — see that file's CLAUDE.md.
+// Below Tailwind's `sm` breakpoint even the desktop two-space gap between
+// chords reads as too wide on a phone; one space is plenty there. One-off
+// query, not promoted to use-media-query.ts alongside useIsSplitLayout — see
+// that file's CLAUDE.md.
 const NARROW_QUERY = '(max-width: 639px)'
 
 interface Props {
@@ -57,20 +56,19 @@ export default function PreviewPanel({ structure, mode, onModeChange }: Props) {
 }
 
 function ChordsView({ structure, narrow }: { structure: MusicStructure; narrow: boolean }) {
+  const sep = narrow ? ' ' : '  '
   const lines = renderArrangement(structure).map((section, arrIndex) => {
     const barParts = section.bars.map(
-      (bar) =>
-        `${bar.tsLabel ? `${bar.tsLabel} ` : ''}${bar.chords
-          .map((c) => (narrow ? c : c.padEnd(5)))
-          .join(' ')}`,
+      (bar) => `${bar.tsLabel ? `${bar.tsLabel} ` : ''}${bar.chords.join(sep)}`,
     )
 
     return (
       <div key={arrIndex} className="space-y-0.5">
         <p className="rack-label text-[0.6875rem] text-readout-dim">{section.name}</p>
-        {/* `whitespace-pre`, not `nowrap`: nowrap collapses runs of spaces, which
-            silently discarded the padEnd(5) column padding applied above. The
-            bar rules are dimmed so the degrees carry the line. */}
+        {/* `whitespace-pre`, not `nowrap`: nowrap still collapses a literal
+            run of two spaces down to one on render, which would silently
+            undo the `sep` above. The bar rules are dimmed so the degrees
+            carry the line. */}
         <p className="font-chart text-base tracking-wide">
           {barParts.map((bar, i) => (
             <span key={i} className="inline-block whitespace-pre">
@@ -88,6 +86,7 @@ function ChordsView({ structure, narrow }: { structure: MusicStructure; narrow: 
 }
 
 function ChordsAndLyricsView({ structure, narrow }: { structure: MusicStructure; narrow: boolean }) {
+  const sep = narrow ? ' ' : '  '
   const sections = renderArrangement(structure)
 
   return (
@@ -100,7 +99,7 @@ function ChordsAndLyricsView({ structure, narrow }: { structure: MusicStructure;
               {line.linked && (
                 <p className="font-chart text-sm text-primary font-medium tracking-wide whitespace-pre">
                   {line.chords
-                    .map((bar) => bar.map((c) => (narrow ? c : c.padEnd(5))).join(' '))
+                    .map((bar) => bar.join(sep))
                     .join(' | ') + ' |'}
                 </p>
               )}

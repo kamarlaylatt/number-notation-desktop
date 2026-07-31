@@ -192,13 +192,15 @@ independent of page chrome so it stays legible in both themes. Text inside it
 should use `text-readout-dim` for secondary content, **not**
 `text-muted-foreground`, which is tuned against page chrome instead.
 
-**`whitespace-pre`, never `whitespace-nowrap`, on the padded chord lines.**
-`ChordsView` and `ChordsAndLyricsView` pad each chord with `.padEnd(5)` to build
-columns; `nowrap` collapses runs of spaces and trims the edges of an
-inline-block, which silently discarded that padding on screen for a long time
-while it kept working in `buildPreviewText` and the PDF. `CleanLyricsView` still
-uses `nowrap`, correctly — there it is holding a word and its stacked chords
-together, not aligning columns.
+**`whitespace-pre`, never `whitespace-nowrap`, on the chord lines.**
+`ChordsView` and `ChordsAndLyricsView` join chords with a literal `sep` — two
+spaces at `≥sm`, one below it (see the `NARROW_QUERY` media query in
+`preview-panel.tsx`; `≥sm` was previously a fixed-width `.padEnd(5)` column pad,
+simplified to a plain separator on user feedback that it read as too wide).
+`nowrap` collapses a run of two literal spaces down to one on render, which
+would silently undo `sep` on desktop; `whitespace-pre` is what makes two spaces
+actually two spaces. `CleanLyricsView` still uses `nowrap`, correctly — there
+it is holding a word and its stacked chords together, not spacing chords apart.
 
 ## The section status LED
 
