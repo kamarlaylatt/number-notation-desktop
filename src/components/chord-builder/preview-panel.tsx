@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Maximize2Icon, Minimize2Icon } from 'lucide-react'
 import {
   MusicStructure,
   PreviewMode,
@@ -8,6 +11,9 @@ import {
   renderLyricsOnly,
 } from '@/lib/music'
 import { useMediaQuery } from '@/hooks/use-media-query'
+import { Button } from '@/components/ui/button'
+import { EDITOR_SHELL } from '@/lib/constants'
+import { cn } from '@/lib/utils'
 
 export type { PreviewMode }
 
@@ -23,35 +29,99 @@ interface Props {
   onModeChange: (mode: PreviewMode) => void
 }
 
+function ModeContent({
+  mode,
+  structure,
+  narrow,
+}: {
+  mode: PreviewMode
+  structure: MusicStructure
+  narrow: boolean
+}) {
+  return (
+    <>
+      {mode === 'chords' && <ChordsView structure={structure} narrow={narrow} />}
+      {mode === 'cl' && <ChordsAndLyricsView structure={structure} narrow={narrow} />}
+      {mode === 'clean' && <CleanLyricsView structure={structure} />}
+      {mode === 'lyrics' && <LyricsOnlyView structure={structure} />}
+    </>
+  )
+}
+
 export default function PreviewPanel({ structure, mode, onModeChange }: Props) {
   const narrow = useMediaQuery(NARROW_QUERY)
+  const [fullscreen, setFullscreen] = useState(false)
 
   if (structure.data.arrangement.length === 0) return null
 
   return (
-    <div className="space-y-3">
-      <div className="rack-segment text-xs">
-        {PREVIEW_MODES.map((m) => (
-          <button
-            key={m.value}
-            onClick={() => onModeChange(m.value)}
-            aria-pressed={mode === m.value}
-            className="py-1.5"
+    <>
+      <div className="space-y-3">
+        <div className="flex items-center gap-2">
+          <div className="rack-segment flex-1 text-xs">
+            {PREVIEW_MODES.map((m) => (
+              <button
+                key={m.value}
+                onClick={() => onModeChange(m.value)}
+                aria-pressed={mode === m.value}
+                className="py-1.5"
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            title="Full screen"
+            onClick={() => setFullscreen(true)}
           >
-            {m.label}
-          </button>
-        ))}
+            <Maximize2Icon className="size-4" />
+          </Button>
+        </div>
+
+        {/* The instrument display. `.readout` keeps its own contrast relationship
+            rather than inheriting page chrome — see the --readout-* tokens. */}
+        <div className="readout overflow-x-auto px-4 py-3.5">
+          <ModeContent mode={mode} structure={structure} narrow={narrow} />
+        </div>
       </div>
 
-      {/* The instrument display. `.readout` keeps its own contrast relationship
-          rather than inheriting page chrome — see the --readout-* tokens. */}
-      <div className="readout overflow-x-auto px-4 py-3.5">
-        {mode === 'chords' && <ChordsView structure={structure} narrow={narrow} />}
-        {mode === 'cl' && <ChordsAndLyricsView structure={structure} narrow={narrow} />}
-        {mode === 'clean' && <CleanLyricsView structure={structure} />}
-        {mode === 'lyrics' && <LyricsOnlyView structure={structure} />}
-      </div>
-    </div>
+      {fullscreen &&
+        createPortal(
+          // Portalled straight to `document.body` rather than rendered in
+          // place: this component lives inside the sticky/overflow-y-auto
+          // preview column (see chord-builder-editor.tsx), and a `fixed`
+          // descendant of a `position: sticky` + `overflow` ancestor gets its
+          // paint/hit-testing clipped to that ancestor in Chromium despite
+          // `getBoundingClientRect` reporting full-viewport size — the same
+          // reason `RecentSongsPage` is mounted as a top-level sibling rather
+          // than nested inside scrollable chrome.
+          <div className="fixed inset-0 z-50 flex flex-col bg-background">
+            <div className="rack-brushed border-b border-border bg-card pt-[env(safe-area-inset-top)]">
+              <div className={cn(EDITOR_SHELL, 'flex items-center justify-between gap-2 py-3')}>
+                <p className="rack-label text-[0.9375rem]">Preview</p>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  title="Exit full screen"
+                  onClick={() => setFullscreen(false)}
+                >
+                  <Minimize2Icon className="size-4" />
+                </Button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-y-auto">
+              <div className={cn(EDITOR_SHELL, 'py-4')}>
+                <div className="readout overflow-x-auto px-4 py-3.5">
+                  <ModeContent mode={mode} structure={structure} narrow={narrow} />
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
   )
 }
 

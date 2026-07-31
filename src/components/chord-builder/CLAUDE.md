@@ -192,6 +192,27 @@ independent of page chrome so it stays legible in both themes. Text inside it
 should use `text-readout-dim` for secondary content, **not**
 `text-muted-foreground`, which is tuned against page chrome instead.
 
+`PreviewPanel` also owns a local `fullscreen` boolean (not lifted to
+`ChordBuilderEditor`, since there's exactly one trigger for it — the
+`Maximize2Icon` button next to the mode-switch segment control). When true it
+renders a second, additional overlay reusing the same full-viewport "page"
+pattern as `recent-songs-page.tsx` (`fixed inset-0 z-50`, `rack-brushed`
+header with `pt-[env(safe-area-inset-top)]`, `EDITOR_SHELL`-wrapped content).
+The overlay intentionally has no mode-switch toolbar of its own — it just
+re-renders whatever `mode` was already active via a shared `ModeContent`
+helper, so the four-way view switch isn't duplicated between the inline panel
+and the overlay. **It's rendered via `createPortal(…, document.body)`, not
+in place** — `PreviewPanel` itself lives inside the sticky/`overflow-y-auto`
+preview column (`chord-builder-editor.tsx`), and a `position: fixed`
+descendant of a `position: sticky` + `overflow` ancestor gets its paint and
+hit-testing clipped to that ancestor in Chromium even though
+`getBoundingClientRect` still reports full-viewport size — the overlay would
+render invisibly/unclickable behind the column's own content without the
+portal. This is the same reason `RecentSongsPage` is mounted as a top-level
+sibling in `chord-builder-editor.tsx` rather than nested inside scrollable
+chrome; `PreviewPanel` can't do that (it has no reason to live outside the
+preview column), so it portals out instead.
+
 **`whitespace-pre`, never `whitespace-nowrap`, on the chord lines.**
 `ChordsView` and `ChordsAndLyricsView` join chords with a literal `sep` — two
 spaces at `≥sm`, one below it (see the `NARROW_QUERY` media query in
