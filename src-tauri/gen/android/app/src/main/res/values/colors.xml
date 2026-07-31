@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- sRGB equivalents of the --background / --card / --primary tokens in
+    <!-- sRGB equivalents of the background / card / primary tokens in
          src/globals.css. Keep in sync with that file and with the boot
          background in index.html. -->
     <color name="rack_graphite">#FF111316</color>
