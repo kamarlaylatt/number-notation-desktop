@@ -69,7 +69,7 @@ export default function SectionList({
   }
 
   return (
-    <>
+    <div className="space-y-5">
       <div className="flex items-center justify-end gap-2.5">
         <button
           onClick={() => setCollapsedSections(new Set())}
@@ -130,6 +130,6 @@ export default function SectionList({
           ))}
         </select>
       </div>
-    </>
+    </div>
   );
 }
