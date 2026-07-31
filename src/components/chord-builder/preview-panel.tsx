@@ -7,8 +7,16 @@ import {
   renderCleanLyricLine,
   renderLyricsOnly,
 } from '@/lib/music'
+import { useMediaQuery } from '@/hooks/use-media-query'
 
 export type { PreviewMode }
+
+// Below Tailwind's `sm` breakpoint the column padding that keeps chords
+// aligned under each other across bars just reads as excess gap — there's no
+// row above/below to align with on a phone-width readout, so one space is
+// plenty. One-off query, not promoted to use-media-query.ts alongside
+// useIsSplitLayout — see that file's CLAUDE.md.
+const NARROW_QUERY = '(max-width: 639px)'
 
 interface Props {
   structure: MusicStructure
@@ -17,6 +25,8 @@ interface Props {
 }
 
 export default function PreviewPanel({ structure, mode, onModeChange }: Props) {
+  const narrow = useMediaQuery(NARROW_QUERY)
+
   if (structure.data.arrangement.length === 0) return null
 
   return (
@@ -37,8 +47,8 @@ export default function PreviewPanel({ structure, mode, onModeChange }: Props) {
       {/* The instrument display. `.readout` keeps its own contrast relationship
           rather than inheriting page chrome — see the --readout-* tokens. */}
       <div className="readout overflow-x-auto px-4 py-3.5">
-        {mode === 'chords' && <ChordsView structure={structure} />}
-        {mode === 'cl' && <ChordsAndLyricsView structure={structure} />}
+        {mode === 'chords' && <ChordsView structure={structure} narrow={narrow} />}
+        {mode === 'cl' && <ChordsAndLyricsView structure={structure} narrow={narrow} />}
         {mode === 'clean' && <CleanLyricsView structure={structure} />}
         {mode === 'lyrics' && <LyricsOnlyView structure={structure} />}
       </div>
@@ -46,12 +56,12 @@ export default function PreviewPanel({ structure, mode, onModeChange }: Props) {
   )
 }
 
-function ChordsView({ structure }: { structure: MusicStructure }) {
+function ChordsView({ structure, narrow }: { structure: MusicStructure; narrow: boolean }) {
   const lines = renderArrangement(structure).map((section, arrIndex) => {
     const barParts = section.bars.map(
       (bar) =>
         `${bar.tsLabel ? `${bar.tsLabel} ` : ''}${bar.chords
-          .map((c) => c.padEnd(5))
+          .map((c) => (narrow ? c : c.padEnd(5)))
           .join(' ')}`,
     )
 
@@ -77,7 +87,7 @@ function ChordsView({ structure }: { structure: MusicStructure }) {
   return <div className="space-y-3">{lines}</div>
 }
 
-function ChordsAndLyricsView({ structure }: { structure: MusicStructure }) {
+function ChordsAndLyricsView({ structure, narrow }: { structure: MusicStructure; narrow: boolean }) {
   const sections = renderArrangement(structure)
 
   return (
@@ -90,7 +100,7 @@ function ChordsAndLyricsView({ structure }: { structure: MusicStructure }) {
               {line.linked && (
                 <p className="font-chart text-sm text-primary font-medium tracking-wide whitespace-pre">
                   {line.chords
-                    .map((bar) => bar.map((c) => c.padEnd(5)).join(' '))
+                    .map((bar) => bar.map((c) => (narrow ? c : c.padEnd(5))).join(' '))
                     .join(' | ') + ' |'}
                 </p>
               )}
