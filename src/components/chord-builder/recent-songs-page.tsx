@@ -26,9 +26,9 @@ export default function RecentSongsPage({ open, entries, onOpenEntry, onClear, o
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-background">
-      <div className="border-b border-border pt-[env(safe-area-inset-top)]">
+      <div className="rack-brushed border-b border-border bg-card pt-[env(safe-area-inset-top)]">
         <div className={cn(EDITOR_SHELL, "flex items-center justify-between gap-2 py-3")}>
-          <div className="flex items-center gap-2 font-semibold">
+          <div className="rack-label flex items-center gap-2 text-[0.9375rem]">
             <HistoryIcon className="size-4" />
             Recent Songs
           </div>
@@ -56,7 +56,7 @@ export default function RecentSongsPage({ open, entries, onOpenEntry, onClear, o
                 <li key={entry.path}>
                   <button
                     onClick={() => onOpenEntry(entry.path)}
-                    className="w-full rounded-md border border-border p-3 text-left transition-colors hover:bg-muted"
+                    className="rack-key w-full p-3 text-left"
                   >
                     <div
                       className={cn(

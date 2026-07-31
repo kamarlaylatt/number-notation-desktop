@@ -70,8 +70,8 @@ export default function BarLinkPicker({
   }
 
   return (
-    <div className="mt-1 mb-2 p-2.5 rounded-md border border-primary/30 bg-primary/5">
-      <p className="text-xs text-muted-foreground mb-2">Bars this line covers</p>
+    <div className="rack-inset mt-1 mb-2 p-2.5 border-primary/40">
+      <p className="rack-label text-[0.6875rem] text-muted-foreground mb-2">Bars this line covers</p>
       <div className="flex flex-wrap items-center gap-1 mb-2">
         {bars.map((bar, i) => (
           <div key={bar.id} className="flex items-center gap-1">
@@ -93,7 +93,7 @@ export default function BarLinkPicker({
 
       {chords.length > 0 && lineWords.length > 0 && (
         <>
-          <p className="text-xs text-muted-foreground mb-1.5">
+          <p className="rack-label text-[0.6875rem] text-muted-foreground mb-1.5">
             Tap a chord, then tap the word it sits above — a word can take more than one.
             Tap an assigned word again (with no chord armed) to unlink it.
           </p>

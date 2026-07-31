@@ -390,7 +390,7 @@ function BarRow({
       <button
         onClick={() => onToggleTimeSig(barIndex)}
         className={cn(
-          'text-sm font-mono w-10 shrink-0 text-left transition-colors',
+          'text-sm font-chart w-10 shrink-0 text-left transition-colors',
           panel?.type === 'timesig' && panel.barIndex === barIndex
             ? 'text-primary font-semibold'
             : 'text-muted-foreground hover:text-foreground'
@@ -413,12 +413,15 @@ function BarRow({
             <button
               onClick={() => onToggleBeat(barIndex, beatIndex)}
               className={cn(
-                'min-w-[3rem] px-2 py-1.5 rounded border text-sm font-mono font-medium text-center transition-colors',
+                // A tactile pad per beat — .rack-key carries the bevel and the
+                // press travel; the utilities below win over it where they
+                // overlap, since Tailwind's utilities layer sorts last.
+                'rack-key min-w-[3rem] px-2 py-1.5 text-sm font-chart font-medium text-center',
                 isOpen
-                  ? 'border-primary bg-primary text-primary-foreground'
+                  ? 'border-primary bg-primary text-primary-foreground hover:bg-primary'
                   : isRest
-                  ? 'border-border bg-background text-muted-foreground hover:border-muted-foreground'
-                  : 'border-border bg-card text-foreground hover:border-primary/60'
+                  ? 'bg-inset text-muted-foreground'
+                  : 'text-foreground'
               )}
             >
               {label}

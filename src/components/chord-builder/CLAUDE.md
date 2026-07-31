@@ -47,10 +47,12 @@ because it isn't needed there: Preview is always visible in the right column.
   meaning in split mode (both panes are always visible there), and `showTabBar`
   is what hides its toolbar buttons in that mode.
 - `structureTab: "edit" | "lyrics"` — which of Chord/Lyrics is shown, via a
-  small local segmented control at the top of the left/structure column,
-  styled like `PreviewPanel`'s own mode switch (`preview-panel.tsx:25-38` —
-  same classes: `flex rounded-md border border-border overflow-hidden
-  text-xs`, active state `bg-primary text-primary-foreground`). This control
+  small local segmented control at the top of the left/structure column. It,
+  `EditorToolbar`'s Edit/Preview tab bar, and `PreviewPanel`'s mode switch all
+  share the `.rack-segment` class from `globals.css` rather than three copies of
+  the same conditional class strings; selection is expressed as `aria-pressed`
+  on the child buttons, and the lit state is CSS, not a `cn()` branch. Restyle
+  the class, not the call sites. This control
   renders whenever `isSplit || tab === "edit"` — i.e. always in split mode,
   and only while the narrow-mode Edit tab is active otherwise — and is the
   single source of truth for Chord vs Lyrics in *both* layouts. There's no
@@ -183,6 +185,32 @@ four views in `preview-panel.tsx` formats the output of `renderArrangement()` (o
 `renderLyricsOnly()`); the chord/lyric alignment maths belongs in `lib/music.ts`,
 not here. `PreviewPanel` returns `null` on an empty arrangement, and
 `ChordBuilderEditor` separately renders an empty state — both guards exist.
+
+The panel body is `.readout` — an inset display surface with its own
+`--readout-bg` / `--readout-fg` / `--readout-dim` tokens, deliberately
+independent of page chrome so it stays legible in both themes. Text inside it
+should use `text-readout-dim` for secondary content, **not**
+`text-muted-foreground`, which is tuned against page chrome instead.
+
+**`whitespace-pre`, never `whitespace-nowrap`, on the padded chord lines.**
+`ChordsView` and `ChordsAndLyricsView` pad each chord with `.padEnd(5)` to build
+columns; `nowrap` collapses runs of spaces and trims the edges of an
+inline-block, which silently discarded that padding on screen for a long time
+while it kept working in `buildPreviewText` and the PDF. `CleanLyricsView` still
+uses `nowrap`, correctly — there it is holding a word and its stacked chords
+together, not aligning columns.
+
+## The section status LED
+
+`SectionCard` and `LyricsSectionCard` both take an `inArrangement` prop and
+render a `.led` that is `.led-on` when true. It answers a question the UI
+otherwise hides: a section can be written and never placed in the arrangement,
+so it never plays. `ChordBuilderEditor` derives the set once
+(`arrangedSectionIds`, memoised on `song.arrangement`) and passes it through
+`SectionList` / `LyricsList`; the cards never read the store themselves, per the
+layering rule in `../CLAUDE.md`. Keep the LED meaningful — it is the one place
+in the app that uses this affordance, and adding decorative always-on LEDs
+elsewhere would spend that signal.
 
 ## Toolbar / menu parity
 

@@ -114,7 +114,7 @@ export default function LyricLineRow({
                   setTextVal(line.text)
                 }
               }}
-              className="w-full text-base bg-transparent border-b border-foreground outline-none"
+              className="w-full text-base bg-transparent border-b border-primary outline-none"
             />
           ) : (
             <div

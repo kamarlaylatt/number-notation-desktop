@@ -43,7 +43,15 @@ from `src/globals.css`. Add new primitives by hand.
   `default | xs | sm | lg | icon | icon-xs | icon-sm | icon-lg`. Extend the
   `cva` map rather than passing one-off classes at call sites. Note that much of
   `chord-builder/` uses plain `<button>` with inline Tailwind instead of this
-  component; that's existing style, not a bug to fix wholesale.
+  component; that's existing style, not a bug to fix wholesale — those get the
+  same press physics from the `.rack-key` class in `globals.css`.
+- The filled variants carry a bevel shadow, and the shared base has
+  `active:shadow-none` next to `active:translate-y-px`: the catch-light along a
+  key's top edge vanishes as it travels, which is what sells the press. A new
+  filled variant should carry the bevel too; `ghost` and `link` deliberately
+  don't.
+- `AlertDialog`'s backdrop uses `bg-scrim`, not `bg-black/50` — a black wash is
+  nearly invisible over the graphite background.
 - `sonner.tsx` bridges the toast theme to our CSS variables via `--normal-bg`
   etc. and reads the active theme from `next-themes`. Toasts are triggered by
   `toast()` calls from the hooks layer, not from components.

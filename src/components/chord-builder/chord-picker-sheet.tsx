@@ -131,10 +131,10 @@ export default function ChordPickerSheet({
 
   return (
     <>
-      <div className="fixed inset-0 z-40 bg-black/20" onClick={onClose} />
+      <div className="fixed inset-0 z-40 bg-scrim" onClick={onClose} />
       <div
         className={cn(
-          'fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-lg z-50 bg-popover border-t rounded-t-2xl shadow-xl',
+          'fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-lg z-50 bg-popover border-t border-border rounded-t-2xl shadow-[inset_0_1px_0_0_var(--panel-bevel),0_-8px_24px_-4px_var(--panel-shadow)]',
           // duration must match PANEL_CLOSE_ANIMATION_MS
           closing
             ? 'animate-out slide-out-to-bottom duration-[180ms]'
@@ -143,13 +143,13 @@ export default function ChordPickerSheet({
       >
         {/* Handle */}
         <div className="flex justify-center pt-3 pb-1">
-          <div className="w-9 h-1 rounded-full bg-muted-foreground/25" />
+          <div className="w-9 h-1 rounded-full bg-border" />
         </div>
 
         <div className="px-5 pt-2 pb-8 space-y-4">
           {/* Title row */}
           <div className="flex items-center justify-between">
-            <span className="text-base text-muted-foreground">
+            <span className="rack-label text-xs text-muted-foreground">
               {panel.type === 'timesig'
                 ? `Bar ${panel.barIndex + 1} · Time Signature`
                 : `Bar ${panel.barIndex + 1} · Beat ${panel.beatIndex + 1}`}
@@ -159,7 +159,7 @@ export default function ChordPickerSheet({
           {/* Time signature picker */}
           {panel.type === 'timesig' && currentTimeSig && (
             <div>
-              <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2">
+              <p className="rack-label text-[0.6875rem] text-muted-foreground mb-2">
                 Time Signature
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -168,10 +168,10 @@ export default function ChordPickerSheet({
                     key={`${n}/${d}`}
                     onClick={() => onPickTimeSig([n, d])}
                     className={cn(
-                      'px-3 py-1.5 rounded border text-sm font-mono transition-colors',
+                      'rack-key px-3 py-1.5 text-sm font-chart',
                       currentTimeSig[0] === n && currentTimeSig[1] === d
-                        ? 'bg-primary text-primary-foreground border-primary'
-                        : 'bg-background hover:bg-muted border-border',
+                        ? 'bg-primary text-primary-foreground border-primary hover:bg-primary'
+                        : '',
                     )}
                   >
                     {n}/{d}
@@ -186,7 +186,7 @@ export default function ChordPickerSheet({
             <>
               {/* Quick entry: type a whole chord */}
               <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2">
+                <p className="rack-label text-[0.6875rem] text-muted-foreground mb-2">
                   Type Chord
                 </p>
                 <input
@@ -209,7 +209,7 @@ export default function ChordPickerSheet({
                   }}
                   placeholder={musicKey === 'Number' ? 'e.g. 1m7/5' : 'e.g. Am7/C'}
                   className={cn(
-                    'w-full px-3 py-1.5 rounded border text-sm font-mono bg-background focus:outline-none focus:ring-1',
+                    'rack-inset w-full px-3 py-1.5 text-sm font-chart focus:outline-none focus:ring-2',
                     chordDraftInvalid
                       ? 'border-destructive focus:ring-destructive'
                       : 'border-border focus:ring-primary',
@@ -222,7 +222,7 @@ export default function ChordPickerSheet({
 
               {/* Degree */}
               <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2">
+                <p className="rack-label text-[0.6875rem] text-muted-foreground mb-2">
                   Degree
                 </p>
                 <div className="flex gap-1.5 flex-wrap">
@@ -231,7 +231,7 @@ export default function ChordPickerSheet({
                       key={d}
                       onClick={() => onPickDegree(d)}
                       className={cn(
-                        'flex flex-col items-center min-w-[3rem] px-2 py-2 rounded border text-sm font-mono transition-colors',
+                        'rack-key flex flex-col items-center min-w-[3rem] px-2 py-2 text-sm font-chart',
                         currentChord.note === d
                           ? 'bg-primary text-primary-foreground border-primary'
                           : 'bg-background hover:bg-muted border-border',
@@ -242,7 +242,7 @@ export default function ChordPickerSheet({
                           <span className="text-sm font-sans font-medium leading-none">
                             {degreeToNoteName(d, musicKey)}
                           </span>
-                          <span className="text-[10px] font-mono leading-none mt-0.5 opacity-50">
+                          <span className="text-[10px] font-chart leading-none mt-0.5 opacity-60">
                             {d}
                           </span>
                         </>
@@ -257,7 +257,7 @@ export default function ChordPickerSheet({
               {/* Accidental */}
               {currentChord.note !== '-' && (
                 <div>
-                  <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2">
+                  <p className="rack-label text-[0.6875rem] text-muted-foreground mb-2">
                     Accidental
                   </p>
                   <div className="flex gap-1.5">
@@ -266,7 +266,7 @@ export default function ChordPickerSheet({
                         key={acc ?? 'nat'}
                         onClick={() => onPickAccidental(acc)}
                         className={cn(
-                          'px-3 py-1.5 rounded border text-sm font-mono transition-colors',
+                          'rack-key px-3 py-1.5 text-sm font-chart',
                           currentChord.accidental === acc
                             ? 'bg-primary text-primary-foreground border-primary'
                             : 'bg-background hover:bg-muted border-border',
@@ -282,7 +282,7 @@ export default function ChordPickerSheet({
               {/* Quality */}
               {currentChord.note !== '-' && (
                 <div>
-                  <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2">
+                  <p className="rack-label text-[0.6875rem] text-muted-foreground mb-2">
                     Quality
                   </p>
                   <div className="flex flex-wrap gap-1.5">
@@ -303,7 +303,7 @@ export default function ChordPickerSheet({
                   </div>
 
                   <div className="flex items-center justify-between mt-3 mb-2">
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide">
+                    <p className="rack-label text-[0.6875rem] text-muted-foreground">
                       Custom Quality
                     </p>
                     <button
@@ -338,7 +338,7 @@ export default function ChordPickerSheet({
                       }}
                       placeholder="e.g. add9#11"
                       maxLength={MAX_QUALITY_LENGTH}
-                      className="w-full px-3 py-1.5 rounded border text-sm font-mono bg-background border-border focus:outline-none focus:ring-1 focus:ring-primary"
+                      className="rack-inset w-full px-3 py-1.5 text-sm font-chart focus:outline-none focus:ring-2 focus:ring-ring/50"
                     />
                   )}
                 </div>
@@ -348,7 +348,7 @@ export default function ChordPickerSheet({
               {currentChord.note !== '-' && (
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide">
+                    <p className="rack-label text-[0.6875rem] text-muted-foreground">
                       Base
                     </p>
                     <button
@@ -377,7 +377,7 @@ export default function ChordPickerSheet({
                             key={d}
                             onClick={() => onPickBaseDegree(d)}
                             className={cn(
-                              'flex flex-col items-center min-w-[3rem] px-2 py-2 rounded border text-sm font-mono transition-colors',
+                              'rack-key flex flex-col items-center min-w-[3rem] px-2 py-2 text-sm font-chart',
                               (currentChord.baseDegree ?? '-') === d
                                 ? 'bg-primary text-primary-foreground border-primary'
                                 : 'bg-background hover:bg-muted border-border',
@@ -388,7 +388,7 @@ export default function ChordPickerSheet({
                                 <span className="text-sm font-sans font-medium leading-none">
                                   {degreeToNoteName(d, musicKey)}
                                 </span>
-                                <span className="text-[10px] font-mono leading-none mt-0.5 opacity-50">
+                                <span className="text-[10px] font-chart leading-none mt-0.5 opacity-60">
                                   {d}
                                 </span>
                               </>
@@ -406,7 +406,7 @@ export default function ChordPickerSheet({
                               key={acc ?? 'nat'}
                               onClick={() => onPickBaseAccidental(acc)}
                               className={cn(
-                                'px-3 py-1.5 rounded border text-sm font-mono transition-colors',
+                                'rack-key px-3 py-1.5 text-sm font-chart',
                                 currentChord.baseAccidental === acc
                                   ? 'bg-primary text-primary-foreground border-primary'
                                   : 'bg-background hover:bg-muted border-border',
@@ -427,7 +427,7 @@ export default function ChordPickerSheet({
           {/* Done — placed at the bottom of the sheet, within easy thumb reach */}
           <button
             onClick={onClose}
-            className="w-full py-3 rounded-lg bg-primary text-primary-foreground text-base font-medium transition-colors hover:opacity-90"
+            className="rack-key w-full py-3 bg-primary text-primary-foreground hover:bg-primary/90 text-base font-medium"
           >
             Done
           </button>

@@ -63,6 +63,7 @@
   --color-card: var(--card);
 
   /* Rack vocabulary */
+  --color-inset: var(--inset);
   --color-led: var(--led);
   --color-led-dim: var(--led-dim);
   --color-signal: var(--signal);
@@ -99,8 +100,9 @@
   --card-foreground: oklch(0.22 0.008 250);
   --popover: oklch(0.99 0.001 250);
   --popover-foreground: oklch(0.22 0.008 250);
-  /* Burnt amber — darkened from the LED so white text on it clears 4.5:1. */
-  --primary: oklch(0.58 0.155 55);
+  /* Burnt amber. Darker than the dark-mode LED so it clears 4.5:1 twice over:
+     white text sitting on it, and it sitting as chord text on --readout-bg. */
+  --primary: oklch(0.52 0.16 50);
   --primary-foreground: oklch(0.99 0.005 80);
   --secondary: oklch(0.915 0.004 250);
   --secondary-foreground: oklch(0.25 0.008 250);
@@ -112,14 +114,14 @@
   --destructive-foreground: oklch(0.99 0.005 25);
   --border: oklch(0.855 0.004 250);
   --input: oklch(0.82 0.005 250);
-  --ring: oklch(0.58 0.155 55);
+  --ring: oklch(0.52 0.16 50);
 
   /* Rack surface treatment */
   --panel-bevel: oklch(1 0 0 / 90%);
   --panel-shadow: oklch(0.40 0.01 250 / 18%);
   --engrave: oklch(1 0 0 / 90%);
   --inset: oklch(0.975 0.002 250);
-  --led: oklch(0.68 0.17 60);
+  --led: oklch(0.60 0.17 52);
   --led-dim: oklch(0.84 0.006 250);
   --signal: oklch(0.62 0.16 150);
   --scrim: oklch(0.35 0.01 250 / 40%);
@@ -127,9 +129,9 @@
      pretend dark screen, so light mode stays genuinely readable. */
   --readout-bg: oklch(0.925 0.008 85);
   --readout-fg: oklch(0.25 0.02 80);
-  --readout-dim: oklch(0.55 0.012 250);
+  --readout-dim: oklch(0.48 0.012 250);
 
-  --chart-1: oklch(0.58 0.155 55);
+  --chart-1: oklch(0.52 0.16 50);
   --chart-2: oklch(0.50 0.010 250);
   --chart-3: oklch(0.62 0.16 150);
   --chart-4: oklch(0.40 0.010 250);
@@ -138,12 +140,12 @@
 
   --sidebar: oklch(0.925 0.003 250);
   --sidebar-foreground: oklch(0.22 0.008 250);
-  --sidebar-primary: oklch(0.58 0.155 55);
+  --sidebar-primary: oklch(0.52 0.16 50);
   --sidebar-primary-foreground: oklch(0.99 0.005 80);
   --sidebar-accent: oklch(0.90 0.004 250);
   --sidebar-accent-foreground: oklch(0.22 0.008 250);
   --sidebar-border: oklch(0.855 0.004 250);
-  --sidebar-ring: oklch(0.58 0.155 55);
+  --sidebar-ring: oklch(0.52 0.16 50);
 
   /* SiteHeader (h-14) + the 2-row sticky EditorToolbar as it renders in the
      split layout (title/actions row + key/time/style row — the tab-bar row
@@ -189,7 +191,7 @@
   --scrim: oklch(0.10 0.008 255 / 70%);
   --readout-bg: oklch(0.135 0.008 250);
   --readout-fg: oklch(0.90 0.02 80);
-  --readout-dim: oklch(0.50 0.012 250);
+  --readout-dim: oklch(0.60 0.012 250);
 
   --chart-1: oklch(0.79 0.16 66);
   --chart-2: oklch(0.645 0.010 250);

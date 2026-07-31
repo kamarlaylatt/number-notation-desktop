@@ -46,6 +46,19 @@ renders differently per theme.
   `src/styles/shadcn-tailwind.css`. Use semantic tokens (`bg-card`,
   `text-muted-foreground`, `border-border`) rather than raw palette colours, so
   dark mode works via the `.dark` class variant.
+- The visual language is **"Studio Rack"** — the UI is dressed as pro-audio
+  hardware (graphite panels and amber LEDs in dark, brushed aluminium in light).
+  Its shared surfaces are `@layer components` classes in `globals.css`:
+  `.rack-panel` (a bevelled faceplate), `.rack-brushed` (header texture),
+  `.rack-label` (condensed uppercase silkscreen, uses `--font-display`),
+  `.rack-key` (a pressable key), `.rack-inset` (a recessed well for inputs and
+  selects), `.rack-segment` (segmented toggle), `.led`/`.led-on`, and `.readout`.
+  Compose those rather than hand-rolling a bevel; they're the same
+  single-source-of-truth idea as `EDITOR_SHELL`.
+- Three font roles: `font-sans` (Geist, UI), `font-display` (Archivo, panel
+  labels — always via `.rack-label`), and `font-chart` (JetBrains Mono, chord
+  degrees and the readout). `font-mono` is Geist Mono, kept for utility text like
+  file paths. Don't use `font-mono` for chord content.
 - There are no component tests (Vitest is configured for `src/**/*.test.ts` in a
   `node` environment only). Logic that deserves a test belongs in `src/lib/`.
 - `EDITOR_SHELL` (`@/lib/constants`) is the one column-width class string —

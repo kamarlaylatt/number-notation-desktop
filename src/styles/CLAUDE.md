@@ -30,6 +30,23 @@ reaching for a config file that doesn't exist.
 `globals.css` declares `@custom-variant dark (&:is(.dark *))`, and `next-themes`
 (wired in `theme-provider.tsx`, toggled from `theme-toggle.tsx`) is what applies
 the `.dark` class to the root element. Anything styled in this file that should
-differ in dark mode needs a `.dark &` (or `dark:` utility) rule — there's no
-`prefers-color-scheme` fallback wired up beyond what `next-themes`'
-`defaultTheme="system"` resolves at runtime.
+differ in dark mode needs a `.dark &` (or `dark:` utility) rule.
+
+The one `prefers-color-scheme` rule in the project lives in `index.html`'s inline
+`<style>`, and it only paints the boot background. `next-themes` can't help there
+— its class lands after the bundle executes, so without that rule the window
+shows white for the first frame. If you change `--background` in `globals.css`,
+update the sRGB literals in `index.html`, `src-tauri/tauri.conf.json`
+(`backgroundColor`), and `src-tauri/gen/android/.../values/colors.xml` to match.
+
+## The rack vocabulary lives in `globals.css`, not here
+
+The redesign's shared surface treatments — `.rack-panel`, `.rack-brushed`,
+`.rack-label`, `.rack-key`, `.rack-inset`, `.rack-segment`, `.led`/`.led-on`,
+`.readout`, `.cn-toast` — are in `globals.css`'s `@layer components` block,
+alongside the tokens they read. Reach for those instead of re-deriving a bevel or
+an engraved label at a call site.
+
+Ordering matters when composing them with utilities: Tailwind sorts `utilities`
+after `components`, so `bg-primary` at a call site beats `.rack-key`'s own
+background without needing `!important`. Several call sites rely on this.
