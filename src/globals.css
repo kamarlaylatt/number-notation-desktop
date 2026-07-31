@@ -4,12 +4,33 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* ---------------------------------------------------------------------------
+   "Studio Rack" — the app is dressed as a piece of pro-audio hardware.
+   Dark is the primary look ("blackface"): graphite rails, lighter panel
+   faceplates bolted onto them, machined bevels, amber LED accent. Light mode is
+   the "silverface" variant — brushed aluminium with the amber darkened enough
+   to carry white text.
+
+   Everything below is semantic. Components use `bg-card` / `border-border` /
+   `text-muted-foreground`, never raw colours, so both themes come from this file
+   alone. The rack-specific surface treatments (bevels, engraving, LEDs, the
+   readout) live in the `@layer components` block at the bottom rather than as
+   long class strings repeated at call sites.
+--------------------------------------------------------------------------- */
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+
   --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
+  --font-mono: var(--font-mono);
+  /* Archivo, condensed + uppercase: silkscreened panel labels. */
+  --font-display: var(--font-display);
+  /* JetBrains Mono: the chord readout. This app's content *is* digits 1-7, so
+     they get a face with unambiguous tall lining figures. */
+  --font-chart: var(--font-chart);
+  --font-heading: var(--font-display);
+
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -27,6 +48,7 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -39,6 +61,16 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+
+  /* Rack vocabulary */
+  --color-led: var(--led);
+  --color-led-dim: var(--led-dim);
+  --color-signal: var(--signal);
+  --color-scrim: var(--scrim);
+  --color-readout: var(--readout-bg);
+  --color-readout-foreground: var(--readout-fg);
+  --color-readout-dim: var(--readout-dim);
+
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -48,43 +80,70 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* --- Light: "silverface" ------------------------------------------------- */
 :root {
+  /* Declares to the OS that native <select> popups and scrollbars should be
+     rendered light. Without this pair the app's own chrome themes correctly but
+     the OS-drawn dropdowns stay light in dark mode. */
+  color-scheme: light;
+
   /* Fonts (bundled locally via @fontsource-variable, imported in main.tsx) */
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-geist-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, monospace;
+  --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, monospace;
+  --font-display: "Archivo Variable", var(--font-sans);
+  --font-chart: "JetBrains Mono Variable", var(--font-mono);
 
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.52 0.21 280);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.52 0.21 280);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --background: oklch(0.955 0.003 250);
+  --foreground: oklch(0.22 0.008 250);
+  --card: oklch(0.985 0.002 250);
+  --card-foreground: oklch(0.22 0.008 250);
+  --popover: oklch(0.99 0.001 250);
+  --popover-foreground: oklch(0.22 0.008 250);
+  /* Burnt amber — darkened from the LED so white text on it clears 4.5:1. */
+  --primary: oklch(0.58 0.155 55);
+  --primary-foreground: oklch(0.99 0.005 80);
+  --secondary: oklch(0.915 0.004 250);
+  --secondary-foreground: oklch(0.25 0.008 250);
+  --muted: oklch(0.925 0.003 250);
+  --muted-foreground: oklch(0.50 0.010 250);
+  --accent: oklch(0.90 0.004 250);
+  --accent-foreground: oklch(0.22 0.008 250);
+  --destructive: oklch(0.55 0.21 25);
+  --destructive-foreground: oklch(0.99 0.005 25);
+  --border: oklch(0.855 0.004 250);
+  --input: oklch(0.82 0.005 250);
+  --ring: oklch(0.58 0.155 55);
+
+  /* Rack surface treatment */
+  --panel-bevel: oklch(1 0 0 / 90%);
+  --panel-shadow: oklch(0.40 0.01 250 / 18%);
+  --engrave: oklch(1 0 0 / 90%);
+  --inset: oklch(0.975 0.002 250);
+  --led: oklch(0.68 0.17 60);
+  --led-dim: oklch(0.84 0.006 250);
+  --signal: oklch(0.62 0.16 150);
+  --scrim: oklch(0.35 0.01 250 / 40%);
+  /* A silverface amp still has a display — warm recessed LCD rather than a
+     pretend dark screen, so light mode stays genuinely readable. */
+  --readout-bg: oklch(0.925 0.008 85);
+  --readout-fg: oklch(0.25 0.02 80);
+  --readout-dim: oklch(0.55 0.012 250);
+
+  --chart-1: oklch(0.58 0.155 55);
+  --chart-2: oklch(0.50 0.010 250);
+  --chart-3: oklch(0.62 0.16 150);
+  --chart-4: oklch(0.40 0.010 250);
+  --chart-5: oklch(0.30 0.010 250);
+  --radius: 0.375rem;
+
+  --sidebar: oklch(0.925 0.003 250);
+  --sidebar-foreground: oklch(0.22 0.008 250);
+  --sidebar-primary: oklch(0.58 0.155 55);
+  --sidebar-primary-foreground: oklch(0.99 0.005 80);
+  --sidebar-accent: oklch(0.90 0.004 250);
+  --sidebar-accent-foreground: oklch(0.22 0.008 250);
+  --sidebar-border: oklch(0.855 0.004 250);
+  --sidebar-ring: oklch(0.58 0.155 55);
 
   /* SiteHeader (h-14) + the 2-row sticky EditorToolbar as it renders in the
      split layout (title/actions row + key/time/style row — the tab-bar row
@@ -95,38 +154,57 @@
   --editor-chrome-h: 8.75rem;
 }
 
+/* --- Dark: "blackface" (the primary look) -------------------------------- */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.72 0.17 280);
-  --primary-foreground: oklch(0.16 0.02 280);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.72 0.17 280);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  color-scheme: dark;
+
+  --background: oklch(0.185 0.007 255);
+  --foreground: oklch(0.925 0.003 250);
+  --card: oklch(0.245 0.008 250);
+  --card-foreground: oklch(0.925 0.003 250);
+  --popover: oklch(0.255 0.008 250);
+  --popover-foreground: oklch(0.925 0.003 250);
+  --primary: oklch(0.79 0.16 66);
+  --primary-foreground: oklch(0.20 0.03 66);
+  --secondary: oklch(0.30 0.009 250);
+  --secondary-foreground: oklch(0.90 0.003 250);
+  --muted: oklch(0.285 0.009 250);
+  --muted-foreground: oklch(0.645 0.010 250);
+  --accent: oklch(0.32 0.010 250);
+  --accent-foreground: oklch(0.94 0.003 250);
+  --destructive: oklch(0.66 0.20 25);
+  --destructive-foreground: oklch(0.16 0.03 25);
+  --border: oklch(0.33 0.009 250);
+  --input: oklch(0.36 0.010 250);
+  --ring: oklch(0.79 0.16 66);
+
+  /* Rack surface treatment */
+  --panel-bevel: oklch(1 0 0 / 7%);
+  --panel-shadow: oklch(0 0 0 / 45%);
+  --engrave: oklch(0 0 0 / 55%);
+  --inset: oklch(0.155 0.006 255);
+  --led: oklch(0.79 0.16 66);
+  --led-dim: oklch(0.33 0.012 250);
+  --signal: oklch(0.82 0.19 150);
+  --scrim: oklch(0.10 0.008 255 / 70%);
+  --readout-bg: oklch(0.135 0.008 250);
+  --readout-fg: oklch(0.90 0.02 80);
+  --readout-dim: oklch(0.50 0.012 250);
+
+  --chart-1: oklch(0.79 0.16 66);
+  --chart-2: oklch(0.645 0.010 250);
+  --chart-3: oklch(0.82 0.19 150);
+  --chart-4: oklch(0.45 0.010 250);
+  --chart-5: oklch(0.33 0.009 250);
+
+  --sidebar: oklch(0.245 0.008 250);
+  --sidebar-foreground: oklch(0.925 0.003 250);
+  --sidebar-primary: oklch(0.79 0.16 66);
+  --sidebar-primary-foreground: oklch(0.20 0.03 66);
+  --sidebar-accent: oklch(0.32 0.010 250);
+  --sidebar-accent-foreground: oklch(0.94 0.003 250);
+  --sidebar-border: oklch(0.33 0.009 250);
+  --sidebar-ring: oklch(0.79 0.16 66);
 }
 
 @layer base {
@@ -143,7 +221,122 @@
   [role="button"]:not(:disabled) {
     cursor: pointer;
   }
-  button:not(:disabled), [role="button"]:not(:disabled) {
-    cursor: pointer;
+}
+
+/* ---------------------------------------------------------------------------
+   Rack surface vocabulary.
+
+   These are the redesign's shared building blocks. Reach for them instead of
+   re-deriving a bevel or an engraved label at a call site — they're the same
+   single-source-of-truth idea as EDITOR_SHELL in lib/constants.ts.
+--------------------------------------------------------------------------- */
+@layer components {
+  /* A rack unit's faceplate: panel fill, machined edge, catch-light along the
+     top and a shadow underneath, so panels read as bolted onto the rails
+     rather than drawn on them. */
+  .rack-panel {
+    background-color: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow:
+      inset 0 1px 0 0 var(--panel-bevel),
+      0 1px 2px 0 var(--panel-shadow);
+  }
+
+  /* Brushed-metal faceplate for the header only. One texture, one place. */
+  .rack-brushed {
+    background-image: linear-gradient(
+      180deg,
+      var(--panel-bevel) 0%,
+      transparent 3px,
+      transparent calc(100% - 1px),
+      var(--panel-shadow) 100%
+    );
+  }
+
+  /* Silkscreened panel label: condensed, uppercase, tracked, lightly engraved. */
+  .rack-label {
+    font-family: var(--font-display);
+    font-stretch: 82%;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    text-shadow: 0 1px 0 var(--engrave);
+  }
+
+  /* Recessed well for an input or a select — the inverse bevel of .rack-panel. */
+  .rack-inset {
+    background-color: var(--inset);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    box-shadow: inset 0 1px 2px 0 var(--panel-shadow);
+  }
+
+  /* Status LED. `.led` on its own is the unlit state; add `.led-on` to light it.
+     Used on section cards, where lit means "this section is in the
+     arrangement" — see components/chord-builder/CLAUDE.md. */
+  .led {
+    display: inline-block;
+    width: 0.4375rem;
+    height: 0.4375rem;
+    flex: none;
+    border-radius: 9999px;
+    background-color: var(--led-dim);
+    box-shadow: inset 0 0 0 1px var(--panel-shadow);
+    transition:
+      background-color 200ms ease-out,
+      box-shadow 200ms ease-out;
+  }
+  .led-on {
+    background-color: var(--led);
+    box-shadow: 0 0 6px -1px var(--led);
+  }
+
+  /* The instrument display. Deliberately keeps its own contrast relationship,
+     independent of page chrome, via the --readout-* tokens. */
+  .readout {
+    background-color: var(--readout-bg);
+    color: var(--readout-fg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: inset 0 1px 3px 0 var(--panel-shadow);
+  }
+
+  /* sonner's toast root — referenced by `toastOptions.classNames.toast`
+     in ui/sonner.tsx, which pointed at nothing until now. */
+  .cn-toast {
+    box-shadow:
+      inset 0 1px 0 0 var(--panel-bevel),
+      0 4px 12px -2px var(--panel-shadow);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .led {
+    transition: none;
+  }
+}
+
+/* The app is graphite; paper is not. Ctrl-P on the preview should produce
+   something readable. (PDF export is the real path — see lib/pdf-export.ts.) */
+@media print {
+  :root,
+  .dark {
+    --background: white;
+    --foreground: black;
+    --card: white;
+    --card-foreground: black;
+    --muted-foreground: oklch(0.45 0 0);
+    --border: oklch(0.8 0 0);
+    --readout-bg: white;
+    --readout-fg: black;
+    --readout-dim: oklch(0.45 0 0);
+    --panel-bevel: transparent;
+    --panel-shadow: transparent;
+    --engrave: transparent;
+  }
+  .rack-panel,
+  .readout {
+    box-shadow: none;
   }
 }
