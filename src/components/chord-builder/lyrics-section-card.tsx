@@ -20,10 +20,12 @@ interface Props {
   musicKey: string
   collapsed: boolean
   onToggleCollapsed: () => void
+  /** Mirrors SectionCard's prop of the same name — see there for why. */
+  inArrangement: boolean
   actions: SectionActions
 }
 
-export default function LyricsSectionCard({ section, musicKey, collapsed, onToggleCollapsed, actions }: Props) {
+export default function LyricsSectionCard({ section, musicKey, collapsed, onToggleCollapsed, inArrangement, actions }: Props) {
   const [editing, setEditing] = useState(false)
   const [nameVal, setNameVal] = useState(section.name)
 
@@ -63,8 +65,8 @@ export default function LyricsSectionCard({ section, musicKey, collapsed, onTogg
   }
 
   return (
-    <div ref={setNodeRef} style={dragStyle} className="border rounded-lg overflow-visible bg-card">
-      <div className={cn("flex items-center gap-2 px-4 py-2 bg-muted/30", !collapsed && "border-b")}>
+    <div ref={setNodeRef} style={dragStyle} className="rack-panel overflow-visible">
+      <div className={cn("flex items-center gap-2 px-4 py-2 bg-muted/40", !collapsed && "border-b")}>
         <button
           {...attributes}
           {...listeners}
@@ -104,11 +106,21 @@ export default function LyricsSectionCard({ section, musicKey, collapsed, onTogg
                 setNameVal(section.name)
               }
             }}
-            className="text-base font-semibold bg-transparent border-b border-foreground outline-none w-40"
+            className="rack-label text-base bg-transparent border-b border-primary outline-none w-40"
           />
         ) : (
           <div className="flex items-center gap-1.5 min-w-0">
-            <span className="text-base font-semibold truncate">{section.name}</span>
+            <span
+              className={cn('led', inArrangement && 'led-on')}
+              role="img"
+              aria-label={inArrangement ? 'In the arrangement' : 'Not in the arrangement'}
+              title={
+                inArrangement
+                  ? 'In the arrangement'
+                  : 'Not in the arrangement — add it above to play this section'
+              }
+            />
+            <span className="rack-label text-base truncate">{section.name}</span>
             <button
               onClick={startEditing}
               className="text-muted-foreground hover:text-foreground transition-colors shrink-0"

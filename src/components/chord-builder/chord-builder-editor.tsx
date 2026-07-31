@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { useEditorStore } from "@/store/editor-store";
 import { useSongActions } from "@/hooks/use-song-actions";
@@ -39,6 +39,14 @@ export function ChordBuilderEditor() {
 
   const song = useSongActions();
   const fileIo = useSongFileIo();
+
+  // Which sections are actually played. Feeds the status LED on each section
+  // card, so a section that was written but never placed reads as unlit rather
+  // than silently looking finished.
+  const arrangedSectionIds = useMemo(
+    () => new Set(song.arrangement),
+    [song.arrangement]
+  );
   const guard = useUnsavedChangesGuard({ isDirty: fileIo.isDirty, save: fileIo.saveSong });
   const formatPrompt = useExportFormatPrompt();
   const recentSongs = useRecentSongs(fileIo, recentSongsOpen);
@@ -147,22 +155,18 @@ export function ChordBuilderEditor() {
             />
 
             {(isSplit || tab === "edit") && (
-              <div className="flex rounded-md border border-border overflow-hidden text-xs">
+              <div className="rack-segment text-xs">
                 <button
                   onClick={() => setStructureTab("edit")}
-                  className={cn(
-                    "flex-1 py-1.5 transition-colors",
-                    structureTab === "edit" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
-                  )}
+                  aria-pressed={structureTab === "edit"}
+                  className="py-1.5"
                 >
                   Chord
                 </button>
                 <button
                   onClick={() => setStructureTab("lyrics")}
-                  className={cn(
-                    "flex-1 py-1.5 transition-colors",
-                    structureTab === "lyrics" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
-                  )}
+                  aria-pressed={structureTab === "lyrics"}
+                  className="py-1.5"
                 >
                   Lyrics
                 </button>
@@ -173,6 +177,7 @@ export function ChordBuilderEditor() {
               <SectionList
                 sections={song.sections}
                 musicKey={song.key}
+                arrangedSectionIds={arrangedSectionIds}
                 onAddSection={song.addSection}
                 onDuplicateSection={song.duplicateSection}
                 onReorderSections={song.reorderSections}
@@ -184,6 +189,7 @@ export function ChordBuilderEditor() {
               <LyricsList
                 sections={song.sections}
                 musicKey={song.key}
+                arrangedSectionIds={arrangedSectionIds}
                 actions={song.sectionActions}
                 onAddSection={song.addSection}
                 onReorderSections={song.reorderSections}

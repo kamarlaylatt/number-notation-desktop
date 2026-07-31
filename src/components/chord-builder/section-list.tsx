@@ -16,6 +16,8 @@ import SectionCard from "@/components/chord-builder/section-card";
 interface Props {
   sections: Section[];
   musicKey: string;
+  /** Section ids present in the arrangement — drives each card's status LED. */
+  arrangedSectionIds: Set<number>;
   onAddSection: () => void;
   onDuplicateSection: (id: number) => void;
   onReorderSections: (fromId: number, toId: number) => void;
@@ -26,6 +28,7 @@ interface Props {
 export default function SectionList({
   sections,
   musicKey,
+  arrangedSectionIds,
   onAddSection,
   onDuplicateSection,
   onReorderSections,
@@ -57,7 +60,7 @@ export default function SectionList({
         <p className="text-muted-foreground">No sections yet.</p>
         <button
           onClick={onAddSection}
-          className="text-sm px-4 py-2 rounded-md border border-border hover:bg-muted transition-colors"
+          className="rack-key text-sm px-4 py-2"
         >
           + Add first section
         </button>
@@ -70,13 +73,13 @@ export default function SectionList({
       <div className="flex items-center justify-end gap-1.5">
         <button
           onClick={() => setCollapsedSections(new Set())}
-          className="text-xs px-2 py-1 rounded-md border border-border hover:bg-muted transition-colors text-muted-foreground"
+          className="rack-key text-xs px-2 py-1 text-muted-foreground"
         >
           Expand all
         </button>
         <button
           onClick={() => setCollapsedSections(new Set(sections.map((s) => s.id)))}
-          className="text-xs px-2 py-1 rounded-md border border-border hover:bg-muted transition-colors text-muted-foreground"
+          className="rack-key text-xs px-2 py-1 text-muted-foreground"
         >
           Collapse all
         </button>
@@ -94,6 +97,7 @@ export default function SectionList({
                 musicKey={musicKey}
                 collapsed={collapsedSections.has(section.id)}
                 onToggleCollapsed={() => toggleCollapsed(section.id)}
+                inArrangement={arrangedSectionIds.has(section.id)}
                 actions={actions}
               />
             ))}
@@ -103,7 +107,7 @@ export default function SectionList({
       <div className="flex items-center gap-2">
         <button
           onClick={onAddSection}
-          className="flex-1 text-sm px-4 py-2 rounded-md border border-dashed border-border hover:bg-muted transition-colors text-muted-foreground"
+          className="flex-1 text-sm px-4 py-2 rounded-md border border-dashed border-border hover:border-primary/60 hover:text-foreground transition-colors text-muted-foreground"
         >
           + Add section
         </button>
@@ -114,7 +118,7 @@ export default function SectionList({
             if (value) onDuplicateSection(Number(value));
             e.target.value = "";
           }}
-          className="text-sm px-2 py-2 rounded-md border border-dashed border-border hover:bg-muted transition-colors text-muted-foreground bg-transparent max-w-[9rem]"
+          className="text-sm px-2 py-2 rounded-md border border-dashed border-border hover:border-primary/60 hover:text-foreground transition-colors text-muted-foreground bg-transparent max-w-[9rem]"
         >
           <option value="" disabled>
             Duplicate section

@@ -7,7 +7,6 @@ import {
   renderCleanLyricLine,
   renderLyricsOnly,
 } from '@/lib/music'
-import { cn } from '@/lib/utils'
 
 export type { PreviewMode }
 
@@ -22,22 +21,22 @@ export default function PreviewPanel({ structure, mode, onModeChange }: Props) {
 
   return (
     <div className="space-y-3">
-      <div className="flex rounded-md border border-border overflow-hidden text-xs">
+      <div className="rack-segment text-xs">
         {PREVIEW_MODES.map((m) => (
           <button
             key={m.value}
             onClick={() => onModeChange(m.value)}
-            className={cn(
-              'flex-1 py-1.5 transition-colors',
-              mode === m.value ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'
-            )}
+            aria-pressed={mode === m.value}
+            className="py-1.5"
           >
             {m.label}
           </button>
         ))}
       </div>
 
-      <div className="overflow-x-auto">
+      {/* The instrument display. `.readout` keeps its own contrast relationship
+          rather than inheriting page chrome — see the --readout-* tokens. */}
+      <div className="readout overflow-x-auto px-4 py-3.5">
         {mode === 'chords' && <ChordsView structure={structure} />}
         {mode === 'cl' && <ChordsAndLyricsView structure={structure} />}
         {mode === 'clean' && <CleanLyricsView structure={structure} />}
@@ -58,11 +57,16 @@ function ChordsView({ structure }: { structure: MusicStructure }) {
 
     return (
       <div key={arrIndex} className="space-y-0.5">
-        <p className="text-sm text-muted-foreground">{section.name}</p>
-        <p className="font-mono text-base tracking-wide">
+        <p className="rack-label text-[0.6875rem] text-readout-dim">{section.name}</p>
+        {/* `whitespace-pre`, not `nowrap`: nowrap collapses runs of spaces, which
+            silently discarded the padEnd(5) column padding applied above. The
+            bar rules are dimmed so the degrees carry the line. */}
+        <p className="font-chart text-base tracking-wide">
           {barParts.map((bar, i) => (
-            <span key={i} className="inline-block whitespace-nowrap">
-              {i === 0 ? '|| ' : ''}{bar}{i < barParts.length - 1 ? ' | ' : ' ||'}
+            <span key={i} className="inline-block whitespace-pre">
+              {i === 0 && <span className="text-readout-dim">{'|| '}</span>}
+              {bar}
+              <span className="text-readout-dim">{i < barParts.length - 1 ? ' | ' : ' ||'}</span>
             </span>
           ))}
         </p>
@@ -80,17 +84,18 @@ function ChordsAndLyricsView({ structure }: { structure: MusicStructure }) {
     <div className="space-y-4">
       {sections.map((section, arrIndex) => (
         <div key={arrIndex} className="space-y-2">
-          <p className="text-sm text-muted-foreground">{section.name}</p>
+          <p className="rack-label text-[0.6875rem] text-readout-dim">{section.name}</p>
           {section.lyricLines.map((line, i) => (
             <div key={i} className="space-y-0.5">
               {line.linked && (
-                <p className="font-mono text-sm text-primary font-medium tracking-wide">
+                <p className="font-chart text-sm text-primary font-medium tracking-wide whitespace-pre">
                   {line.chords
                     .map((bar) => bar.map((c) => c.padEnd(5)).join(' '))
                     .join(' | ') + ' |'}
                 </p>
               )}
-              <p className="font-mono text-base">{line.text}</p>
+              {/* Same face as the chord line above it — the alignment is the point. */}
+              <p className="font-chart text-base">{line.text}</p>
             </div>
           ))}
         </div>
@@ -106,13 +111,15 @@ function CleanLyricsView({ structure }: { structure: MusicStructure }) {
     <div className="space-y-4">
       {sections.map((section, arrIndex) => (
         <div key={arrIndex} className="space-y-2">
-          <p className="text-sm text-muted-foreground">{section.name}</p>
+          <p className="rack-label text-[0.6875rem] text-readout-dim">{section.name}</p>
           {section.lyricLines.map((_line, i) => {
             const source = getSectionLyricLine(structure, section.sectionId, i)
             if (!source) return null
             const clean = renderCleanLyricLine(source, section.bars)
             return (
-              <p key={i} className="font-mono text-base whitespace-nowrap">
+              // `nowrap` here keeps a word and its stacked chords together; it
+              // is not doing column padding, so it stays.
+              <p key={i} className="font-chart text-base whitespace-nowrap">
                 {clean.words.map((w, wi) => (
                   <span key={wi} className="inline-flex flex-col items-start mr-2 align-top">
                     <span className="text-sm text-primary font-semibold leading-none h-4">
@@ -144,7 +151,7 @@ function LyricsOnlyView({ structure }: { structure: MusicStructure }) {
     <div className="space-y-4">
       {sections.map((section, i) => (
         <div key={i} className="space-y-1">
-          <p className="text-sm text-muted-foreground">{section.sectionName}</p>
+          <p className="rack-label text-[0.6875rem] text-readout-dim">{section.sectionName}</p>
           {section.lines.map((line, li) => (
             <p key={li} className="text-base">{line}</p>
           ))}

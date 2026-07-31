@@ -54,10 +54,12 @@ function ArrangementPill({
       {...listeners}
       onClick={() => onRemove(index)}
       title="Drag to reorder · Click to remove"
-      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-sm font-medium bg-secondary text-secondary-foreground hover:bg-destructive hover:text-destructive-foreground transition-colors cursor-grab active:cursor-grabbing"
+      className="rack-key inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-medium hover:bg-destructive hover:text-destructive-foreground cursor-grab active:cursor-grabbing"
     >
       {section?.name ?? `#${sectionId}`}
-      <span className="opacity-50 text-xs">×</span>
+      {/* Opacity rather than a colour token: this glyph has to follow the
+          pill's text colour as it flips to destructive on hover. */}
+      <span className="text-xs opacity-60">×</span>
     </button>
   )
 }
@@ -74,10 +76,10 @@ export default function ArrangementStrip({ arrangement, sections, sectionById, o
   }
 
   return (
-    <div className="border rounded-lg overflow-visible">
+    <div className="rack-panel overflow-visible">
       <div className="flex flex-col gap-1.5 px-4 py-3">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-sm font-medium text-muted-foreground uppercase tracking-wide">
+          <span className="rack-label text-xs text-muted-foreground">
             Arrangement
           </span>
           {sections.length > 0 && (
@@ -88,7 +90,7 @@ export default function ArrangementStrip({ arrangement, sections, sectionById, o
                 if (sectionId) onAdd(sectionId)
                 e.target.value = ''
               }}
-              className="text-sm border border-input rounded-md px-2 py-1 bg-background max-w-[10rem]"
+              className="rack-inset text-sm px-2 py-1 max-w-[10rem]"
             >
               <option value="" disabled>
                 + Add section

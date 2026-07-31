@@ -23,7 +23,7 @@ function DropdownMenuPortal({
       >
         <MenuPrimitive.Popup
           className={cn(
-            "min-w-[10rem] rounded-md border border-border bg-popover text-popover-foreground p-1 shadow-lg outline-none",
+            "rack-panel min-w-[10rem] bg-popover text-popover-foreground p-1 shadow-lg outline-none",
             "origin-[var(--transform-origin)] transition-[scale,opacity] duration-100 ease-out",
             "data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[ending-style]:scale-95 data-[ending-style]:opacity-0",
             className

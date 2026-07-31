@@ -1,18 +1,33 @@
-import { MusicIcon } from "lucide-react";
-
 import { ThemeToggle } from "@/components/theme-toggle";
 import { EDITOR_SHELL } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
+/** The app mark, matching public/icon.svg: a jianpu "1" — the numeral plus the
+ *  underline that halves its duration in number notation. Inlined rather than
+ *  loaded from the icon file so it inherits `currentColor` and stays crisp at
+ *  header size. */
+function AppMark() {
+  return (
+    <svg viewBox="0 0 148 284" className="h-4 w-auto fill-current" aria-hidden="true">
+      <polygon points="86,8 86,68 32,102 8,58" />
+      <rect x="86" y="8" width="54" height="200" rx="6" />
+      <rect x="8" y="248" width="132" height="28" rx="10" />
+    </svg>
+  );
+}
+
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b bg-background/80 pt-[env(safe-area-inset-top)] backdrop-blur-sm">
+    // The rack's top faceplate. `h-14` is load-bearing — EditorToolbar hardcodes
+    // `sticky top-14` beneath it and `--editor-chrome-h` is measured from the
+    // pair. See src/components/CLAUDE.md.
+    <header className="rack-brushed sticky top-0 z-40 border-b bg-card/95 pt-[env(safe-area-inset-top)] backdrop-blur-sm">
       <div className={cn(EDITOR_SHELL, "flex h-14 items-center justify-between")}>
-        <div className="flex items-center gap-2 font-heading font-semibold">
-          <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <MusicIcon className="size-4" />
+        <div className="flex items-center gap-2.5">
+          <span className="rack-inset flex size-7 items-center justify-center text-primary">
+            <AppMark />
           </span>
-          <span>Simple Notation</span>
+          <span className="rack-label text-[0.9375rem]">Simple Notation</span>
         </div>
 
         <nav className="flex items-center gap-1.5">

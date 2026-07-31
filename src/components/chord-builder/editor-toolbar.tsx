@@ -81,7 +81,10 @@ export default function EditorToolbar({
   showTabBar,
 }: Props) {
   return (
-    <div className="sticky top-14 z-30 border-b bg-background">
+    // Continues the header's faceplate rather than sitting on the rails — the
+    // two together read as one piece of chrome. `top-14` tracks SiteHeader's
+    // `h-14`; keep them in step (src/components/CLAUDE.md).
+    <div className="sticky top-14 z-30 border-b bg-card/95 backdrop-blur-sm">
       <div className={cn(EDITOR_SHELL, "py-2 space-y-1.5")}>
         {/* Row 1: title + actions */}
         <div className="flex items-center gap-2">
@@ -90,13 +93,13 @@ export default function EditorToolbar({
             value={title}
             onChange={(e) => onTitleChange(e.target.value)}
             placeholder="Untitled song"
-            className="flex-1 min-w-0 bg-transparent text-base font-semibold placeholder:text-muted-foreground outline-none"
+            className="flex-1 min-w-0 bg-transparent font-display text-base font-semibold tracking-tight placeholder:font-normal placeholder:text-muted-foreground outline-none"
           />
           {isTauri() && (
             <button
               onClick={onSave}
               title="Save"
-              className="text-sm p-1.5 rounded-md border border-border hover:bg-muted transition-colors shrink-0"
+              className="rack-key text-sm p-1.5 shrink-0"
             >
               <SaveIcon className="size-3.5" />
             </button>
@@ -104,7 +107,7 @@ export default function EditorToolbar({
           <DropdownMenu>
             <DropdownMenuTrigger
               title="Menu"
-              className="text-sm p-1.5 rounded-md border border-border hover:bg-muted transition-colors shrink-0"
+              className="rack-key text-sm p-1.5 shrink-0"
             >
               <EllipsisVertical className="size-3.5" />
             </DropdownMenuTrigger>
@@ -148,10 +151,10 @@ export default function EditorToolbar({
         {/* Row 2: key + time selectors */}
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <div className="flex items-center gap-1">
-            <span className="text-muted-foreground mr-0.5">Key</span>
+            <span className="rack-label mr-0.5 text-[0.6875rem] text-muted-foreground">Key</span>
             <button
               onClick={() => onTranspose(-1)}
-              className="w-6 h-6 flex items-center justify-center rounded border border-border hover:bg-muted transition-colors font-mono leading-none"
+              className="rack-key w-6 h-6 flex items-center justify-center font-chart leading-none"
               title="Transpose down"
             >
               −
@@ -159,7 +162,7 @@ export default function EditorToolbar({
             <select
               value={musicKey}
               onChange={(e) => onKeyChange(e.target.value)}
-              className="border border-input rounded-md px-2 py-1 bg-background text-sm"
+              className="rack-inset px-2 py-1 font-chart text-sm"
             >
               {KEY_OPTIONS.map((k) => (
                 <option key={k} value={k}>{k}</option>
@@ -167,7 +170,7 @@ export default function EditorToolbar({
             </select>
             <button
               onClick={() => onTranspose(1)}
-              className="w-6 h-6 flex items-center justify-center rounded border border-border hover:bg-muted transition-colors font-mono leading-none"
+              className="rack-key w-6 h-6 flex items-center justify-center font-chart leading-none"
               title="Transpose up"
             >
               +
@@ -176,14 +179,14 @@ export default function EditorToolbar({
 
           {structureTab === "edit" && (
             <div className="flex items-center gap-1.5">
-              <span className="text-muted-foreground">Time</span>
+              <span className="rack-label text-[0.6875rem] text-muted-foreground">Time</span>
               <select
                 value={`${defaultTimeSig[0]}/${defaultTimeSig[1]}`}
                 onChange={(e) => {
                   const [n, d] = e.target.value.split("/").map(Number);
                   onDefaultTimeSigChange([n, d] as [number, number]);
                 }}
-                className="border border-input rounded-md px-2 py-1 bg-background text-sm"
+                className="rack-inset px-2 py-1 font-chart text-sm"
               >
                 {TIME_SIGNATURES.map(([n, d]) => (
                   <option key={`${n}/${d}`} value={`${n}/${d}`}>{n}/{d}</option>
@@ -193,13 +196,13 @@ export default function EditorToolbar({
           )}
 
           <div className="flex items-center gap-1.5 w-full sm:w-auto sm:flex-1 min-w-0">
-            <span className="text-muted-foreground">Style</span>
+            <span className="rack-label text-[0.6875rem] text-muted-foreground">Style</span>
             <input
               type="text"
               value={style}
               onChange={(e) => onStyleChange(e.target.value)}
               placeholder="e.g. Pop, Rock"
-              className="flex-1 min-w-0 sm:max-w-[14rem] border border-input rounded-md px-2 py-1 bg-background text-sm"
+              className="rack-inset flex-1 min-w-0 sm:max-w-[14rem] px-2 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
             />
           </div>
         </div>
@@ -210,23 +213,11 @@ export default function EditorToolbar({
             sub-choice within Edit, made via the local segmented control in
             the structure column (see `structureTab`), not here. */}
         {showTabBar && (
-          <div className="flex rounded-md border border-border overflow-hidden text-sm">
-            <button
-              onClick={() => onTabChange("edit")}
-              className={cn(
-                "flex-1 py-1.5 transition-colors",
-                tab === "edit" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
-              )}
-            >
+          <div className="rack-segment text-sm">
+            <button onClick={() => onTabChange("edit")} aria-pressed={tab === "edit"} className="py-1.5">
               Edit
             </button>
-            <button
-              onClick={() => onTabChange("preview")}
-              className={cn(
-                "flex-1 py-1.5 transition-colors",
-                tab === "preview" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
-              )}
-            >
+            <button onClick={() => onTabChange("preview")} aria-pressed={tab === "preview"} className="py-1.5">
               Preview
             </button>
           </div>

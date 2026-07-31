@@ -16,6 +16,8 @@ import LyricsSectionCard from '@/components/chord-builder/lyrics-section-card'
 interface Props {
   sections: Section[]
   musicKey: string
+  /** Section ids present in the arrangement — drives each card's status LED. */
+  arrangedSectionIds: Set<number>
   actions: SectionActions
   onAddSection: () => void
   onReorderSections: (fromId: number, toId: number) => void
@@ -24,7 +26,7 @@ interface Props {
 
 /** Lyrics-first authoring view: one card per section (same order as Edit),
  *  each holding its own reorderable list of lyric lines. */
-export default function LyricsList({ sections, musicKey, actions, onAddSection, onReorderSections, onGoToEdit }: Props) {
+export default function LyricsList({ sections, musicKey, arrangedSectionIds, actions, onAddSection, onReorderSections, onGoToEdit }: Props) {
   const [collapsedSections, setCollapsedSections] = useState<Set<number>>(new Set())
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: DRAG_ACTIVATION_DISTANCE } })
@@ -94,6 +96,7 @@ export default function LyricsList({ sections, musicKey, actions, onAddSection, 
                 musicKey={musicKey}
                 collapsed={collapsedSections.has(section.id)}
                 onToggleCollapsed={() => toggleCollapsed(section.id)}
+                inArrangement={arrangedSectionIds.has(section.id)}
                 actions={actions}
               />
             ))}
