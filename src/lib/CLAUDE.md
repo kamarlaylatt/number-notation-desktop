@@ -2,8 +2,8 @@
 
 Pure domain logic. No React, no Tauri imports (`song-file.ts` is the one
 exception — see below). **This is the only directory with automated tests**
-(`music.test.ts`, `song-file.test.ts`, run by `npm test`); anything here should
-stay unit-testable in a plain Node environment.
+(`music.test.ts`, `song-file.test.ts`, `pdf-export.test.ts`, run by `npm test`);
+anything here should stay unit-testable in a plain Node environment.
 
 > **When adding new modules or invariants here, update this file** — it's the
 > reference for understanding what each file does and how they coordinate.
@@ -15,7 +15,16 @@ stay unit-testable in a plain Node environment.
 - `song-file.ts` — the on-disk JSON shape (`SongFile`), its
   parser/normalizer/serializer, and thin async wrappers around the Rust `.sn`
   codec.
-- `pdf-export.ts` — jsPDF layout built on top of `renderArrangement()`.
+- `pdf-export.ts` — jsPDF layout built on top of `renderArrangement()`. Every
+  string reaching `doc.text()` is routed through the local `pdfSafe()` helper
+  first — jsPDF's built-in fonts use WinAnsiEncoding, which has no glyph for the
+  `♯`/`♭` `renderChord` emits in Number mode. One out-of-range character doesn't
+  just drop; jsPDF falls back to emitting the *whole* string as raw UTF-16BE,
+  which renders as garbage in any PDF viewer, not just the accidental. Fix new
+  `doc.text()` call sites the same way rather than special-casing accidentals at
+  the call site — `renderChord`/`renderNumberChord` in `music.ts` are correct as
+  Unicode and must stay that way for on-screen display and the clipboard path;
+  only the PDF path needs the transliteration.
 - `recent-files.ts` — `recentFileDisplayName(path)`, a one-function best-effort
   basename extractor for the Recent Songs page, mirroring the same
   last-path-segment logic `build_menu` uses in `src-tauri/src/lib.rs` for the

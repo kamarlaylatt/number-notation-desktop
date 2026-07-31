@@ -13,6 +13,16 @@ const LINE_HEIGHT = 18;
 const SECTION_GAP = 10;
 const BODY_FONT_SIZE = 11;
 
+/** jsPDF's built-in fonts (Courier/Helvetica) use WinAnsiEncoding, which has no
+ *  glyph for the ♯/♭ that `renderChord` emits in Number-mode key. A character
+ *  outside that encoding doesn't just drop or tofu-box — jsPDF falls back to
+ *  emitting the *entire* string as raw UTF-16BE code units, which every PDF
+ *  viewer then renders as garbage. Transliterate here, in the PDF path only —
+ *  the Unicode symbols are correct everywhere else (on-screen, clipboard). */
+function pdfSafe(text: string): string {
+  return text.replace(/♯/g, "#").replace(/♭/g, "b");
+}
+
 export function buildSongPdf(
   title: string,
   style: string,
@@ -40,7 +50,7 @@ export function buildSongPdf(
     doc.setFont(font, "normal");
     doc.setTextColor(20, 20, 20);
     ensureSpace(LINE_HEIGHT);
-    doc.text(text, PAGE_MARGIN, y);
+    doc.text(pdfSafe(text), PAGE_MARGIN, y);
     y += LINE_HEIGHT;
   }
 
@@ -48,7 +58,7 @@ export function buildSongPdf(
     doc.setFont("helvetica", "italic");
     doc.setTextColor(150, 150, 150);
     ensureSpace(LINE_HEIGHT);
-    doc.text(text, PAGE_MARGIN, y);
+    doc.text(pdfSafe(text), PAGE_MARGIN, y);
     y += LINE_HEIGHT;
   }
 
@@ -56,7 +66,7 @@ export function buildSongPdf(
   doc.setFont("helvetica", "bold");
   doc.setFontSize(18);
   ensureSpace(LINE_HEIGHT + 6);
-  doc.text(title.trim() || "Untitled song", PAGE_MARGIN, y);
+  doc.text(pdfSafe(title.trim() || "Untitled song"), PAGE_MARGIN, y);
   y += LINE_HEIGHT + 6;
 
   doc.setFont("helvetica", "normal");
@@ -64,7 +74,7 @@ export function buildSongPdf(
   ensureSpace(LINE_HEIGHT);
   const headerParts = [`Key: ${key}`, `Time: ${defaultTimeSig[0]}/${defaultTimeSig[1]}`];
   if (style.trim()) headerParts.push(`Style: ${style.trim()}`);
-  doc.text(headerParts.join("    "), PAGE_MARGIN, y);
+  doc.text(pdfSafe(headerParts.join("    ")), PAGE_MARGIN, y);
   y += LINE_HEIGHT + SECTION_GAP;
 
   if (arrangement.length === 0) {
@@ -82,7 +92,7 @@ export function buildSongPdf(
     doc.setFont("helvetica", "normal");
     doc.setTextColor(120, 120, 120);
     ensureSpace(LINE_HEIGHT);
-    doc.text(section.name, PAGE_MARGIN, y);
+    doc.text(pdfSafe(section.name), PAGE_MARGIN, y);
     y += LINE_HEIGHT;
 
     if (mode === "chords") {
