@@ -1,6 +1,19 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
+    <!-- Base application theme (light / "silverface").
+
+         windowBackground is what the OS paints between process start and the
+         WebView's first frame; without it the app flashes white on every cold
+         start. The status/navigation bar colours match so the system bars read
+         as part of the faceplate rather than a strip bolted on top.
+
+         NOTE: this file lives under src-tauri/gen/android/ and is regenerated
+         by `tauri android init` — see the manual-tweaks list in the repo root
+         CLAUDE.md and reapply by hand if you regenerate. -->
     <style name="Theme.number_notation_desktop" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-        <!-- Customize your theme here. -->
+        <item name="android:windowBackground">@color/rack_silver</item>
+        <item name="android:statusBarColor">@color/rack_silver</item>
+        <item name="android:navigationBarColor">@color/rack_silver</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
     </style>
 </resources>

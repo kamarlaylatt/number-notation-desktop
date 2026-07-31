@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Simple Notation">
+  <!-- A rack faceplate carrying a jianpu "1": the numeral plus the single
+       underline that, in number notation, halves its duration. The app's own
+       alphabet rather than a generic music glyph. -->
+  <defs>
+    <linearGradient id="bevel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.10"/>
+      <stop offset="0.22" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="112" fill="#1E2124"/>
+  <rect width="512" height="512" rx="112" fill="url(#bevel)"/>
+  <rect x="4" y="4" width="504" height="504" rx="108" fill="none" stroke="#3A4046" stroke-width="8"/>
+
+  <g transform="translate(22,-10)" fill="#FFA332">
+    <polygon points="246,132 246,192 192,226 168,182"/>
+    <rect x="246" y="132" width="54" height="200" rx="6"/>
+    <rect x="168" y="372" width="132" height="28" rx="10"/>
+  </g>
+</svg>

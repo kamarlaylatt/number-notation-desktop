@@ -1,6 +1,11 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
+    <!-- Dark / "blackface" — the primary look. See values/themes.xml for why
+         windowBackground matters and for the regeneration warning. -->
     <style name="Theme.number_notation_desktop" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-        <!-- Customize your theme here. -->
+        <item name="android:windowBackground">@color/rack_graphite</item>
+        <item name="android:statusBarColor">@color/rack_graphite</item>
+        <item name="android:navigationBarColor">@color/rack_graphite</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 </resources>

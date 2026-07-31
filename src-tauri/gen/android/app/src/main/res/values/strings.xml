@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">"number-notation-desktop"</string>
-    <string name="main_activity_title">"number-notation-desktop"</string>
+    <string name="app_name">"Simple Notation"</string>
+    <string name="main_activity_title">"Simple Notation"</string>
 </resources>
