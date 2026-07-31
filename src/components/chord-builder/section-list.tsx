@@ -70,7 +70,7 @@ export default function SectionList({
 
   return (
     <>
-      <div className="flex items-center justify-end gap-1.5">
+      <div className="flex items-center justify-end gap-2.5">
         <button
           onClick={() => setCollapsedSections(new Set())}
           className="rack-key text-xs px-2 py-1 text-muted-foreground"

@@ -69,16 +69,16 @@ export default function LyricsList({ sections, musicKey, arrangedSectionIds, act
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-end gap-1.5">
+      <div className="flex items-center justify-end gap-2.5">
         <button
           onClick={() => setCollapsedSections(new Set())}
-          className="text-xs px-2 py-1 rounded-md border border-border hover:bg-muted transition-colors text-muted-foreground"
+          className="rack-key text-xs px-2 py-1 text-muted-foreground"
         >
           Expand all
         </button>
         <button
           onClick={() => setCollapsedSections(new Set(sections.map((s) => s.id)))}
-          className="text-xs px-2 py-1 rounded-md border border-border hover:bg-muted transition-colors text-muted-foreground"
+          className="rack-key text-xs px-2 py-1 text-muted-foreground"
         >
           Collapse all
         </button>
