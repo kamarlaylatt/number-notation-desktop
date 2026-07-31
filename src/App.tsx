@@ -11,7 +11,7 @@ function App() {
       enableSystem
       disableTransitionOnChange
     >
-      <div className="min-h-screen flex flex-col">
+      <div className="h-dvh overflow-y-auto flex flex-col">
         <SiteHeader />
         <main className="flex flex-1 flex-col">
           <ChordBuilderEditor />

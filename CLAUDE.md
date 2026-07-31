@@ -104,6 +104,19 @@ can't be expressed with a `lg:` class alone. See
 `src/components/chord-builder/CLAUDE.md` for how `tab`/`structureTab` and the
 `--editor-chrome-h` sticky offset fit together.
 
+**The document itself never scrolls — the app's root div does.** `html, body` are
+pinned to `h-full overflow-hidden` (`src/globals.css`), and the outer `<div>` in
+`App.tsx` is `h-dvh overflow-y-auto` instead of `min-h-screen`. This exists because
+Android's WebView doesn't reliably keep `position: fixed` (used by sonner's toast
+container, portalled to `body`) pinned to the visual viewport when the *document*
+is the scrolling element — on a long page the toast would only be visible after
+scrolling all the way down. Making an inner div the sole scroll container fixes it,
+since the ICB `position: fixed` is measured against then stays a constant, unscrolled
+viewport. Anything sticky (`SiteHeader`, `EditorToolbar`, the split-layout preview
+column) still works the same way, just against this div instead of the document —
+don't reintroduce document-level scrolling (e.g. `min-h-screen` on a new top-level
+wrapper) or the bug comes back.
+
 **The visual language is "Studio Rack" — one look, not a theme system.** The UI is
 dressed as a piece of pro-audio hardware: graphite rails with lighter panel faceplates,
 machined bevels, engraved labels, an amber LED accent. Dark ("blackface") is the primary
