@@ -63,10 +63,11 @@ because it isn't needed there: Preview is always visible in the right column.
 Because the two states are fully independent, callers only ever set the one
 that's actually changing — `setTab` for the toolbar's Edit/Preview buttons and
 the empty-preview "Go to Edit" button, `setStructureTab` for the segmented
-control and `LyricsList`'s `onGoToEdit`. `EditorToolbar` takes both `tab` (for
-its own two buttons) and `structureTab` (its Time-signature-selector condition
-checks `structureTab === "edit"`, since the time signature only applies to
-chord editing, not lyrics, in either layout).
+control and `LyricsList`'s `onGoToEdit`. `EditorToolbar` only takes `tab` (for
+its own two buttons) — it doesn't need `structureTab` at all: the time-signature
+selector is shown unconditionally, on both the Chord and Lyrics structure tabs,
+per user feedback that hiding it while editing lyrics was unwanted (a song's
+time signature is a property of the whole song, not just the chord view).
 
 **`ArrangementStrip` renders exactly once**, above the local Chord/Lyrics
 segmented control, rather than once per pane — it holds no local component

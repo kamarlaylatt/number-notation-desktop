@@ -108,7 +108,6 @@ export function ChordBuilderEditor() {
         onTitleChange={setTitle}
         tab={tab}
         onTabChange={setTab}
-        structureTab={structureTab}
         showTabBar={!isSplit}
         musicKey={song.key}
         onKeyChange={song.setKey}

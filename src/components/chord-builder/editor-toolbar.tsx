@@ -28,11 +28,6 @@ interface Props {
   onTitleChange: (title: string) => void;
   tab: EditorTab;
   onTabChange: (tab: EditorTab) => void;
-  /** Which of Chord/Lyrics is active — used identically in narrow and split
-   *  layouts (only the Time-selector visibility here reads it directly; the
-   *  Chord/Lyrics buttons themselves live in the local segmented control in
-   *  `chord-builder-editor.tsx`, not in this toolbar). */
-  structureTab: StructureTab;
   musicKey: string;
   onKeyChange: (key: string) => void;
   onTranspose: (direction: 1 | -1) => void;
@@ -69,7 +64,6 @@ export default function EditorToolbar({
   onDefaultTimeSigChange,
   style,
   onStyleChange,
-  structureTab,
   onSave,
   onNew,
   onOpen,
@@ -177,23 +171,21 @@ export default function EditorToolbar({
             </button>
           </div>
 
-          {structureTab === "edit" && (
-            <div className="flex items-center gap-1.5">
-              <span className="rack-label text-[0.6875rem] text-muted-foreground">Time</span>
-              <select
-                value={`${defaultTimeSig[0]}/${defaultTimeSig[1]}`}
-                onChange={(e) => {
-                  const [n, d] = e.target.value.split("/").map(Number);
-                  onDefaultTimeSigChange([n, d] as [number, number]);
-                }}
-                className="rack-inset px-2 py-1 font-chart text-sm"
-              >
-                {TIME_SIGNATURES.map(([n, d]) => (
-                  <option key={`${n}/${d}`} value={`${n}/${d}`}>{n}/{d}</option>
-                ))}
-              </select>
-            </div>
-          )}
+          <div className="flex items-center gap-1.5">
+            <span className="rack-label text-[0.6875rem] text-muted-foreground">Time</span>
+            <select
+              value={`${defaultTimeSig[0]}/${defaultTimeSig[1]}`}
+              onChange={(e) => {
+                const [n, d] = e.target.value.split("/").map(Number);
+                onDefaultTimeSigChange([n, d] as [number, number]);
+              }}
+              className="rack-inset px-2 py-1 font-chart text-sm"
+            >
+              {TIME_SIGNATURES.map(([n, d]) => (
+                <option key={`${n}/${d}`} value={`${n}/${d}`}>{n}/{d}</option>
+              ))}
+            </select>
+          </div>
 
           <div className="flex items-center gap-1.5 w-full sm:w-auto sm:flex-1 min-w-0">
             <span className="rack-label text-[0.6875rem] text-muted-foreground">Style</span>
