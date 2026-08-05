@@ -176,6 +176,13 @@ occurrences, in and out).
   prop before setting `editing`, so an external change (a file opened since
   mount) isn't clobbered by a stale draft. Commit on blur and on Enter, revert on
   Escape. Empty input reverts rather than saving a blank name.
+- **Section rename inputs select-all on focus** (`section-card.tsx` and
+  `lyrics-section-card.tsx`), via a plain `onFocus={e => e.target.select()}`
+  alongside their existing `autoFocus` — so typing immediately replaces the
+  whole name rather than inserting at a cursor position, matching the chord
+  quick-entry field's select-all-on-open below. `onChange` still drives
+  `nameVal`, so typing over the selection works exactly like typing into any
+  other selected text.
 - **Never write free text to the store on every keystroke.** This is now a
   correctness rule, not a preference: the store's setters record undo history, so
   a keystroke-per-write input means the browser's own Ctrl+Z inside that field

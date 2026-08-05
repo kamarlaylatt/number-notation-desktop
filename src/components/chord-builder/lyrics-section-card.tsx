@@ -98,6 +98,7 @@ export default function LyricsSectionCard({ section, musicKey, collapsed, onTogg
             autoFocus
             value={nameVal}
             onChange={(e) => setNameVal(e.target.value)}
+            onFocus={(e) => e.target.select()}
             onBlur={commitRename}
             onKeyDown={(e) => {
               if (e.key === 'Enter') commitRename()
