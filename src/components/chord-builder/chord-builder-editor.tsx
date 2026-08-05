@@ -7,6 +7,7 @@ import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { useExportFormatPrompt } from "@/hooks/use-export-format-prompt";
 import { useMenuEvents } from "@/hooks/use-menu-events";
 import { useEditorHistory } from "@/hooks/use-editor-history";
+import { useScrollCollapse } from "@/hooks/use-scroll-collapse";
 import { useIsSplitLayout } from "@/hooks/use-media-query";
 import { useRecentSongs } from "@/hooks/use-recent-songs";
 
@@ -58,6 +59,12 @@ export function ChordBuilderEditor() {
   const history = useEditorHistory({
     enabled: !guard.dialogOpen && !formatPrompt.dialogOpen && !recentSongsOpen,
   });
+
+  // Only the narrow layout collapses the toolbar on scroll — the desktop
+  // split layout has room for it, and its preview column's sticky offset
+  // assumes the toolbar's split-mode shape is fixed (see globals.css's
+  // `--editor-chrome-h` note).
+  const toolbarCollapsed = useScrollCollapse({ enabled: !isSplit });
 
   const guardedNew = () => guard.withGuard(fileIo.newSong);
   const guardedOpen = () => guard.withGuard(fileIo.openFile);
@@ -138,6 +145,7 @@ export function ChordBuilderEditor() {
         canUndo={history.canUndo}
         canRedo={history.canRedo}
         isDevMode={fileIo.isDevMode}
+        collapsed={toolbarCollapsed}
       />
 
       {/* SectionList and LyricsList stay mounted and are only hidden via CSS,

@@ -26,6 +26,50 @@ import DraftInput from "@/components/chord-builder/draft-input";
 export type EditorTab = "edit" | "preview";
 export type StructureTab = "edit" | "lyrics";
 
+/** The "− [key] +" cluster, shared between its normal home in Row 2 and its
+ *  stand-in inside Row 1 while the toolbar is collapsed (see `collapsed`
+ *  below) — extracted so those two spots can't drift apart, not to avoid a
+ *  few lines of JSX. It holds no state of its own, so having two DOM
+ *  instances (one hidden) is harmless. */
+function KeyControl({
+  musicKey,
+  onKeyChange,
+  onTranspose,
+}: {
+  musicKey: string;
+  onKeyChange: (key: string) => void;
+  onTranspose: (direction: 1 | -1) => void;
+}) {
+  return (
+    <div className="flex items-center gap-1 shrink-0">
+      <span className="rack-label mr-0.5 text-[0.6875rem] text-muted-foreground">Key</span>
+      <button
+        onClick={() => onTranspose(-1)}
+        className="rack-key w-6 h-6 flex items-center justify-center font-chart leading-none"
+        title="Transpose down"
+      >
+        −
+      </button>
+      <select
+        value={musicKey}
+        onChange={(e) => onKeyChange(e.target.value)}
+        className="rack-inset px-2 py-1 font-chart text-sm"
+      >
+        {KEY_OPTIONS.map((k) => (
+          <option key={k} value={k}>{k}</option>
+        ))}
+      </select>
+      <button
+        onClick={() => onTranspose(1)}
+        className="rack-key w-6 h-6 flex items-center justify-center font-chart leading-none"
+        title="Transpose up"
+      >
+        +
+      </button>
+    </div>
+  );
+}
+
 interface Props {
   title: string;
   onTitleChange: (title: string) => void;
@@ -56,9 +100,35 @@ interface Props {
    *  alongside the editor and Chord/Lyrics live in a local control in the
    *  structure column instead — neither of these two tabs is needed there. */
   showTabBar: boolean;
+  /** True once the user has scrolled down past the top of the page in the
+   *  narrow layout (`use-scroll-collapse.ts`). Hides everything except Key,
+   *  Undo, Redo, and Save — always `false` in the split layout. See the
+   *  "Collapsing on scroll" note below for why this hides via CSS rather
+   *  than by not rendering these elements. */
+  collapsed: boolean;
 }
 
-/** Sticky toolbar under the SiteHeader: title, file actions, key/time, tabs. */
+/**
+ * Sticky toolbar under the SiteHeader: title, file actions, key/time, tabs.
+ *
+ * Collapsing on scroll: while `collapsed` (narrow layout only, see
+ * `use-scroll-collapse.ts`), Row 1's title and all of Row 2 hide, leaving one
+ * line of Key (left) — Undo, Redo, Save, Menu (right, grouped so `ml-auto`
+ * has one edge to pin rather than spreading each button individually). Row
+ * 3's Edit/Preview toggle stays put regardless, since it's the only way to
+ * switch panes in the narrow layout and hiding it would strand the user on
+ * whichever pane they scrolled away on; the Menu dropdown stays too, since
+ * losing New/Open/Export while scrolled would be a real capability gap, not
+ * just a compaction. Hiding the title is a `hidden` class, not conditional
+ * rendering — it's a `DraftInput` holding an uncommitted local draft, and
+ * unmounting it mid-edit (e.g. the user starts typing, then scrolls) would
+ * discard that draft, since only a blur commits it and removal from the tree
+ * fires no blur event. Row 1 (title/actions) and Row 2 (key/time/style) are
+ * ordinarily two separate lines; collapsing to a single line means Row 2
+ * hides in its entirety and `KeyControl` gets a second, stand-in
+ * instance inside Row 1 rather than Row 1 growing to wrap Row 2's content —
+ * `KeyControl` has no state of its own, so the extra DOM node is free.
+ */
 export default function EditorToolbar({
   title,
   onTitleChange,
@@ -84,6 +154,7 @@ export default function EditorToolbar({
   canRedo,
   isDevMode,
   showTabBar,
+  collapsed,
 }: Props) {
   return (
     // Continues the header's faceplate rather than sitting on the rails — the
@@ -98,109 +169,102 @@ export default function EditorToolbar({
             onCommit={onTitleChange}
             aria-label="Song title"
             placeholder="Untitled song"
-            className="flex-1 min-w-0 bg-transparent font-display text-base font-semibold tracking-tight placeholder:font-normal placeholder:text-muted-foreground outline-none"
+            className={cn(
+              "flex-1 min-w-0 bg-transparent font-display text-base font-semibold tracking-tight placeholder:font-normal placeholder:text-muted-foreground outline-none",
+              collapsed && "hidden"
+            )}
           />
-          {/* Undo/Redo need a toolbar home regardless of the native Edit menu —
-              Android has no menu bar at all (see CLAUDE.md's parity rule). */}
-          <button
-            onClick={onUndo}
-            disabled={!canUndo}
-            title="Undo"
-            aria-label="Undo"
-            className="rack-key text-sm p-1.5 shrink-0"
-          >
-            <Undo2Icon className="size-3.5" />
-          </button>
-          <button
-            onClick={onRedo}
-            disabled={!canRedo}
-            title="Redo"
-            aria-label="Redo"
-            className="rack-key text-sm p-1.5 shrink-0"
-          >
-            <Redo2Icon className="size-3.5" />
-          </button>
-          {isTauri() && (
-            <button
-              onClick={onSave}
-              title="Save"
-              className="rack-key text-sm p-1.5 shrink-0"
-            >
-              <SaveIcon className="size-3.5" />
-            </button>
+          {/* Stands in for Row 2's Key control while collapsed, so it lands on
+              the same line as Undo/Redo/Save instead of a second, near-empty
+              row underneath — Row 2 itself is fully hidden in that state. */}
+          {collapsed && (
+            <KeyControl musicKey={musicKey} onKeyChange={onKeyChange} onTranspose={onTranspose} />
           )}
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              title="Menu"
+          {/* `ml-auto` rather than relying on the title's `flex-1` to push this
+              group to the right edge: the title is hidden while collapsed, so
+              without its own margin this group would sit packed right next to
+              the Key control instead of pinned to the far side. */}
+          <div className="flex items-center gap-2 ml-auto shrink-0">
+            {/* Undo/Redo need a toolbar home regardless of the native Edit menu —
+                Android has no menu bar at all (see CLAUDE.md's parity rule). */}
+            <button
+              onClick={onUndo}
+              disabled={!canUndo}
+              title="Undo"
+              aria-label="Undo"
               className="rack-key text-sm p-1.5 shrink-0"
             >
-              <EllipsisVertical className="size-3.5" />
-            </DropdownMenuTrigger>
-            <DropdownMenuPortal>
-              <DropdownMenuItem onClick={onNew}>
-                <FilePlusIcon className="size-3.5" />
-                New song
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={onOpen}>
-                <FolderOpenIcon className="size-3.5" />
-                Open song
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={onOpenRecentSongs}>
-                <HistoryIcon className="size-3.5" />
-                Recent Songs
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={onExportPdf}>
-                <FileTextIcon className="size-3.5" />
-                Export PDF
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={onCopyText}>
-                <ClipboardCopyIcon className="size-3.5" />
-                Copy text
-              </DropdownMenuItem>
-              {isDevMode && (
-                <DropdownMenuItem onClick={onExportJson}>
-                  <FileJsonIcon className="size-3.5" />
-                  Export JSON
+              <Undo2Icon className="size-3.5" />
+            </button>
+            <button
+              onClick={onRedo}
+              disabled={!canRedo}
+              title="Redo"
+              aria-label="Redo"
+              className="rack-key text-sm p-1.5 shrink-0"
+            >
+              <Redo2Icon className="size-3.5" />
+            </button>
+            {isTauri() && (
+              <button
+                onClick={onSave}
+                title="Save"
+                className="rack-key text-sm p-1.5 shrink-0"
+              >
+                <SaveIcon className="size-3.5" />
+              </button>
+            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                title="Menu"
+                className="rack-key text-sm p-1.5 shrink-0"
+              >
+                <EllipsisVertical className="size-3.5" />
+              </DropdownMenuTrigger>
+              <DropdownMenuPortal>
+                <DropdownMenuItem onClick={onNew}>
+                  <FilePlusIcon className="size-3.5" />
+                  New song
                 </DropdownMenuItem>
-              )}
-              {isTauri() && (
-                <DropdownMenuItem onClick={onSave}>
-                  <DownloadIcon className="size-3.5" />
-                  Save
+                <DropdownMenuItem onClick={onOpen}>
+                  <FolderOpenIcon className="size-3.5" />
+                  Open song
                 </DropdownMenuItem>
-              )}
-            </DropdownMenuPortal>
-          </DropdownMenu>
+                <DropdownMenuItem onClick={onOpenRecentSongs}>
+                  <HistoryIcon className="size-3.5" />
+                  Recent Songs
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={onExportPdf}>
+                  <FileTextIcon className="size-3.5" />
+                  Export PDF
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={onCopyText}>
+                  <ClipboardCopyIcon className="size-3.5" />
+                  Copy text
+                </DropdownMenuItem>
+                {isDevMode && (
+                  <DropdownMenuItem onClick={onExportJson}>
+                    <FileJsonIcon className="size-3.5" />
+                    Export JSON
+                  </DropdownMenuItem>
+                )}
+                {isTauri() && (
+                  <DropdownMenuItem onClick={onSave}>
+                    <DownloadIcon className="size-3.5" />
+                    Save
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuPortal>
+            </DropdownMenu>
+          </div>
         </div>
 
-        {/* Row 2: key + time selectors */}
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <div className="flex items-center gap-1">
-            <span className="rack-label mr-0.5 text-[0.6875rem] text-muted-foreground">Key</span>
-            <button
-              onClick={() => onTranspose(-1)}
-              className="rack-key w-6 h-6 flex items-center justify-center font-chart leading-none"
-              title="Transpose down"
-            >
-              −
-            </button>
-            <select
-              value={musicKey}
-              onChange={(e) => onKeyChange(e.target.value)}
-              className="rack-inset px-2 py-1 font-chart text-sm"
-            >
-              {KEY_OPTIONS.map((k) => (
-                <option key={k} value={k}>{k}</option>
-              ))}
-            </select>
-            <button
-              onClick={() => onTranspose(1)}
-              className="rack-key w-6 h-6 flex items-center justify-center font-chart leading-none"
-              title="Transpose up"
-            >
-              +
-            </button>
-          </div>
+        {/* Row 2: key + time selectors. Hidden as a whole while collapsed —
+            its Key control has a stand-in in Row 1 for that state (above),
+            so this entire row would otherwise be redundant, not just its
+            Time/Style children. */}
+        <div className={cn("flex flex-wrap items-center gap-3 text-sm", collapsed && "hidden")}>
+          <KeyControl musicKey={musicKey} onKeyChange={onKeyChange} onTranspose={onTranspose} />
 
           <div className="flex items-center gap-1.5">
             <span className="rack-label text-[0.6875rem] text-muted-foreground">Time</span>
@@ -233,7 +297,10 @@ export default function EditorToolbar({
             the split layout — Preview is always visible there alongside the
             editor, so this toggle isn't needed. Chord vs Lyrics is a
             sub-choice within Edit, made via the local segmented control in
-            the structure column (see `structureTab`), not here. */}
+            the structure column (see `structureTab`), not here. Stays visible
+            while `collapsed`, unlike Row 1's title/menu and Row 2 — it's the
+            only way to switch panes in the narrow layout, so hiding it while
+            scrolled would strand the user on whichever pane they were on. */}
         {showTabBar && (
           <div className="rack-segment text-sm">
             <button onClick={() => onTabChange("edit")} aria-pressed={tab === "edit"} className="py-1.5">

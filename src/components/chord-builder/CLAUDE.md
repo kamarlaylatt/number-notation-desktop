@@ -259,6 +259,33 @@ layering rule in `../CLAUDE.md`. Keep the LED meaningful — it is the one place
 in the app that uses this affordance, and adding decorative always-on LEDs
 elsewhere would spend that signal.
 
+## The toolbar collapses on scroll, in the narrow layout only
+
+`ChordBuilderEditor` computes `toolbarCollapsed` via `useScrollCollapse({enabled:
+!isSplit})` and passes it to `EditorToolbar` as `collapsed`. While true, only
+the title and Row 2 (key/time/style) hide, leaving one line: Key on the left,
+Undo/Redo/Save/Menu grouped on the right (`ml-auto` on that group, rather than
+relying on the title's `flex-1` to do the pushing, since the title is exactly
+what's hidden). Scrolling back up (or returning near the top) restores the
+rest. Two things deliberately stay visible through the collapse rather than
+joining the hide list:
+
+- **Row 3's Edit/Preview toggle** — the only way to switch panes in the narrow
+  layout; hiding it would strand the user on whichever pane they scrolled
+  away on.
+- **The Menu (⋮) dropdown** — losing New/Open/Recent Songs/Export while
+  scrolled would be a real capability gap on a device with no menu bar
+  (Android), not just a visual compaction.
+
+It's implemented as `hidden`-class toggling, not conditional rendering: the
+title and style fields are `DraftInput`s holding an uncommitted local draft,
+and unmounting one mid-edit would silently discard it (only blur commits, and
+removal from the tree fires no blur). Getting everything onto one line means
+Row 2 hides in its entirety rather than just its Time/Style children, and
+`KeyControl` gets a second, stand-in instance inside Row 1 for that state —
+cheap since it holds no state of its own. See `editor-toolbar.tsx`'s
+file-level comment and `use-scroll-collapse.ts` for the mechanics.
+
 ## Toolbar / menu parity
 
 Android has no native menu bar, so every File **and Edit** action must be

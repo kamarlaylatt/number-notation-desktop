@@ -128,7 +128,11 @@ since the ICB `position: fixed` is measured against then stays a constant, unscr
 viewport. Anything sticky (`SiteHeader`, `EditorToolbar`, the split-layout preview
 column) still works the same way, just against this div instead of the document —
 don't reintroduce document-level scrolling (e.g. `min-h-screen` on a new top-level
-wrapper) or the bug comes back.
+wrapper) or the bug comes back. It also carries `id="app-scroll-root"`, since a
+`scroll` event doesn't bubble — anything that needs to know about scrolling
+(currently `src/hooks/use-scroll-collapse.ts`, which shrinks the toolbar to
+Key/Undo/Redo/Save on scroll-down in the narrow layout) has to attach its
+listener directly to this element by that id rather than to `window`.
 
 **The visual language is "Studio Rack" — one look, not a theme system.** The UI is
 dressed as a piece of pro-audio hardware: graphite rails with lighter panel faceplates,

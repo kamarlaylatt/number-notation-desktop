@@ -11,7 +11,11 @@ function App() {
       enableSystem
       disableTransitionOnChange
     >
-      <div className="h-dvh overflow-y-auto flex flex-col">
+      {/* `id` is load-bearing: `html`/`body` are pinned `overflow-hidden`
+          (globals.css), so this div — not `window` — is the only element that
+          ever scrolls. `use-scroll-collapse.ts` looks it up by this id since a
+          scroll listener has to attach to the actual scrolling element. */}
+      <div id="app-scroll-root" className="h-dvh overflow-y-auto flex flex-col">
         <SiteHeader />
         <main className="flex flex-1 flex-col">
           <ChordBuilderEditor />

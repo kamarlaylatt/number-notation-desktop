@@ -8,7 +8,7 @@ setters.** Components consume these hooks and never reach past them.
 > **When adding new hooks or changing the Tauri boundary, update this file** — it
 > defines the contract between platform calls and the component layer.
 
-## Eight hooks, eight jobs — don't blur them
+## Nine hooks, nine jobs — don't blur them
 
 - `use-song-actions.ts` — structure CRUD (sections/bars/beats/key/arrangement/lyrics).
   Pure store glue, zero Tauri. Contains **no** undo/redo code: every mutation here
@@ -30,6 +30,10 @@ setters.** Components consume these hooks and never reach past them.
   Rust, once, for the lifetime of the app.
 - `use-unsaved-changes-guard.ts` / `use-export-format-prompt.ts` — promise-based
   "ask the user, then continue" plumbing for a dialog the *caller* renders.
+- `use-scroll-collapse.ts` — `useScrollCollapse({enabled})` returns whether the
+  toolbar should be in its compact form. Reads scroll position from
+  `#app-scroll-root` (the `id` on `App.tsx`'s root div), not `window` — see the
+  "Collapsing on scroll" note below. No Tauri.
 - `use-media-query.ts` — `useMediaQuery(query)` wraps `window.matchMedia`, seeded
   synchronously so there's no flash on first paint; `useIsSplitLayout()` is the
   one call site the editor actually needs (see
@@ -45,6 +49,24 @@ setters.** Components consume these hooks and never reach past them.
   duplicating its native calls. Reads through a ref to the latest `fileIo`
   (same shape as `use-menu-events.ts`'s `handlersRef`) so the fetch effect
   only depends on `open`, not on `fileIo`'s unmemoized function identities.
+
+## Collapsing on scroll: `#app-scroll-root`, not `window`
+
+`use-scroll-collapse.ts` can't listen on `window` for scroll events — `html`/
+`body` are pinned `h-full overflow-hidden` (root CLAUDE.md's "document itself
+never scrolls" note), so `App.tsx`'s root div is the only element that ever
+scrolls, and it carries `id="app-scroll-root"` specifically so this hook can
+find it. If you add another scroll-driven feature, look it up the same way
+rather than adding a second id or reaching for `window.scrollY`.
+
+The hook tracks direction with a `TOP_THRESHOLD_PX`/`MIN_DELTA_PX` pair rather
+than a bare "did scrollTop increase" check: without the top threshold, the
+toolbar would collapse on the first pixel of scroll before there's anything
+below it to see; without the delta minimum, trackpad/touch jitter while
+stationary would flicker it. `chord-builder-editor.tsx` gates `enabled` on
+`!isSplit` — the desktop split layout never collapses, both because it has
+room and because `--editor-chrome-h` (globals.css) is measured assuming the
+toolbar's split-mode shape is fixed.
 
 ## `use-editor-history.ts` is the one hook with two jobs, on purpose
 
