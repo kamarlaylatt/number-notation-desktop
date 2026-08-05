@@ -147,13 +147,24 @@
   --sidebar-border: oklch(0.855 0.004 250);
   --sidebar-ring: oklch(0.52 0.16 50);
 
-  /* SiteHeader (h-14) + the 2-row sticky EditorToolbar as it renders in the
-     split layout (title/actions row + key/time/style row — the tab-bar row
+  /* The Android status-bar overlap, 0 everywhere else. Every offset measured
+     from the top of the viewport must add this: `SiteHeader` pads itself by it
+     (`pt-[var(--safe-top)]`), so the header's *rendered* height is
+     `--header-h`, not its `h-14` content box. A sticky offset that hardcodes
+     `3.5rem` instead slides that far under the header on a phone — which is
+     exactly how the toolbar's Key/Undo/Redo/Save/Menu row became untappable
+     while scrolled (native only; the inset is 0 in a desktop webview and in a
+     browser, which is why it looked fine there). */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --header-h: calc(3.5rem + var(--safe-top));
+
+  /* SiteHeader (--header-h) + the 2-row sticky EditorToolbar as it renders in
+     the split layout (title/actions row + key/time/style row — the tab-bar row
      is hidden there, see `showTabBar`). The split-layout preview column
-     sticks to this offset. Measured via preview_inspect at 138px (with a
-     couple of px of margin) — re-measure if header/toolbar row heights
-     change. */
-  --editor-chrome-h: 8.75rem;
+     sticks to this offset. The toolbar part was measured via preview_inspect
+     at 138px (with a couple of px of margin) — re-measure if header/toolbar
+     row heights change. */
+  --editor-chrome-h: calc(8.75rem + var(--safe-top));
 }
 
 /* --- Dark: "blackface" (the primary look) -------------------------------- */

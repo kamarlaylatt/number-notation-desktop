@@ -20,9 +20,21 @@ Reading derived values from `@/lib/music` (`renderChord`, `renderArrangement`,
 ## What lives directly here
 
 Only app-shell pieces: `site-header.tsx` (sticky, `z-40`, with
-`pt-[env(safe-area-inset-top)]` — that padding is what keeps the header clear of
+`pt-[var(--safe-top)]` — that padding is what keeps the header clear of
 the Android status bar; don't drop it), `theme-provider.tsx` (a thin pass-through
 over `next-themes`), and `theme-toggle.tsx`.
+
+**Anything measuring from the top of the viewport must go through
+`--header-h`, never a literal `3.5rem`/`top-14`.** `--safe-top`
+(`env(safe-area-inset-top, 0px)`) and `--header-h` (`calc(3.5rem +
+var(--safe-top))`) are declared in `globals.css`; `SiteHeader` pads itself by the
+first, so its *rendered* height is the second, not its `h-14` content box. The
+inset is 0 in a desktop webview and in a browser and only non-zero on Android —
+so a hardcoded offset looks perfect everywhere you can easily test it and buries
+that many pixels of content under the header on a phone. That's exactly how
+`EditorToolbar`'s Key/Undo/Redo/Save/Menu row became untappable while scrolled
+(taps landed on the header, which is `z-40` over the toolbar's `z-30`);
+`--editor-chrome-h` adds `--safe-top` for the same reason.
 
 `ThemeToggle` gates its icon behind a `mounted` flag because `resolvedTheme` is
 only known client-side — the same pattern is needed for anything else that
@@ -34,8 +46,8 @@ renders differently per theme.
   caller overrides actually win over base classes.
 - Editor sub-components use `export default`; the app-shell components here and
   everything in `ui/` use named exports. Match the neighbours you're editing.
-- The z-index scale in use: editor toolbar `z-30` (`sticky top-14` — it assumes
-  the header's `h-14`), site header `z-40`, chord-picker backdrop `z-40`, and
+- The z-index scale in use: editor toolbar `z-30` (`sticky top-[var(--header-h)]`
+  — see the safe-area note above), site header `z-40`, chord-picker backdrop `z-40`, and
   `z-50` for the picker sheet itself plus all `ui/` portals and overlays. Slot new
   layers into that scale rather than inventing higher values.
 - Icons come from `lucide-react` in this directory and in `ui/`; `chord-builder/`

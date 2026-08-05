@@ -63,7 +63,24 @@ The hook tracks direction with a `TOP_THRESHOLD_PX`/`MIN_DELTA_PX` pair rather
 than a bare "did scrollTop increase" check: without the top threshold, the
 toolbar would collapse on the first pixel of scroll before there's anything
 below it to see; without the delta minimum, trackpad/touch jitter while
-stationary would flicker it. `chord-builder-editor.tsx` gates `enabled` on
+stationary would flicker it.
+
+**It also has to ignore the scroll it causes itself.** Collapsing shortens the
+toolbar, which shortens the scrollable content, and Chromium's scroll anchoring
+then moves `scrollTop` by that same ~76px to hold the content visually still —
+firing a scroll event nobody asked for. Read as user input, that looks like an
+upward scroll of a whole toolbar's height, so the hook expands again, which
+re-grows the content, re-anchors, and fights itself: a fast flick (i.e. *any*
+touch scroll, where momentum arrives as one big delta) ended up expanded with a
+layout jolt, while a slow wheel scroll kept feeding positive deltas over the top
+of it — which is why this only ever showed up on a phone. The guard is to
+compare `container.scrollHeight` against the previous event's: if it changed, the
+event is at least partly self-inflicted, so re-baseline `lastY` and decide
+nothing. Don't "simplify" that away; a plain delta check is wrong here.
+Unrelated height changes (a tab switch, adding a section) land in the same
+branch, where skipping one direction check is invisible.
+
+`chord-builder-editor.tsx` gates `enabled` on
 `!isSplit` — the desktop split layout never collapses, both because it has
 room and because `--editor-chrome-h` (globals.css) is measured assuming the
 toolbar's split-mode shape is fixed.

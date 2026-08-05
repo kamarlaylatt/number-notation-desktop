@@ -18,10 +18,13 @@ function AppMark() {
 
 export function SiteHeader() {
   return (
-    // The rack's top faceplate. `h-14` is load-bearing — EditorToolbar hardcodes
-    // `sticky top-14` beneath it and `--editor-chrome-h` is measured from the
-    // pair. See src/components/CLAUDE.md.
-    <header className="rack-brushed sticky top-0 z-40 border-b bg-card/95 pt-[env(safe-area-inset-top)] backdrop-blur-sm">
+    // The rack's top faceplate. `h-14` is load-bearing — it plus the status-bar
+    // inset below make up `--header-h` (globals.css), which EditorToolbar sticks
+    // to and `--editor-chrome-h` is measured from. Keep the padding expressed as
+    // `--safe-top` rather than inlining `env(...)` again, so the header's real
+    // height and everything measuring from it can't drift apart.
+    // See src/components/CLAUDE.md.
+    <header className="rack-brushed sticky top-0 z-40 border-b bg-card/95 pt-[var(--safe-top)] backdrop-blur-sm">
       <div className={cn(EDITOR_SHELL, "flex h-14 items-center justify-between")}>
         <div className="flex items-center gap-2.5">
           <span className="rack-inset flex size-7 items-center justify-center text-primary">

@@ -134,6 +134,19 @@ wrapper) or the bug comes back. It also carries `id="app-scroll-root"`, since a
 Key/Undo/Redo/Save on scroll-down in the narrow layout) has to attach its
 listener directly to this element by that id rather than to `window`.
 
+**Top-anchored offsets go through `--header-h`; never hardcode `3.5rem`/`top-14`.**
+`--safe-top` (`env(safe-area-inset-top, 0px)`) and `--header-h` (`calc(3.5rem +
+var(--safe-top))`) live in `globals.css`, and `SiteHeader` pads itself by the
+first, so its rendered height is the second. The inset is 0 in a desktop webview
+and in a browser and non-zero only on Android — so a hardcoded offset tests clean
+on every surface that's easy to check and silently buries that many pixels of
+sticky chrome under the header on a phone (which is what made the collapsed
+toolbar's buttons untappable there). `--editor-chrome-h` includes `--safe-top`
+for the same reason. Also phone-only, and worth knowing before adding anything
+scroll-driven: UI that changes the scrollable height *in response to* scrolling
+has to ignore the `scrollTop` adjustment Chromium's scroll anchoring makes in
+reply, or it fights itself — see `src/hooks/CLAUDE.md`.
+
 **The visual language is "Studio Rack" — one look, not a theme system.** The UI is
 dressed as a piece of pro-audio hardware: graphite rails with lighter panel faceplates,
 machined bevels, engraved labels, an amber LED accent. Dark ("blackface") is the primary

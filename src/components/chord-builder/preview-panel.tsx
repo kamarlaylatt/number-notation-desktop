@@ -98,7 +98,7 @@ export default function PreviewPanel({ structure, mode, onModeChange }: Props) {
           // reason `RecentSongsPage` is mounted as a top-level sibling rather
           // than nested inside scrollable chrome.
           <div className="fixed inset-0 z-50 flex flex-col bg-background">
-            <div className="rack-brushed border-b border-border bg-card pt-[env(safe-area-inset-top)]">
+            <div className="rack-brushed border-b border-border bg-card pt-[var(--safe-top)]">
               <div className={cn(EDITOR_SHELL, 'flex items-center justify-between gap-2 py-3')}>
                 <p className="rack-label text-[0.9375rem]">Preview</p>
                 <Button

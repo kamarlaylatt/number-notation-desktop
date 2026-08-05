@@ -158,9 +158,12 @@ export default function EditorToolbar({
 }: Props) {
   return (
     // Continues the header's faceplate rather than sitting on the rails — the
-    // two together read as one piece of chrome. `top-14` tracks SiteHeader's
-    // `h-14`; keep them in step (src/components/CLAUDE.md).
-    <div className="sticky top-14 z-30 border-b bg-card/95 backdrop-blur-sm">
+    // two together read as one piece of chrome. The sticky offset is
+    // `--header-h` (globals.css) — SiteHeader's `h-14` *plus* the Android
+    // status-bar inset it pads itself by. Hardcoding `top-14` here buries this
+    // row under the header by the inset's height on a phone, which is not
+    // reproducible in a browser (see src/components/CLAUDE.md).
+    <div className="sticky top-[var(--header-h)] z-30 border-b bg-card/95 backdrop-blur-sm">
       <div className={cn(EDITOR_SHELL, "py-2 space-y-1.5")}>
         {/* Row 1: title + actions */}
         <div className="flex items-center gap-2">

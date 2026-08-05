@@ -84,9 +84,11 @@ item wider than the shell instead of scrolling inside it, which reintroduces
 page-level horizontal scroll.
 
 The preview column is `sticky top-[var(--editor-chrome-h)]` in split mode, where
-`--editor-chrome-h` (`src/globals.css`) is the combined height of `SiteHeader`
-plus the sticky `EditorToolbar` **as it renders in split mode** — i.e. without
-the tab-bar row, since `showTabBar` is false there. **This is a hand-maintained
+`--editor-chrome-h` (`src/globals.css`) is `--safe-top` plus the combined height
+of `SiteHeader` and the sticky `EditorToolbar` **as it renders in split mode** —
+i.e. without the tab-bar row, since `showTabBar` is false there. (The
+`--safe-top` term is the Android status-bar inset; every top-anchored offset in
+the app needs it — see `../CLAUDE.md`.) **This is a hand-maintained
 invariant, not a computed one** — if either component's row count or height
 changes, re-measure with `preview_inspect` (bounding-box bottom of the toolbar,
 at a `≥lg` viewport) and update the variable, the same way
@@ -283,6 +285,17 @@ joining the hide list:
 - **The Menu (⋮) dropdown** — losing New/Open/Recent Songs/Export while
   scrolled would be a real capability gap on a device with no menu bar
   (Android), not just a visual compaction.
+
+Two things about this were only ever wrong on a physical phone, both worth
+knowing before touching it:
+
+- The toolbar sticks to `--header-h`, **not** `top-14` — the header is taller
+  than its `h-14` by the Android status-bar inset, so a literal offset slid the
+  whole collapsed row under the header and made Key/Undo/Redo/Save/Menu
+  untappable. See `../CLAUDE.md`'s safe-area note.
+- Collapsing changes the page's scroll height, and Chromium's scroll anchoring
+  answers that by moving `scrollTop` — which the collapse hook used to read as
+  the user scrolling back up. See `hooks/CLAUDE.md`.
 
 It's implemented as `hidden`-class toggling, not conditional rendering: the
 title and style fields are `DraftInput`s holding an uncommitted local draft,
