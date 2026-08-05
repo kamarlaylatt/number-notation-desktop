@@ -6,6 +6,7 @@ import { useSongFileIo } from "@/hooks/use-song-file-io";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { useExportFormatPrompt } from "@/hooks/use-export-format-prompt";
 import { useMenuEvents } from "@/hooks/use-menu-events";
+import { useEditorHistory } from "@/hooks/use-editor-history";
 import { useIsSplitLayout } from "@/hooks/use-media-query";
 import { useRecentSongs } from "@/hooks/use-recent-songs";
 
@@ -51,6 +52,13 @@ export function ChordBuilderEditor() {
   const formatPrompt = useExportFormatPrompt();
   const recentSongs = useRecentSongs(fileIo, recentSongsOpen);
 
+  // The keyboard shortcut listens on `window`, so it has to stand down while
+  // any of these covers the editor — otherwise Ctrl+Z would rewrite the draft
+  // sitting invisibly behind a dialog or the Recent Songs page.
+  const history = useEditorHistory({
+    enabled: !guard.dialogOpen && !formatPrompt.dialogOpen && !recentSongsOpen,
+  });
+
   const guardedNew = () => guard.withGuard(fileIo.newSong);
   const guardedOpen = () => guard.withGuard(fileIo.openFile);
   const guardedLoadRecent = (path: string) =>
@@ -81,6 +89,8 @@ export function ChordBuilderEditor() {
     onExportJson: fileIo.exportJson,
     onOpenRecent: guardedLoadRecent,
     onOpenRecentSongs: () => setRecentSongsOpen(true),
+    onUndo: history.undo,
+    onRedo: history.redo,
   });
 
   return (
@@ -123,6 +133,10 @@ export function ChordBuilderEditor() {
         onExportPdf={requestExportPdf}
         onExportJson={fileIo.exportJson}
         onCopyText={requestCopyText}
+        onUndo={history.undo}
+        onRedo={history.redo}
+        canUndo={history.canUndo}
+        canRedo={history.canRedo}
         isDevMode={fileIo.isDevMode}
       />
 

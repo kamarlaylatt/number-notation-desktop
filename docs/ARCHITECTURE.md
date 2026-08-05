@@ -119,17 +119,44 @@ suite, since the logic itself now lives in Rust.
 
 One Zustand store ([src/store/editor-store.ts](src/store/editor-store.ts))
 holds the draft: `title`, `tempo`, `style`, `structure`, `nextSectionId`,
-`currentFilePath`, `savedSnapshot`. It is persisted to localStorage
-(`chord-editor-draft`), so an unsaved draft survives restarts.
+`currentFilePath`, `savedSnapshot`, plus the undo/redo stacks `past`/`future`.
+It is persisted to localStorage (`chord-editor-draft`), so an unsaved draft
+survives restarts — the history stacks excepted, see below.
 
 **Dirty tracking:** `savedSnapshot` is the serialized song as last saved or
 opened. `isDirty` (in `use-song-file-io`) is simply
-`serializeSongFile(current) !== savedSnapshot` — no flags to keep in sync.
+`serializeSongFile(current) !== savedSnapshot` — no flags to keep in sync. This
+pays off for undo: rewinding to the saved state makes the draft read as clean
+again with no extra bookkeeping.
 
 All structure mutations go through `useSongActions`, which produces a new
 `MusicStructure` on every change (immutably, so Zustand subscribers re-render
 correctly). Section-level actions are grouped into one `SectionActions` object
 so `SectionCard` takes a single prop instead of eight callbacks.
+
+**Undo/redo** is layered on top of that immutability rather than beside it. The
+four recording setters (`setTitle`, `setTempo`, `setStyle`, `setStructure`) push
+the pre-change state onto `past` and clear `future`, using the pure transitions in
+[src/lib/history.ts](src/lib/history.ts); `useEditorHistory` exposes
+`undo`/`redo`/`canUndo`/`canRedo` to the component layer and owns the app's only
+global keyboard shortcut. Because every mutation already funnels through
+`setStructure`, `useSongActions` needed no changes at all.
+
+Four decisions worth knowing, each with a rationale in
+[src/store/CLAUDE.md](src/store/CLAUDE.md):
+
+- Snapshots hold **references**, not clones — cheap thanks to structural sharing,
+  but it makes "never mutate in place" a correctness requirement rather than a
+  re-render nicety.
+- `nextSectionId` is **excluded** from snapshots, so section ids stay monotonic and
+  are never reused after an undo (lyric links reference bar and section ids).
+- The stacks are **not persisted**. Besides re-serializing the whole history on
+  every keystroke, a rehydrated snapshot would bypass the `merge` hook's
+  `normalizeStructure` call — the one thing that keeps a stale on-disk shape out
+  of the app.
+- Free-text inputs must **not** write to the store per keystroke, or the browser's
+  native undo inside them would push history entries instead of consuming them.
+  `chord-builder/draft-input.tsx` is the shared commit-on-blur input.
 
 ## Rendering pipeline
 

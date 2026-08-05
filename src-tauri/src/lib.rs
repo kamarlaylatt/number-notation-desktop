@@ -192,7 +192,23 @@ fn build_menu(app: &AppHandle, recents: &[String]) -> tauri::Result<Menu<Wry>> {
         .text("quit", "Quit")
         .build()?;
 
-    MenuBuilder::new(app).item(&file_menu).build()
+    // Deliberately no accelerators on these two. A native "CmdOrCtrl+Z" fires
+    // globally and would pre-empt the focused text field's own undo inside the
+    // webview; the frontend's keydown listener (use-editor-history.ts) already
+    // binds the shortcut with the focus-awareness that needs. These items also
+    // stay permanently enabled rather than tracking whether the undo stack is
+    // empty — refresh_menu rebuilds the whole menu whenever recents change, so
+    // enabled-state would have to be re-applied on every rebuild; the frontend
+    // no-ops on an empty stack instead. The toolbar buttons do grey out.
+    let edit_menu = SubmenuBuilder::new(app, "Edit")
+        .text("undo", "Undo")
+        .text("redo", "Redo")
+        .build()?;
+
+    MenuBuilder::new(app)
+        .item(&file_menu)
+        .item(&edit_menu)
+        .build()
 }
 
 #[cfg(desktop)]
@@ -356,6 +372,12 @@ pub fn run() {
                         }
                         "export-json" => {
                             let _ = app_handle.emit("menu-export-json", ());
+                        }
+                        "undo" => {
+                            let _ = app_handle.emit("menu-undo", ());
+                        }
+                        "redo" => {
+                            let _ = app_handle.emit("menu-redo", ());
                         }
                         "quit" => {
                             app_handle.exit(0);

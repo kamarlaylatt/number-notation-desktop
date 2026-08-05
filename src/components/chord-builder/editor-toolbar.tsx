@@ -7,7 +7,9 @@ import {
   EllipsisVertical,
   ClipboardCopyIcon,
   HistoryIcon,
+  Redo2Icon,
   SaveIcon,
+  Undo2Icon,
 } from "lucide-react";
 import { EDITOR_SHELL } from "@/lib/constants";
 import { KEY_OPTIONS, TIME_SIGNATURES } from "@/lib/music";
@@ -19,6 +21,7 @@ import {
   DropdownMenuPortal,
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
+import DraftInput from "@/components/chord-builder/draft-input";
 
 export type EditorTab = "edit" | "preview";
 export type StructureTab = "edit" | "lyrics";
@@ -42,6 +45,10 @@ interface Props {
   onExportPdf: () => void;
   onExportJson: () => void;
   onCopyText: () => void;
+  onUndo: () => void;
+  onRedo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
   /** Build-time developer flag (APP_MODE=development) — gates the
    *  "Export JSON" action, which dumps the raw song data for debugging. */
   isDevMode: boolean;
@@ -71,6 +78,10 @@ export default function EditorToolbar({
   onExportPdf,
   onExportJson,
   onCopyText,
+  onUndo,
+  onRedo,
+  canUndo,
+  canRedo,
   isDevMode,
   showTabBar,
 }: Props) {
@@ -82,13 +93,33 @@ export default function EditorToolbar({
       <div className={cn(EDITOR_SHELL, "py-2 space-y-1.5")}>
         {/* Row 1: title + actions */}
         <div className="flex items-center gap-2">
-          <input
-            type="text"
+          <DraftInput
             value={title}
-            onChange={(e) => onTitleChange(e.target.value)}
+            onCommit={onTitleChange}
+            aria-label="Song title"
             placeholder="Untitled song"
             className="flex-1 min-w-0 bg-transparent font-display text-base font-semibold tracking-tight placeholder:font-normal placeholder:text-muted-foreground outline-none"
           />
+          {/* Undo/Redo need a toolbar home regardless of the native Edit menu —
+              Android has no menu bar at all (see CLAUDE.md's parity rule). */}
+          <button
+            onClick={onUndo}
+            disabled={!canUndo}
+            title="Undo"
+            aria-label="Undo"
+            className="rack-key text-sm p-1.5 shrink-0"
+          >
+            <Undo2Icon className="size-3.5" />
+          </button>
+          <button
+            onClick={onRedo}
+            disabled={!canRedo}
+            title="Redo"
+            aria-label="Redo"
+            className="rack-key text-sm p-1.5 shrink-0"
+          >
+            <Redo2Icon className="size-3.5" />
+          </button>
           {isTauri() && (
             <button
               onClick={onSave}
@@ -189,10 +220,9 @@ export default function EditorToolbar({
 
           <div className="flex items-center gap-1.5 w-full sm:w-auto sm:flex-1 min-w-0">
             <span className="rack-label text-[0.6875rem] text-muted-foreground">Style</span>
-            <input
-              type="text"
+            <DraftInput
               value={style}
-              onChange={(e) => onStyleChange(e.target.value)}
+              onCommit={onStyleChange}
               placeholder="e.g. Pop, Rock"
               className="rack-inset flex-1 min-w-0 sm:max-w-[14rem] px-2 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
             />

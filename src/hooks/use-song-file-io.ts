@@ -41,13 +41,9 @@ export function useSongFileIo() {
   const structure = useEditorStore((s) => s.structure);
   const currentFilePath = useEditorStore((s) => s.currentFilePath);
   const savedSnapshot = useEditorStore((s) => s.savedSnapshot);
-  const setTitle = useEditorStore((s) => s.setTitle);
-  const setTempo = useEditorStore((s) => s.setTempo);
-  const setStyle = useEditorStore((s) => s.setStyle);
-  const setStructure = useEditorStore((s) => s.setStructure);
-  const setNextSectionId = useEditorStore((s) => s.setNextSectionId);
   const setCurrentFilePath = useEditorStore((s) => s.setCurrentFilePath);
   const setSavedSnapshot = useEditorStore((s) => s.setSavedSnapshot);
+  const loadSong = useEditorStore((s) => s.loadSong);
   const resetDraft = useEditorStore((s) => s.resetDraft);
 
   const baseName = title.trim() || "song";
@@ -223,15 +219,24 @@ export function useSongFileIo() {
 
   async function applyLoadedSong(path: string, bytes: Uint8Array) {
     const parsed = await decodeSongFile(bytes);
-    setTitle(parsed.title);
-    setTempo(parsed.tempo);
-    setStyle(parsed.style);
-    setStructure(parsed.structure);
-    setNextSectionId(nextIdFor(parsed.structure));
-    setCurrentFilePath(path);
-    setSavedSnapshot(
-      serializeSongFile(parsed.title, parsed.tempo, parsed.style, parsed.structure)
-    );
+    // One atomic store action rather than a run of setters: separate setTitle/
+    // setStyle/setStructure calls would each record an undo step, letting the
+    // user "undo" back into a half-loaded song. `loadSong` also clears the
+    // history, since undoing across a file open isn't meaningful.
+    loadSong({
+      title: parsed.title,
+      tempo: parsed.tempo,
+      style: parsed.style,
+      structure: parsed.structure,
+      nextSectionId: nextIdFor(parsed.structure),
+      currentFilePath: path,
+      savedSnapshot: serializeSongFile(
+        parsed.title,
+        parsed.tempo,
+        parsed.style,
+        parsed.structure
+      ),
+    });
     rememberRecent(path);
     toast.success("Song opened");
   }

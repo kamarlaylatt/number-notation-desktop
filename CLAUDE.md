@@ -72,6 +72,19 @@ in one place rather than at the call sites:
 `chord-editor-draft`. All structure mutations go through `useSongActions`, which
 rebuilds `MusicStructure` immutably.
 
+**The store's setters are the undo/redo choke point.** `setTitle`/`setTempo`/
+`setStyle`/`setStructure` each record the pre-change state onto a `past` stack (via
+the pure helpers in `src/lib/history.ts`), so `useSongActions` contains no history
+code and any mutation reaching those setters is undoable for free. Two invariants
+fall out of this, both detailed in `src/store/CLAUDE.md`: snapshots hold
+**references**, so nothing may ever mutate a `Section`/`Bar`/`Chord` in place; and
+**no free-text input may write to the store per keystroke** — use
+`chord-builder/draft-input.tsx`, because the browser's own undo inside such a field
+fires `input`, which would push a *new* history entry instead of consuming one. The
+stacks are in-memory only (`partialize` keeps them out of localStorage; `loadSong`
+and `resetDraft` clear them), and `nextSectionId` is deliberately not part of a
+snapshot so section ids stay monotonic across an undo.
+
 **The `.sn` codec lives in Rust, not TypeScript** (`SN1\0` magic + raw deflate + XOR
 with a build-time-baked `SN_XOR_KEY` from the gitignored `src-tauri/.env`). This is
 deliberate: the key must not appear in the frontend bundle. `encodeSongFile`/
@@ -153,8 +166,9 @@ files are the reference for future work — they decay if left behind.
   are not currently possible without config changes; keep logic worth testing in `lib/`.
 - New chord qualities: add to `Quality`, `QUALITY_SUFFIX`, `QUALITY_LABEL`, `QUALITIES`
   in `music.ts` — the picker and parser pick them up automatically.
-- Every native File-menu action must also have a toolbar button, because Android has no
-  menu bar.
+- Every native menu action (File **and** Edit) must also have a toolbar button, because
+  Android has no menu bar. The Edit menu's Undo/Redo carry no keyboard accelerator on
+  purpose — see `src/components/chord-builder/CLAUDE.md`.
 - `Bar.id` and `Section.id` are stable identities (lyric links reference bar ids so they
   survive reordering). Never renumber them; section ids come from the store's
   `nextSectionId` counter and are never reused.

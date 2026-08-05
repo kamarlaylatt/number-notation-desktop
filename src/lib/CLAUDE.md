@@ -2,8 +2,9 @@
 
 Pure domain logic. No React, no Tauri imports (`song-file.ts` is the one
 exception — see below). **This is the only directory with automated tests**
-(`music.test.ts`, `song-file.test.ts`, `pdf-export.test.ts`, run by `npm test`);
-anything here should stay unit-testable in a plain Node environment.
+(`music.test.ts`, `song-file.test.ts`, `pdf-export.test.ts`, `history.test.ts`,
+run by `npm test`); anything here should stay unit-testable in a plain Node
+environment.
 
 > **When adding new modules or invariants here, update this file** — it's the
 > reference for understanding what each file does and how they coordinate.
@@ -25,6 +26,15 @@ anything here should stay unit-testable in a plain Node environment.
   the call site — `renderChord`/`renderNumberChord` in `music.ts` are correct as
   Unicode and must stay that way for on-screen display and the clipboard path;
   only the PDF path needs the transliteration.
+- `history.ts` — the undo/redo stack transitions (`recordEdit`, `applyUndo`,
+  `applyRedo`, `pushSnapshot`) and `HISTORY_LIMIT`. Pure and total: it takes the
+  two stacks plus the current `SongSnapshot` and returns new ones, never reading
+  the store. `store/editor-store.ts` is the only caller, which is what keeps the
+  branching here — where it's testable — instead of inside the store, which the
+  `node` test environment can't import cleanly (zustand `persist` has no
+  `localStorage` there). `SongSnapshot`'s four fields are deliberately
+  `serializeSongFile`'s four arguments; see `store/CLAUDE.md` for why
+  `nextSectionId` is excluded and why snapshots may hold references.
 - `recent-files.ts` — `recentFileDisplayName(path)`, a one-function best-effort
   basename extractor for the Recent Songs page, mirroring the same
   last-path-segment logic `build_menu` uses in `src-tauri/src/lib.rs` for the

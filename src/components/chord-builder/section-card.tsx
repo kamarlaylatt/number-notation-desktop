@@ -116,6 +116,13 @@ export default function SectionCard({
       ? section.bars[panel.barIndex]?.timeSignature ?? null
       : null
 
+  /** Whether the bar/beat the open panel points at still exists. An undo (or a
+   *  file opened while the sheet is up) can delete it, and the sheet is keyed
+   *  per beat so it does *not* remount — it would re-render against a missing
+   *  target, showing a stale chord it can no longer commit. */
+  const panelTargetExists =
+    panel?.type === 'chord' ? currentChord !== null : currentTimeSig !== null
+
   function pickDegree(degree: Degree) {
     if (panel?.type !== 'chord' || !currentChord) return
     const { barIndex, beatIndex } = panel
@@ -316,7 +323,7 @@ export default function SectionCard({
       </div>}
 
       {/* Bottom sheet */}
-      {!collapsed && panel && (
+      {!collapsed && panel && panelTargetExists && (
         <ChordPickerSheet
           key={`${panel.type}-${panel.barIndex}-${panel.type === 'chord' ? panel.beatIndex : ''}`}
           panel={panel}

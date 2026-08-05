@@ -145,6 +145,16 @@ therefore no-ops when the draft still equals the current chord's own rendered
 text, so merely focusing and blurring the field (or its auto-select-all on open)
 can never silently flip a chord to its enharmonic sibling.
 
+## The picker sheet needs its target to still exist
+
+`SectionCard` gates the sheet on `panelTargetExists` as well as `panel`, because
+the sheet is keyed per beat and therefore does **not** remount when the structure
+changes underneath it. An undo (or a file opened while it's up) can delete the bar
+it points at, leaving it re-rendering with `currentChord === null` and a draft
+seeded from the vanished chord — it degrades rather than crashes, but shows a
+stale chord it can no longer commit. The guard covers both panel kinds, since a
+`timesig` panel can lose its bar the same way.
+
 ## The picker sheet is remounted per beat
 
 `SectionCard` renders `ChordPickerSheet` with
@@ -166,6 +176,19 @@ occurrences, in and out).
   prop before setting `editing`, so an external change (a file opened since
   mount) isn't clobbered by a stale draft. Commit on blur and on Enter, revert on
   Escape. Empty input reverts rather than saving a blank name.
+- **Never write free text to the store on every keystroke.** This is now a
+  correctness rule, not a preference: the store's setters record undo history, so
+  a keystroke-per-write input means the browser's own Ctrl+Z inside that field
+  fires `input` → `onChange` → a *new* history entry, growing the undo stack
+  instead of shrinking it (and `use-editor-history.ts` steps aside inside text
+  fields precisely so native undo can work there). `draft-input.tsx` packages the
+  pattern for an always-visible field — the toolbar's title and style inputs use
+  it. The three click-to-edit fields above still implement it inline; they could
+  adopt `DraftInput` but haven't been converted.
+  Its two subtleties, if you touch it: `blur()` dispatches its handler
+  *synchronously*, so Escape sets a **ref** (not state) to tell the blur handler
+  to discard, and Enter merely blurs rather than committing — making blur the
+  single commit point so Enter can't commit twice.
 - **Chord edits are whole-chord writes.** `updateBeat` replaces the chord, so
   `pickAccidental`/`pickQuality`/`pickBaseDegree` all re-pass the other fields
   explicitly. If you add a field to `Chord`, you must thread it through *every*
@@ -238,11 +261,26 @@ elsewhere would spend that signal.
 
 ## Toolbar / menu parity
 
-Android has no native menu bar, so every File action must be reachable from
-`editor-toolbar.tsx` too. `onSave` is currently wired to both the standalone save
-button and a dropdown item; `New`, `Open`, `Recent Songs`, `Export PDF`, and
-`Copy text` live in the dropdown. Anything new added to the Rust menu needs a
-toolbar counterpart here.
+Android has no native menu bar, so every File **and Edit** action must be
+reachable from `editor-toolbar.tsx` too. `onSave` is currently wired to both the
+standalone save button and a dropdown item; `New`, `Open`, `Recent Songs`,
+`Export PDF`, and `Copy text` live in the dropdown. Anything new added to the Rust
+menu needs a toolbar counterpart here.
+
+`Undo`/`Redo` are the Edit menu's two items and appear as icon buttons in toolbar
+row 1, before Save — always visible rather than in the dropdown, since they're the
+most-repeated actions in the app. They're the only `disabled` buttons in this
+directory; the dimming comes from `.rack-key:disabled` in `globals.css`, not a
+`disabled:` utility at the call site. Row 1 fits all four keys plus the title
+input down to 360px (verified) — check that again if you add a fifth.
+
+Two deliberate divergences from the rest of the parity table: the native Edit
+items carry **no accelerator** (a native `CmdOrCtrl+Z` fires globally and would
+pre-empt text-field undo inside the webview — `use-editor-history.ts` binds the
+keyboard with the focus-awareness that needs), and they stay **permanently
+enabled** while the toolbar buttons grey out, because `refresh_menu` rebuilds the
+whole menu whenever recents change and enabled-state would have to be re-applied
+every time. The frontend no-ops on an empty stack.
 
 `Recent Songs` is the one item with no per-file quick-open counterpart in the
 dropdown — it opens `RecentSongsPage` (`recent-songs-page.tsx`) rather than a

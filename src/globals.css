@@ -289,6 +289,13 @@
     transform: translateY(1px);
     box-shadow: none;
   }
+  /* An unavailable key reads as unlit rather than merely unresponsive. The
+     hover/active rules above already opt out of the press physics; this is the
+     visual half, kept here so no call site hand-rolls its own dimming. */
+  .rack-key:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
 
   /* Recessed well for an input or a select — the inverse bevel of .rack-panel. */
   .rack-inset {

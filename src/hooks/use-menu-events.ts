@@ -10,12 +10,14 @@ export interface MenuEventHandlers {
   onExportJson: () => void;
   onOpenRecent: (path: string) => void;
   onOpenRecentSongs: () => void;
+  onUndo: () => void;
+  onRedo: () => void;
 }
 
 /**
- * Wires the native "File" menu events to the given handlers. Subscribes once
- * and dispatches through a ref, so handlers always see fresh state without
- * re-subscribing on every render.
+ * Wires the native "File" and "Edit" menu events to the given handlers.
+ * Subscribes once and dispatches through a ref, so handlers always see fresh
+ * state without re-subscribing on every render.
  */
 export function useMenuEvents(handlers: MenuEventHandlers) {
   const handlersRef = useRef(handlers);
@@ -33,6 +35,8 @@ export function useMenuEvents(handlers: MenuEventHandlers) {
         handlersRef.current.onOpenRecent(event.payload)
       ),
       listen("menu-recent-songs", () => handlersRef.current.onOpenRecentSongs()),
+      listen("menu-undo", () => handlersRef.current.onUndo()),
+      listen("menu-redo", () => handlersRef.current.onRedo()),
     ];
     return () => {
       // Unlisten once registration resolves, even if we unmounted first.

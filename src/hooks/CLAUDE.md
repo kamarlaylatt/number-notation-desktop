@@ -8,10 +8,15 @@ setters.** Components consume these hooks and never reach past them.
 > **When adding new hooks or changing the Tauri boundary, update this file** — it
 > defines the contract between platform calls and the component layer.
 
-## Seven hooks, seven jobs — don't blur them
+## Eight hooks, eight jobs — don't blur them
 
 - `use-song-actions.ts` — structure CRUD (sections/bars/beats/key/arrangement/lyrics).
-  Pure store glue, zero Tauri.
+  Pure store glue, zero Tauri. Contains **no** undo/redo code: every mutation here
+  reaches `setStructure`, and that setter is what records history (see
+  `store/CLAUDE.md`).
+- `use-editor-history.ts` — undo/redo. Exposes `{undo, redo, canUndo, canRedo}`
+  over the store's `past`/`future`, and owns the app's *only* global keyboard
+  shortcut (see below). No Tauri.
 - `use-song-file-io.ts` — the only file that imports `@tauri-apps/plugin-dialog`,
   `plugin-fs`, `plugin-clipboard-manager`, and `@tauri-apps/api/core`'s `invoke`
   directly. New native calls belong here, not scattered elsewhere. Besides the
@@ -21,7 +26,7 @@ setters.** Components consume these hooks and never reach past them.
   `readSongBytes` helper — the same `isAndroid()`-branching read
   `loadSongFromPath` uses — then decodes just the title, without touching the
   editor draft) for the Recent Songs page.
-- `use-menu-events.ts` — subscribes to the eight `menu-*` events emitted from
+- `use-menu-events.ts` — subscribes to the ten `menu-*` events emitted from
   Rust, once, for the lifetime of the app.
 - `use-unsaved-changes-guard.ts` / `use-export-format-prompt.ts` — promise-based
   "ask the user, then continue" plumbing for a dialog the *caller* renders.
@@ -40,6 +45,35 @@ setters.** Components consume these hooks and never reach past them.
   duplicating its native calls. Reads through a ref to the latest `fileIo`
   (same shape as `use-menu-events.ts`'s `handlersRef`) so the fetch effect
   only depends on `open`, not on `fileIo`'s unmemoized function identities.
+
+## `use-editor-history.ts` is the one hook with two jobs, on purpose
+
+It's both a state accessor and a `window` `keydown` listener. That reads against
+"eight hooks, eight jobs," and the justification is that the two can't be used
+apart — any consumer of the accessor wants the shortcut, so splitting them would
+produce two hooks that must always be called together. (`use-media-query.ts` sets
+the precedent for a hook living here for non-Tauri reasons.)
+
+Four bail-out conditions, each load-bearing:
+
+- **The event target is an `<input>`/`<textarea>`/`contenteditable`** — the
+  focused field's own native undo handles it. This is only safe because *every*
+  free-text field in the app keeps a local draft and writes to the store on blur
+  (`components/chord-builder/draft-input.tsx`). A store-backed input that wrote
+  on every keystroke would break this: the browser's undo fires an `input` event,
+  so `onChange` would run and *push a new history entry* — Ctrl+Z in the field
+  would grow the stack instead of shrinking it. Don't reintroduce one.
+- **`event.isComposing`** — mid-IME-composition the keystroke belongs to the
+  composition, not to us.
+- **`enabled` is false** — the listener is on `window`, so without this Ctrl+Z
+  would rewrite the draft sitting invisibly behind the unsaved-changes dialog,
+  the export-format dialog, or the Recent Songs page. `chord-builder-editor.tsx`
+  passes the flag since it owns those three pieces of state.
+- **Ctrl+Y requires `ctrlKey && !metaKey`** so it can't shadow a Cmd binding.
+
+It follows `use-menu-events.ts`'s ref pattern — subscribe once with `[]` deps and
+dispatch through a ref — because `canUndo`/`canRedo` flip on nearly every edit and
+the listener must not be torn down and re-registered each time.
 
 ## `isDirty` is derived, not tracked
 
@@ -118,7 +152,7 @@ way to replace the draft), route it through `guard.withGuard(...)` in
 ## Menu event wiring
 
 `useMenuEvents` stores handlers in a ref and subscribes exactly once (empty
-effect deps), so the eight `listen(...)` calls aren't re-registered on every
+effect deps), so the ten `listen(...)` calls aren't re-registered on every
 render — dispatch always goes through `handlersRef.current`, so handlers can
 close over fresh state without the subscription itself needing to change. Follow
 this pattern for any new `menu-*` event rather than adding a `useEffect` with
