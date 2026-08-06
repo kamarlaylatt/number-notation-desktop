@@ -9,6 +9,15 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
+      // Lift the stack clear of the Android navigation bar. A toast is
+      // `position: fixed`, so unlike page content it can never be scrolled into
+      // view — at sonner's default 16px it renders *behind* the system bar on a
+      // phone, so saving looks like it did nothing. `--safe-bottom` is 0 on
+      // desktop and in a browser, making this a no-op there. Both props are
+      // needed: sonner writes `--offset-*` above 600px and `--mobile-offset-*`
+      // below it, and the narrow layout is in the second bucket.
+      offset={{ bottom: "calc(1rem + var(--safe-bottom))" }}
+      mobileOffset={{ bottom: "calc(1rem + var(--safe-bottom))" }}
       icons={{
         success: (
           <CircleCheckIcon className="size-4" />

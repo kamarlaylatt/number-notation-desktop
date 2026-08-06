@@ -251,10 +251,21 @@ things only matter on mobile:
 ## Security
 
 - **CSP** ([tauri.conf.json](src-tauri/tauri.conf.json)): `default-src 'self'`
-  with `style-src 'unsafe-inline'` (required by dnd-kit/Base UI/sonner inline
-  styles) and `connect-src ipc: http://ipc.localhost` for Tauri IPC. `devCsp`
-  additionally allows the Vite dev server for HMR. Tauri auto-nonces its
+  with `style-src 'unsafe-inline'` (required by dnd-kit/Base UI inline style
+  *attributes*) and `connect-src ipc: http://ipc.localhost` for Tauri IPC.
+  `devCsp` additionally allows the Vite dev server for HMR. Tauri auto-nonces its
   injected init scripts — don't set `dangerousDisableAssetCspModification`.
+  - **`'unsafe-inline'` buys nothing for injected `<style>` elements in a
+    bundled app, and the difference is invisible in dev.** `tauri build` nonces
+    every `<style>` in `index.html` (the anti-flash background block) and adds
+    that `'nonce-…'` to `style-src`; a nonce makes `'unsafe-inline'` inert for
+    elements, so a library that ships its CSS via
+    `document.createElement("style")` gets silently dropped — while `tauri dev`,
+    which serves Vite's un-rewritten HTML, looks fine. Import such a library's
+    stylesheet instead so Vite bundles it (`main.tsx` does this for
+    `sonner/dist/styles.css`; without it every toast lays out just below the
+    page and is unreachable under `body { overflow: hidden }`). See
+    `src/components/ui/CLAUDE.md`.
 - **Capabilities** are minimal: dialog, dialog-scoped fs read/write, clipboard
   write. No shell, no opener, no HTTP.
 - **Input validation** is layered: `parseSongFile` sanitizes anything read

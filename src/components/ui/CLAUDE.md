@@ -54,11 +54,38 @@ from `src/globals.css`. Add new primitives by hand.
   nearly invisible over the graphite background.
 - `sonner.tsx` bridges the toast theme to our CSS variables via `--normal-bg`
   etc. and reads the active theme from `next-themes`. Toasts are triggered by
-  `toast()` calls from the hooks layer, not from components.
+  `toast()` calls from the hooks layer, not from components. Its `offset`/
+  `mobileOffset` props add `--safe-bottom` (the Android navigation-bar inset) to
+  the default 16px — **keep both.** A toast is `position: fixed`, so unlike page
+  content it can't be scrolled out from under a system bar: at the bare 16px the
+  "Song saved" confirmation renders behind the navigation bar on a phone and is
+  never seen, while looking perfect on desktop and in a browser where the inset
+  is 0. Sonner writes `--offset-*` above 600px and `--mobile-offset-*` below it,
+  so setting only one leaves half the widths broken.
 
 ## CSP constraint
 
-`style-src` allows `'unsafe-inline'` specifically because Base UI, dnd-kit, and
-sonner inject inline styles; `script-src` does **not** allow it. Keep any new
-primitive free of inline `<script>` or `eval`-style dynamic code, or it will work
-in `npm run dev` and break under `tauri build`.
+`style-src` allows `'unsafe-inline'` for the inline `style` **attributes** Base UI
+and dnd-kit set; `script-src` does **not** allow it. Keep any new primitive free
+of inline `<script>` or `eval`-style dynamic code, or it will work in
+`npm run dev` and break under `tauri build`.
+
+**`'unsafe-inline'` does not cover an injected `<style>` element in a bundled
+app** — don't rely on it. `tauri build` stamps `nonce="__TAURI_STYLE_NONCE__"`
+onto every `<style>` in `index.html` (currently the anti-flash background block)
+and appends the matching `'nonce-…'` to `style-src` at runtime; per CSP3 a nonce
+in a directive makes `'unsafe-inline'` inert for *elements*, so any stylesheet a
+library injects with `document.createElement("style")` is silently dropped. Only
+in the bundle: `dev`/`tauri dev` serve `index.html` straight from Vite, so it has
+no nonce and everything works — the classic "works in dev, broken after build".
+
+This is why `main.tsx` imports `sonner/dist/styles.css`: Vite then bundles those
+rules into the app's own CSS asset, which loads from `'self'` and is unaffected.
+Without it the toaster renders with `position: static`/`z-index: auto` and every
+toast lays out just past the bottom of the page, where `body { overflow: hidden }`
+means it can never be scrolled to — saving looks like it did nothing. **If you add
+a dependency that injects its own stylesheet, import that stylesheet the same
+way** rather than loosening the CSP or reaching for
+`dangerousDisableAssetCspModification`. (`next-themes`'
+`disableTransitionOnChange` is a known, purely cosmetic casualty of the same
+rule.)

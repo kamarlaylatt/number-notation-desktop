@@ -36,6 +36,14 @@ that many pixels of content under the header on a phone. That's exactly how
 (taps landed on the header, which is `z-40` over the toolbar's `z-30`);
 `--editor-chrome-h` adds `--safe-top` for the same reason.
 
+`--safe-bottom` (`env(safe-area-inset-bottom, 0px)`) is the same story for the
+navigation bar, and it matters most for `position: fixed` UI, which can't be
+scrolled out from under a system bar — `ui/sonner.tsx`'s toast offset is the
+current user (see `ui/CLAUDE.md`). Both insets are 0 on desktop and in a browser,
+so **neither of these bugs is reproducible anywhere except a phone**; to check
+one, override the variable (`:root { --safe-top: 28px }`) in the browser and
+re-measure.
+
 `ThemeToggle` gates its icon behind a `mounted` flag because `resolvedTheme` is
 only known client-side — the same pattern is needed for anything else that
 renders differently per theme.

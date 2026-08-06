@@ -158,6 +158,14 @@
   --safe-top: env(safe-area-inset-top, 0px);
   --header-h: calc(3.5rem + var(--safe-top));
 
+  /* The Android *navigation* bar overlap, 0 everywhere else — the bottom half
+     of the same story. Anything anchored to the bottom of the viewport has to
+     add it, or the system bar sits on top of it. `ui/sonner.tsx` uses it for the
+     toast offset: a toast is `position: fixed` and can't be scrolled into view,
+     so without this the "Song saved" confirmation renders *behind* the
+     navigation bar on a phone and is simply never seen. */
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
   /* SiteHeader (--header-h) + the 2-row sticky EditorToolbar as it renders in
      the split layout (title/actions row + key/time/style row — the tab-bar row
      is hidden there, see `showTabBar`). The split-layout preview column

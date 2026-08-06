@@ -142,7 +142,11 @@ and in a browser and non-zero only on Android — so a hardcoded offset tests cl
 on every surface that's easy to check and silently buries that many pixels of
 sticky chrome under the header on a phone (which is what made the collapsed
 toolbar's buttons untappable there). `--editor-chrome-h` includes `--safe-top`
-for the same reason. Also phone-only, and worth knowing before adding anything
+for the same reason, and `--safe-bottom` is the navigation-bar half of the same
+problem — it's what keeps sonner's toasts (`position: fixed`, so never
+scrollable into view) from rendering behind the system bar, which is why saving
+appeared to do nothing on Android. Both insets are 0 off-device, so simulate one
+by overriding the variable in a browser rather than trusting that it looks fine. Also phone-only, and worth knowing before adding anything
 scroll-driven: UI that changes the scrollable height *in response to* scrolling
 has to ignore the `scrollTop` adjustment Chromium's scroll anchoring makes in
 reply, or it fights itself — see `src/hooks/CLAUDE.md`.
