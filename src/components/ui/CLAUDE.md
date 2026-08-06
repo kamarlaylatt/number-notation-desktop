@@ -86,6 +86,10 @@ toast lays out just past the bottom of the page, where `body { overflow: hidden 
 means it can never be scrolled to — saving looks like it did nothing. **If you add
 a dependency that injects its own stylesheet, import that stylesheet the same
 way** rather than loosening the CSP or reaching for
-`dangerousDisableAssetCspModification`. (`next-themes`'
-`disableTransitionOnChange` is a known, purely cosmetic casualty of the same
-rule.)
+`dangerousDisableAssetCspModification`.
+
+A library that lets you *hand it* the nonce can be fixed that way instead —
+`../theme-provider.tsx` reads the stamped nonce off the DOM and passes it to
+next-themes, which is what keeps `disableTransitionOnChange` working in a build.
+Note it reads `style[nonce]`, **not** a `<meta http-equiv>` tag: a bundled app
+receives its CSP as an HTTP response header, so there is no meta tag to parse.

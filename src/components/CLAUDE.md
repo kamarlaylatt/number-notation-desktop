@@ -21,8 +21,17 @@ Reading derived values from `@/lib/music` (`renderChord`, `renderArrangement`,
 
 Only app-shell pieces: `site-header.tsx` (sticky, `z-40`, with
 `pt-[var(--safe-top)]` — that padding is what keeps the header clear of
-the Android status bar; don't drop it), `theme-provider.tsx` (a thin pass-through
-over `next-themes`), and `theme-toggle.tsx`.
+the Android status bar; don't drop it), `theme-provider.tsx`, and
+`theme-toggle.tsx`.
+
+`ThemeProvider` is *almost* a pass-through over `next-themes`: the one thing it
+adds is reading the CSP nonce Tauri stamps onto `index.html`'s inline `<style>`
+and forwarding it as next-themes' `nonce` prop. Without that,
+`disableTransitionOnChange` is silently inert in a bundled app — next-themes
+implements it by injecting a `<style>`, and a nonce in `style-src` makes
+`'unsafe-inline'` inert for elements. It's the same rule that broke sonner's
+toasts; see the CSP section in `ui/CLAUDE.md` before adding a dependency that
+ships CSS at runtime.
 
 **Anything measuring from the top of the viewport must go through
 `--header-h`, never a literal `3.5rem`/`top-14`.** `--safe-top`
