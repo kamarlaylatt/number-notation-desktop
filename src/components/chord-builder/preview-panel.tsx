@@ -45,6 +45,7 @@ const FONT_SIZE_CLASSES: Record<
   base: { main: 'text-base', secondary: 'text-sm', tagHeight: 'h-4', lineGap: 'space-y-1', rowGap: 'gap-y-1' },
   lg: { main: 'text-lg', secondary: 'text-base', tagHeight: 'h-5', lineGap: 'space-y-1.5', rowGap: 'gap-y-1.5' },
   xl: { main: 'text-xl', secondary: 'text-lg', tagHeight: 'h-6', lineGap: 'space-y-2', rowGap: 'gap-y-2' },
+  '2xl': { main: 'text-2xl', secondary: 'text-xl', tagHeight: 'h-7', lineGap: 'space-y-2.5', rowGap: 'gap-y-2.5' },
 }
 
 interface Props {

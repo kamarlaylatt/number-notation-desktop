@@ -22,11 +22,20 @@ environment.
   filled-rectangle bar separators (`drawSeparator`, mirroring `BarSeparator`)
   instead of a single string containing literal `|`/`||` characters — see
   `buildBarItems`/`drawItems` for the shared layout, and `chord-builder/CLAUDE.md`
-  for the on-screen equivalent. The RGB constants at the top of the file are
-  hand-sampled from the light-mode computed style of `.text-primary`/
-  `.text-readout-dim`/`.bg-signal` (PDF has no dark mode to source from), not
-  derived from the OKLCh tokens automatically — re-sample them if those tokens
-  change. Every string reaching `doc.text()` is routed through the local
+  for the on-screen equivalent. `buildSongPdf` also takes a `PreviewFontSize`
+  parameter (default `'base'`, byte-identical to the output before this
+  parameter existed) that scales the *body* content only — chord/rest font
+  size, line height, section gap, and every separator/token spacing constant
+  — via the `PDF_SIZING` lookup table, one entry per size, mirroring
+  `preview-panel.tsx`'s `FONT_SIZE_CLASSES`; add a new size by extending both
+  tables together. The document title/key/time/style header stays a fixed
+  18pt regardless, since the preference is specifically about the same
+  content the on-screen preview's text-size setting controls, not the whole
+  document. The RGB constants at the top of the file are hand-sampled from
+  the light-mode computed style of `.text-primary`/`.text-readout-dim`/
+  `.bg-signal` (PDF has no dark mode to source from), not derived from the
+  OKLCh tokens automatically — re-sample them if those tokens change. Every
+  string reaching `doc.text()` is routed through the local
   `pdfSafe()` helper first — jsPDF's built-in fonts use WinAnsiEncoding, which
   has no glyph for the `♯`/`♭` `renderChord` emits in Number mode. One
   out-of-range character doesn't just drop; jsPDF falls back to emitting the

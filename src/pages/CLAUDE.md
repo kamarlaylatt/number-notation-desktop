@@ -52,10 +52,14 @@ maintain, and the header keeps its one-tap shortcut. Its second control, a
 `useNotationStyle()` (`src/hooks/CLAUDE.md`) — another cross-cutting
 preference kept independent of the song draft for the same reason as theme,
 persisted to its own `localStorage` key rather than `editor-store.ts`. Its
-third control, a `.rack-segment` of three "A" buttons rendered at increasing
+third control, a `.rack-segment` of four "A" buttons rendered at increasing
 sizes (so the control previews its own effect), reads/writes
-`usePreviewFontSize()` the same way — a preview-only preference with no PDF
-or clipboard consumer, unlike the other two.
+`usePreviewFontSize()` the same way — it also scales PDF export (unlike
+Dark Mode/Chord Notation's Switch and two-button segment, this one and the
+notation-style segment above it both needed a responsive stack-below-`sm`
+layout — see `settings-page.tsx` — because a phone-width row otherwise
+squeezes the segment past its min-content width and `.rack-segment` clips
+the overflow rather than wrapping it).
 
 ## Guard coordination across pages
 

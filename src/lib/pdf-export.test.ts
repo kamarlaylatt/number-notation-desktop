@@ -123,4 +123,32 @@ describe('buildSongPdf', () => {
     // At least one separator was drawn as a filled rectangle (`re` path + `f` fill).
     expect(raw).toMatch(/re\nf/)
   })
+
+  it('scales the body font size with the fontSize parameter', () => {
+    const structure: MusicStructure = {
+      version: 0.2,
+      data: {
+        key: 'C',
+        defaultTimeSig: [4, 4],
+        arrangement: [1],
+        sections: [
+          {
+            id: 1,
+            name: 'Verse 1',
+            bars: [{ id: 1, timeSignature: [4, 4], notes: [{ chord: { note: '1' } }] }],
+            lyrics: [],
+          },
+        ],
+      },
+    }
+
+    // Omitting fontSize defaults to 'base' — must match the PDF's original,
+    // pre-preference 11pt body font exactly (byte-for-byte with older output).
+    const base = Buffer.from(buildSongPdf('Song', '', structure, 'chords')).toString('latin1')
+    expect(base).toContain('/F5 11 Tf')
+
+    const xxl = Buffer.from(buildSongPdf('Song', '', structure, 'chords', 'dash', '2xl')).toString('latin1')
+    expect(xxl).toContain('/F5 18 Tf')
+    expect(xxl).not.toContain('/F5 11 Tf')
+  })
 })

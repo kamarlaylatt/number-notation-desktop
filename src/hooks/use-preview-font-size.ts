@@ -1,14 +1,11 @@
 import { useState } from "react";
 
 import { PREVIEW_FONT_SIZE_STORAGE_KEY } from "@/lib/constants";
+import { type PreviewFontSize } from "@/lib/music";
 
-/** How large the Chords/C & L/Clean L/Lyrics preview text renders — a
- *  presentation-only concern, so (unlike `NotationStyle`) this type has no
- *  reason to live in `@/lib/music`; nothing outside the preview panel reads
- *  it. */
-export type PreviewFontSize = "base" | "lg" | "xl";
+export type { PreviewFontSize };
 
-const VALID_SIZES: PreviewFontSize[] = ["base", "lg", "xl"];
+const VALID_SIZES: PreviewFontSize[] = ["base", "lg", "xl", "2xl"];
 
 function readStoredSize(): PreviewFontSize {
   const stored = localStorage.getItem(PREVIEW_FONT_SIZE_STORAGE_KEY);

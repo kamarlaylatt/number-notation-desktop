@@ -2,6 +2,7 @@ import { jsPDF } from "jspdf";
 import {
   MusicStructure,
   NotationStyle,
+  PreviewFontSize,
   PreviewMode,
   RenderedBar,
   getSectionLyricLine,
@@ -11,9 +12,50 @@ import {
 } from "@/lib/music";
 
 const PAGE_MARGIN = 40;
-const LINE_HEIGHT = 18;
-const SECTION_GAP = 10;
-const BODY_FONT_SIZE = 11;
+
+interface PdfSizing {
+  bodyFontSize: number;
+  lineHeight: number;
+  sectionGap: number;
+  tokenGap: number;
+  sepMargin: number;
+  sepLineWidth: number;
+  doubleGap: number;
+}
+
+/** Mirrors the on-screen `FONT_SIZE_CLASSES` table in `preview-panel.tsx` —
+ *  same preference, same escalation, just expressed in points instead of
+ *  Tailwind classes. `base` is exactly today's previous fixed values (11pt
+ *  body / 18pt line height / etc.), so a caller that omits `fontSize`
+ *  entirely gets byte-identical output to before this table existed. Every
+ *  other field scales roughly in step with `bodyFontSize`, for the same
+ *  reason the on-screen `lineGap`/`rowGap`/`tagHeight` scale with it: a fixed
+ *  gap or stroke width reads as increasingly cramped/thin as the text around
+ *  it grows. Add a new size by extending this one table, matching
+ *  `preview-panel.tsx`'s `FONT_SIZE_CLASSES` and `PreviewFontSize`
+ *  (`@/lib/music`) — not by threading more parameters through this file. */
+const PDF_SIZING: Record<PreviewFontSize, PdfSizing> = {
+  base: { bodyFontSize: 11, lineHeight: 18, sectionGap: 10, tokenGap: 5, sepMargin: 4, sepLineWidth: 1, doubleGap: 2 },
+  lg: { bodyFontSize: 13, lineHeight: 21, sectionGap: 11, tokenGap: 6, sepMargin: 4.5, sepLineWidth: 1, doubleGap: 2 },
+  xl: {
+    bodyFontSize: 15,
+    lineHeight: 24,
+    sectionGap: 13,
+    tokenGap: 7,
+    sepMargin: 5,
+    sepLineWidth: 1.25,
+    doubleGap: 2.5,
+  },
+  "2xl": {
+    bodyFontSize: 18,
+    lineHeight: 29,
+    sectionGap: 15,
+    tokenGap: 8,
+    sepMargin: 6,
+    sepLineWidth: 1.5,
+    doubleGap: 3,
+  },
+};
 
 /** jsPDF's built-in fonts (Courier/Helvetica) use WinAnsiEncoding, which has no
  *  glyph for the ♯/♭ that `renderChord` emits in Number-mode key. A character
@@ -41,17 +83,14 @@ const DIM_RGB: [number, number, number] = [89, 94, 100]; // --readout-dim, light
 // as too vivid next to the amber chords.
 const BAR_RGB: [number, number, number] = [121, 198, 149];
 
-const SEP_LINE_WIDTH = 1; // pt, a bar-separator stroke's width
-const SEP_MARGIN = 4; // pt, gap on each side of a separator (its "outer" spacing)
-const DOUBLE_SEP_GAP = 2; // pt, gap between a double bar's two strokes — always
-// tight and fixed, independent of SEP_MARGIN, so it reads as one mark
-const TOKEN_GAP = 5; // pt, gap between chord/rest tokens within a bar
-const SEP_HEIGHT_RATIO = 0.85; // fraction of LINE_HEIGHT a separator rect spans
-const SEP_TOP_RATIO = 0.72; // fraction of LINE_HEIGHT above the text baseline
-// a separator rect starts at — both tuned by eye against BODY_FONT_SIZE/
-// LINE_HEIGHT; there's no visual PDF renderer in this environment, so these
-// are print-safe estimates rather than a measured value like the on-screen
-// `self-stretch` (which needs no equivalent tuning at all).
+const SEP_HEIGHT_RATIO = 0.85; // fraction of sizing.lineHeight a separator rect spans
+const SEP_TOP_RATIO = 0.72; // fraction of sizing.lineHeight above the text baseline
+// a separator rect starts at — both tuned by eye against a body font size;
+// there's no visual PDF renderer in this environment, so these are
+// print-safe estimates rather than a measured value like the on-screen
+// `self-stretch` (which needs no equivalent tuning at all). Ratios of
+// lineHeight rather than absolute points, so they stay correct at every
+// PreviewFontSize without their own PDF_SIZING entry.
 
 interface ChordToken {
   text: string;
@@ -71,22 +110,22 @@ function tokenWidth(doc: jsPDF, text: string): number {
   return doc.getTextWidth(pdfSafe(text));
 }
 
-function separatorWidth(double: boolean): number {
-  return SEP_MARGIN * 2 + SEP_LINE_WIDTH * (double ? 2 : 1) + (double ? DOUBLE_SEP_GAP : 0);
+function separatorWidth(double: boolean, sizing: PdfSizing): number {
+  return sizing.sepMargin * 2 + sizing.sepLineWidth * (double ? 2 : 1) + (double ? sizing.doubleGap : 0);
 }
 
 /** A bar boundary drawn as filled rectangles rather than `|`/`||` characters —
  *  the PDF analogue of the on-screen `BarSeparator` component's background-
  *  color box. A filled rect (rather than `doc.line()`, which strokes centered
  *  on a path) gives direct, unambiguous control over both width and height. */
-function drawSeparator(doc: jsPDF, x: number, y: number, height: number, double: boolean) {
+function drawSeparator(doc: jsPDF, x: number, y: number, height: number, double: boolean, sizing: PdfSizing) {
   doc.setFillColor(...BAR_RGB);
-  let cursor = x + SEP_MARGIN;
-  doc.rect(cursor, y, SEP_LINE_WIDTH, height, "F");
-  cursor += SEP_LINE_WIDTH;
+  let cursor = x + sizing.sepMargin;
+  doc.rect(cursor, y, sizing.sepLineWidth, height, "F");
+  cursor += sizing.sepLineWidth;
   if (double) {
-    cursor += DOUBLE_SEP_GAP;
-    doc.rect(cursor, y, SEP_LINE_WIDTH, height, "F");
+    cursor += sizing.doubleGap;
+    doc.rect(cursor, y, sizing.sepLineWidth, height, "F");
   }
 }
 
@@ -118,18 +157,19 @@ function buildBarItems(
   tokens: ChordToken[],
   leadingDouble: boolean,
   trailingDouble: boolean,
+  sizing: PdfSizing,
 ): DrawItem[] {
   const items: DrawItem[] = [];
-  if (leadingDouble) items.push({ type: "sep", double: true, width: separatorWidth(true) });
+  if (leadingDouble) items.push({ type: "sep", double: true, width: separatorWidth(true, sizing) });
   tokens.forEach((token, i) => {
-    if (i > 0) items.push({ type: "gap", width: TOKEN_GAP });
+    if (i > 0) items.push({ type: "gap", width: sizing.tokenGap });
     items.push({ type: "token", token, width: tokenWidth(doc, token.text) });
   });
-  items.push({ type: "sep", double: trailingDouble, width: separatorWidth(trailingDouble) });
+  items.push({ type: "sep", double: trailingDouble, width: separatorWidth(trailingDouble, sizing) });
   return items;
 }
 
-function drawItems(doc: jsPDF, items: DrawItem[], x0: number, y: number) {
+function drawItems(doc: jsPDF, items: DrawItem[], x0: number, y: number, sizing: PdfSizing) {
   let x = x0;
   for (const item of items) {
     if (item.type === "token") {
@@ -137,7 +177,14 @@ function drawItems(doc: jsPDF, items: DrawItem[], x0: number, y: number) {
       doc.setTextColor(...(item.token.dim ? DIM_RGB : CHORD_RGB));
       doc.text(pdfSafe(item.token.text), x, y);
     } else if (item.type === "sep") {
-      drawSeparator(doc, x, y - LINE_HEIGHT * SEP_TOP_RATIO, LINE_HEIGHT * SEP_HEIGHT_RATIO, item.double);
+      drawSeparator(
+        doc,
+        x,
+        y - sizing.lineHeight * SEP_TOP_RATIO,
+        sizing.lineHeight * SEP_HEIGHT_RATIO,
+        item.double,
+        sizing,
+      );
     }
     x += item.width;
   }
@@ -149,9 +196,11 @@ export function buildSongPdf(
   structure: MusicStructure,
   mode: PreviewMode = "chords",
   notationStyle: NotationStyle = "dash",
+  fontSize: PreviewFontSize = "base",
 ): Uint8Array {
   const { key, arrangement } = structure.data;
   const defaultTimeSig: [number, number] = structure.data.defaultTimeSig ?? [4, 4];
+  const sizing = PDF_SIZING[fontSize];
 
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -170,51 +219,55 @@ export function buildSongPdf(
   function bodyLine(text: string, font: "courier" | "helvetica" = "courier") {
     doc.setFont(font, "normal");
     doc.setTextColor(20, 20, 20);
-    ensureSpace(LINE_HEIGHT);
+    ensureSpace(sizing.lineHeight);
     doc.text(pdfSafe(text), PAGE_MARGIN, y);
-    y += LINE_HEIGHT;
+    y += sizing.lineHeight;
   }
 
   function italicLine(text: string) {
     doc.setFont("helvetica", "italic");
     doc.setTextColor(150, 150, 150);
-    ensureSpace(LINE_HEIGHT);
+    ensureSpace(sizing.lineHeight);
     doc.text(pdfSafe(text), PAGE_MARGIN, y);
-    y += LINE_HEIGHT;
+    y += sizing.lineHeight;
   }
 
   // ── header ──────────────────────────────────────────────────────────────
+  // The title/key/time/style header is deliberately NOT scaled by `fontSize`
+  // — that preference is about the body's chord/lyric content specifically
+  // (matching the on-screen preview it's named after), not the document's own
+  // fixed-size masthead.
   doc.setFont("helvetica", "bold");
   doc.setFontSize(18);
-  ensureSpace(LINE_HEIGHT + 6);
+  ensureSpace(sizing.lineHeight + 6);
   doc.text(pdfSafe(title.trim() || "Untitled song"), PAGE_MARGIN, y);
-  y += LINE_HEIGHT + 6;
+  y += sizing.lineHeight + 6;
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(11);
-  ensureSpace(LINE_HEIGHT);
+  ensureSpace(sizing.lineHeight);
   const headerParts = [`Key: ${key}`, `Time: ${defaultTimeSig[0]}/${defaultTimeSig[1]}`];
   if (style.trim()) headerParts.push(`Style: ${style.trim()}`);
   doc.text(pdfSafe(headerParts.join("    ")), PAGE_MARGIN, y);
-  y += LINE_HEIGHT + SECTION_GAP;
+  y += sizing.lineHeight + sizing.sectionGap;
 
   if (arrangement.length === 0) {
     doc.setFont("helvetica", "italic");
-    ensureSpace(LINE_HEIGHT);
+    ensureSpace(sizing.lineHeight);
     doc.text("(no arrangement yet)", PAGE_MARGIN, y);
     return new Uint8Array(doc.output("arraybuffer"));
   }
 
   // ── body ────────────────────────────────────────────────────────────────
-  doc.setFontSize(BODY_FONT_SIZE);
+  doc.setFontSize(sizing.bodyFontSize);
 
   for (const section of renderArrangement(structure)) {
     // section name
     doc.setFont("helvetica", "normal");
     doc.setTextColor(120, 120, 120);
-    ensureSpace(LINE_HEIGHT);
+    ensureSpace(sizing.lineHeight);
     doc.text(pdfSafe(section.name), PAGE_MARGIN, y);
-    y += LINE_HEIGHT;
+    y += sizing.lineHeight;
 
     if (mode === "chords") {
       // bars, wrapped at bar boundaries to fit the page width — the wrap
@@ -230,13 +283,14 @@ export function buildSongPdf(
           tokensForBar(bar, notationStyle),
           i === 0,
           i === section.bars.length - 1,
+          sizing,
         );
         const barWidth = barItems.reduce((sum, item) => sum + item.width, 0);
 
         if (lineItems.length && lineWidth + barWidth > contentWidth) {
-          ensureSpace(LINE_HEIGHT);
-          drawItems(doc, lineItems, PAGE_MARGIN, y);
-          y += LINE_HEIGHT;
+          ensureSpace(sizing.lineHeight);
+          drawItems(doc, lineItems, PAGE_MARGIN, y, sizing);
+          y += sizing.lineHeight;
           lineItems = [];
           lineWidth = 0;
         }
@@ -244,9 +298,9 @@ export function buildSongPdf(
         lineWidth += barWidth;
       }
       if (lineItems.length) {
-        ensureSpace(LINE_HEIGHT);
-        drawItems(doc, lineItems, PAGE_MARGIN, y);
-        y += LINE_HEIGHT;
+        ensureSpace(sizing.lineHeight);
+        drawItems(doc, lineItems, PAGE_MARGIN, y, sizing);
+        y += sizing.lineHeight;
       }
     } else if (mode === "cl") {
       if (section.lyricLines.length === 0) italicLine("(no lines yet)");
@@ -256,11 +310,11 @@ export function buildSongPdf(
           // leading/double bar (mirrors ChordsAndLyricsView on screen) — every
           // bar gets a single trailing separator, including the last.
           const items = line.chords.flatMap((chords) =>
-            buildBarItems(doc, tokensForChords(chords, notationStyle), false, false),
+            buildBarItems(doc, tokensForChords(chords, notationStyle), false, false, sizing),
           );
-          ensureSpace(LINE_HEIGHT);
-          drawItems(doc, items, PAGE_MARGIN, y);
-          y += LINE_HEIGHT;
+          ensureSpace(sizing.lineHeight);
+          drawItems(doc, items, PAGE_MARGIN, y, sizing);
+          y += sizing.lineHeight;
         }
         bodyLine(line.text, "helvetica");
       }
@@ -287,7 +341,7 @@ export function buildSongPdf(
       }
     }
 
-    y += SECTION_GAP;
+    y += sizing.sectionGap;
   }
 
   return new Uint8Array(doc.output("arraybuffer"));

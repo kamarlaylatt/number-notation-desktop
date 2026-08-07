@@ -364,6 +364,14 @@ function barsForLink(link: number[] | undefined, bars: RenderedBar[]): RenderedB
  *  `RenderedBar.chords`/`RenderedLyricLine.chords`. */
 export type NotationStyle = 'dash' | 'slash'
 
+/** How large the Chords/C & L/Clean L/Lyrics preview text renders — a
+ *  presentation-only concern (unlike `NotationStyle`, it plays no part in any
+ *  rendering *logic* here), but declared alongside it rather than in
+ *  `use-preview-font-size.ts` because `pdf-export.ts` needs it too, and `lib`
+ *  may not import from `hooks` (root `CLAUDE.md`'s layering rule) — the type
+ *  has to live somewhere both `lib` and `hooks` can reach. */
+export type PreviewFontSize = 'base' | 'lg' | 'xl' | '2xl'
+
 const REST_SYMBOL_BY_STYLE: Record<NotationStyle, string> = { dash: '-', slash: '/' }
 
 /** Swaps the rest sentinel for its display symbol; a no-op for 'dash', the

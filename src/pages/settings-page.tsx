@@ -11,14 +11,15 @@ import { EDITOR_SHELL } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
 // Escalating "A" sizes preview the control's own effect — kept modest
-// (text-xs..text-base, not the actual base/lg/xl values this sets) because
-// three buttons at the full escalation don't fit this row's available width;
+// (text-xs..text-lg, not the actual base/lg/xl/2xl values this sets) because
+// four buttons at the full escalation don't fit this row's available width;
 // `.rack-segment` clips overflow rather than wrapping, so it'd silently crop
-// the third button instead of visibly breaking.
+// the last button instead of visibly breaking.
 const FONT_SIZE_OPTIONS: { value: PreviewFontSize; label: string; className: string }[] = [
   { value: "base", label: "A", className: "text-xs" },
   { value: "lg", label: "A", className: "text-sm" },
   { value: "xl", label: "A", className: "text-base" },
+  { value: "2xl", label: "A", className: "text-lg" },
 ];
 
 /** Full-viewport "page" (see src/pages/CLAUDE.md's page-vs-overlay test),

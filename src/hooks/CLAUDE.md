@@ -55,17 +55,20 @@ setters.** Components consume these hooks and never reach past them.
   (threads it into `buildSongPdf`/`buildPreviewText` for PDF export and
   clipboard copy).
 - `use-preview-font-size.ts` — `usePreviewFontSize()` returns `{ fontSize,
-  setFontSize }` for the on-screen preview's text-size preference, same
-  `localStorage`-backed, non-Tauri, unmount-on-route-change shape as
-  `use-notation-style.ts` immediately above (same reasoning — read that entry
-  first). One difference: `PreviewFontSize` (`'base' | 'lg' | 'xl'`) is
-  declared in this hook file itself, not in `@/lib/music` like `NotationStyle`
-  — nothing outside `preview-panel.tsx`'s four view components reads it (no
-  PDF/clipboard consumer, unlike notation style), so it has no reason to live
-  in the pure domain layer. Consumed by `SettingsPage` (reads+writes) and
+  setFontSize }` for the on-screen preview's text-size preference (`'base' |
+  'lg' | 'xl' | '2xl'`), same `localStorage`-backed, non-Tauri,
+  unmount-on-route-change shape as `use-notation-style.ts` immediately above
+  (same reasoning — read that entry first). `PreviewFontSize` itself is
+  declared in `@/lib/music`, not here — this file just re-exports it — because
+  `pdf-export.ts` (`src/lib/`) needs the type too, once PDF export started
+  scaling with this preference, and `lib` may not import from `hooks` (root
+  `CLAUDE.md`'s layering rule); only the runtime `VALID_SIZES` validation
+  array stays local to this hook. Consumed by `SettingsPage` (reads+writes),
   `src/pages/editor-page.tsx` (passes `fontSize` down to `PreviewPanel`, which
   maps it to Tailwind size classes via the `FONT_SIZE_CLASSES` table in that
-  file — see `src/components/chord-builder/CLAUDE.md`).
+  file — see `src/components/chord-builder/CLAUDE.md`), and `useSongFileIo`
+  itself (threads it into `buildSongPdf` — see `src/lib/CLAUDE.md` — but *not*
+  `buildPreviewText`, since clipboard copy has no font to scale).
 - `use-recent-songs.ts` — owns the Recent Songs page's data: fetches the
   recent-path list from `fileIo.getRecentFiles()` on mount, then fetches each
   entry's title independently via `fileIo.readSongTitle()` (not `Promise.all` —
