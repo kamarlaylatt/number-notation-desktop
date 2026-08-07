@@ -44,10 +44,14 @@ and explicitly leave (via its own close button, same as `RecentSongsPage`), not
 a toggle over the current screen. It's reached from `SiteHeader`'s gear icon
 rather than a menu/toolbar entry — it's app-level navigation, not a File/Edit
 action, so the "every native menu action needs a toolbar button" rule (root
-`CLAUDE.md`) doesn't apply to it. Its one control so far (the dark-mode
+`CLAUDE.md`) doesn't apply to it. Its first control (the dark-mode
 `Switch`) duplicates `ThemeToggle` in the header rather than replacing it —
 both just read/write the same `next-themes` state, so there's no sync to
-maintain, and the header keeps its one-tap shortcut.
+maintain, and the header keeps its one-tap shortcut. Its second control, a
+`.rack-segment` "Dash (-)" / "Slash (/)" pair, reads/writes
+`useNotationStyle()` (`src/hooks/CLAUDE.md`) — another cross-cutting
+preference kept independent of the song draft for the same reason as theme,
+persisted to its own `localStorage` key rather than `editor-store.ts`.
 
 ## Guard coordination across pages
 

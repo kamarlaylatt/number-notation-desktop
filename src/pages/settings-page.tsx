@@ -5,17 +5,20 @@ import { useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { useNotationStyle } from "@/hooks/use-notation-style";
 import { EDITOR_SHELL } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
 /** Full-viewport "page" (see src/pages/CLAUDE.md's page-vs-overlay test),
- *  reached from `SiteHeader`'s gear icon. Currently just the dark-mode
- *  switch; the header's own `ThemeToggle` stays as the one-tap shortcut —
- *  both just read/write the same `next-themes` state, so there's nothing to
- *  keep in sync. */
+ *  reached from `SiteHeader`'s gear icon: the dark-mode switch (the header's
+ *  own `ThemeToggle` stays as the one-tap shortcut — both just read/write the
+ *  same `next-themes` state, so there's nothing to keep in sync) and the
+ *  chord-notation-style segmented control (`use-notation-style.ts`), a
+ *  separate global preference persisted independently of the song draft. */
 export function SettingsPage() {
   const navigate = useNavigate();
   const { resolvedTheme, setTheme } = useTheme();
+  const { notationStyle, setNotationStyle } = useNotationStyle();
   const [mounted, setMounted] = useState(false);
 
   // Avoid a flash — the resolved theme is only known on the client.
@@ -52,6 +55,33 @@ export function SettingsPage() {
               onCheckedChange={(checked) => setTheme(checked ? "dark" : "light")}
               aria-label="Toggle dark mode"
             />
+          </div>
+
+          <div className="rack-panel flex items-center justify-between gap-4 p-4 mt-4">
+            <div>
+              <div className="font-medium">Chord Notation</div>
+              <div className="text-sm text-muted-foreground">
+                Choose how held/repeated beats are shown in the preview.
+              </div>
+            </div>
+            <div className="rack-segment text-xs">
+              <button
+                onClick={() => setNotationStyle("dash")}
+                aria-pressed={notationStyle === "dash"}
+                aria-label="Dash notation"
+                className="py-1.5 px-4"
+              >
+                -
+              </button>
+              <button
+                onClick={() => setNotationStyle("slash")}
+                aria-pressed={notationStyle === "slash"}
+                aria-label="Slash notation"
+                className="py-1.5 px-4"
+              >
+                /
+              </button>
+            </div>
           </div>
         </div>
       </div>

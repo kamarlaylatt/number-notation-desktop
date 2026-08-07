@@ -8,6 +8,7 @@ import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { useExportFormatPrompt } from "@/hooks/use-export-format-prompt";
 import { useMenuEvents } from "@/hooks/use-menu-events";
 import { useEditorHistory } from "@/hooks/use-editor-history";
+import { useNotationStyle } from "@/hooks/use-notation-style";
 import { useScrollCollapse } from "@/hooks/use-scroll-collapse";
 import { useIsSplitLayout } from "@/hooks/use-media-query";
 
@@ -42,6 +43,7 @@ export function EditorPage() {
 
   const song = useSongActions();
   const fileIo = useSongFileIo();
+  const { notationStyle } = useNotationStyle();
 
   // Which sections are actually played. Feeds the status LED on each section
   // card, so a section that was written but never placed reads as unlit rather
@@ -240,7 +242,12 @@ export function EditorPage() {
                 )}
               </div>
             ) : (
-              <PreviewPanel structure={structure} mode={previewMode} onModeChange={setPreviewMode} />
+              <PreviewPanel
+                structure={structure}
+                mode={previewMode}
+                onModeChange={setPreviewMode}
+                notationStyle={notationStyle}
+              />
             )}
           </div>
         </div>

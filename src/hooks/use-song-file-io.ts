@@ -14,6 +14,7 @@ import {
   serializeSongFile,
 } from "@/lib/song-file";
 import { useEditorStore } from "@/store/editor-store";
+import { useNotationStyle } from "@/hooks/use-notation-style";
 
 /** Browser fallback for native save: triggers a normal file download. */
 function downloadBytes(bytes: Uint8Array, filename: string, mimeType: string) {
@@ -45,6 +46,7 @@ export function useSongFileIo() {
   const setSavedSnapshot = useEditorStore((s) => s.setSavedSnapshot);
   const loadSong = useEditorStore((s) => s.loadSong);
   const resetDraft = useEditorStore((s) => s.resetDraft);
+  const { notationStyle } = useNotationStyle();
 
   const baseName = title.trim() || "song";
   const isDirty = useMemo(
@@ -156,7 +158,7 @@ export function useSongFileIo() {
   }
 
   async function savePdf(mode: PreviewMode) {
-    const bytes = buildSongPdf(title, style, structure, mode);
+    const bytes = buildSongPdf(title, style, structure, mode, notationStyle);
 
     if (!isTauri()) {
       downloadBytes(bytes, `${baseName}.pdf`, "application/pdf");
@@ -204,7 +206,7 @@ export function useSongFileIo() {
   }
 
   async function copyPreviewText(mode: PreviewMode) {
-    const text = buildPreviewText(structure, mode);
+    const text = buildPreviewText(structure, mode, notationStyle);
     if (!text) {
       toast.error("Nothing to copy yet");
       return;

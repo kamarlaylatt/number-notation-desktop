@@ -8,7 +8,7 @@ setters.** Components consume these hooks and never reach past them.
 > **When adding new hooks or changing the Tauri boundary, update this file** — it
 > defines the contract between platform calls and the component layer.
 
-## Nine hooks, nine jobs — don't blur them
+## Ten hooks, ten jobs — don't blur them
 
 - `use-song-actions.ts` — structure CRUD (sections/bars/beats/key/arrangement/lyrics).
   Pure store glue, zero Tauri. Contains **no** undo/redo code: every mutation here
@@ -39,6 +39,21 @@ setters.** Components consume these hooks and never reach past them.
   one call site the editor actually needs (see
   `src/components/chord-builder/CLAUDE.md`). No Tauri involved — it lives here
   because it's not pure, not because it touches native APIs.
+- `use-notation-style.ts` — `useNotationStyle()` returns `{ notationStyle,
+  setNotationStyle }` for the "dash vs slash" rest-notation preference, backed
+  by `localStorage` directly (not the store, not Tauri) — same non-Tauri
+  justification as `use-media-query.ts`. It's a global UI preference, not song
+  data, so it deliberately doesn't live in `editor-store.ts` (see that store's
+  CLAUDE.md): it must not participate in undo history, `serializeSongFile`/
+  dirty tracking, or `resetDraft()`'s "New Song" reset. A plain `useState`
+  seeded from `localStorage` at mount is enough — `SettingsPage` and
+  `EditorPage` are separate routes that fully unmount/remount on navigation
+  (`src/pages/CLAUDE.md`), so there's no scenario where the value changes
+  while a reader stays mounted and needs live cross-component sync. Consumed
+  directly by `SettingsPage` (reads+writes), `src/pages/editor-page.tsx`
+  (passes `notationStyle` down to `PreviewPanel`), and `useSongFileIo` itself
+  (threads it into `buildSongPdf`/`buildPreviewText` for PDF export and
+  clipboard copy).
 - `use-recent-songs.ts` — owns the Recent Songs page's data: fetches the
   recent-path list from `fileIo.getRecentFiles()` on mount, then fetches each
   entry's title independently via `fileIo.readSongTitle()` (not `Promise.all` —

@@ -13,6 +13,7 @@ import {
   renderChord,
   renderCleanLyricLine,
   renderLyricsOnly,
+  withNotationStyle,
 } from '@/lib/music'
 
 function structureWith(
@@ -309,6 +310,71 @@ describe('buildPreviewText', () => {
     expect(buildPreviewText(structureWith([verse], [1]), 'cl')).toBe('Verse\n(no lines yet)')
     expect(buildPreviewText(structureWith([verse], [1]), 'lyrics')).toBe('Verse\n(no lines yet)')
     expect(buildPreviewText(structureWith([verse], [1]), 'clean')).toBe('Verse\n(no lines yet)')
+  })
+
+  it('renders rests as "/" instead of "-" in "chords" mode when notationStyle is "slash"', () => {
+    const verse: Section = {
+      id: 1,
+      name: 'Verse',
+      lyrics: [],
+      bars: [
+        {
+          id: 1,
+          timeSignature: [4, 4],
+          notes: [
+            { chord: { note: '1' } },
+            { chord: { note: '-' } },
+            { chord: { note: '6', quality: 'min' } },
+            { chord: { note: '-' } },
+          ],
+        },
+      ],
+    }
+    const text = buildPreviewText(structureWith([verse], [1]), 'chords', 'slash')
+    expect(text).toBe('Verse\n|| C / Am / ||')
+  })
+
+  it('renders rests as "/" above linked lyric lines in "cl" mode when notationStyle is "slash"', () => {
+    const verse: Section = {
+      id: 1,
+      name: 'Verse',
+      lyrics: [{ id: 1, text: 'Give thanks', link: [1] }],
+      bars: [
+        {
+          id: 1,
+          timeSignature: [4, 4],
+          notes: [{ chord: { note: '1' } }, { chord: { note: '-' } }],
+        },
+      ],
+    }
+    const text = buildPreviewText(structureWith([verse], [1]), 'cl', 'slash')
+    expect(text).toBe('Verse\nC / |\nGive thanks')
+  })
+
+  it('leaves "clean" and "lyrics" modes unaffected by notationStyle (no rests ever shown there)', () => {
+    const verse: Section = {
+      id: 1,
+      name: 'Verse',
+      lyrics: [{ id: 1, text: 'Give thanks', link: [1, 2] }],
+      bars: [
+        { id: 1, timeSignature: [4, 4], notes: [{ chord: { note: '1' } }, { chord: { note: '-' } }] },
+        { id: 2, timeSignature: [4, 4], notes: [{ chord: { note: '6', quality: 'min' } }] },
+      ],
+    }
+    const structure = structureWith([verse], [1])
+    expect(buildPreviewText(structure, 'clean', 'slash')).toBe(buildPreviewText(structure, 'clean', 'dash'))
+    expect(buildPreviewText(structure, 'lyrics', 'slash')).toBe(buildPreviewText(structure, 'lyrics', 'dash'))
+  })
+})
+
+describe('withNotationStyle', () => {
+  it('is a no-op for "dash", the sentinel\'s own value', () => {
+    const chords = ['C', '-', 'Am', '-']
+    expect(withNotationStyle(chords, 'dash')).toBe(chords)
+  })
+
+  it('swaps only the rest sentinel "-" for "/" under "slash", leaving real chords untouched', () => {
+    expect(withNotationStyle(['C', '-', 'Am', '-'], 'slash')).toEqual(['C', '/', 'Am', '/'])
   })
 })
 

@@ -3,12 +3,14 @@ import { createPortal } from 'react-dom'
 import { Maximize2Icon, Minimize2Icon } from 'lucide-react'
 import {
   MusicStructure,
+  NotationStyle,
   PreviewMode,
   PREVIEW_MODES,
   getSectionLyricLine,
   renderArrangement,
   renderCleanLyricLine,
   renderLyricsOnly,
+  withNotationStyle,
 } from '@/lib/music'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { Button } from '@/components/ui/button'
@@ -27,28 +29,35 @@ interface Props {
   structure: MusicStructure
   mode: PreviewMode
   onModeChange: (mode: PreviewMode) => void
+  notationStyle: NotationStyle
 }
 
 function ModeContent({
   mode,
   structure,
   narrow,
+  notationStyle,
 }: {
   mode: PreviewMode
   structure: MusicStructure
   narrow: boolean
+  notationStyle: NotationStyle
 }) {
   return (
     <>
-      {mode === 'chords' && <ChordsView structure={structure} narrow={narrow} />}
-      {mode === 'cl' && <ChordsAndLyricsView structure={structure} narrow={narrow} />}
+      {mode === 'chords' && (
+        <ChordsView structure={structure} narrow={narrow} notationStyle={notationStyle} />
+      )}
+      {mode === 'cl' && (
+        <ChordsAndLyricsView structure={structure} narrow={narrow} notationStyle={notationStyle} />
+      )}
       {mode === 'clean' && <CleanLyricsView structure={structure} />}
       {mode === 'lyrics' && <LyricsOnlyView structure={structure} />}
     </>
   )
 }
 
-export default function PreviewPanel({ structure, mode, onModeChange }: Props) {
+export default function PreviewPanel({ structure, mode, onModeChange, notationStyle }: Props) {
   const narrow = useMediaQuery(NARROW_QUERY)
   const [fullscreen, setFullscreen] = useState(false)
 
@@ -83,7 +92,7 @@ export default function PreviewPanel({ structure, mode, onModeChange }: Props) {
         {/* The instrument display. `.readout` keeps its own contrast relationship
             rather than inheriting page chrome — see the --readout-* tokens. */}
         <div className="readout overflow-x-auto px-4 py-3.5">
-          <ModeContent mode={mode} structure={structure} narrow={narrow} />
+          <ModeContent mode={mode} structure={structure} narrow={narrow} notationStyle={notationStyle} />
         </div>
       </div>
 
@@ -114,7 +123,7 @@ export default function PreviewPanel({ structure, mode, onModeChange }: Props) {
             <div className="flex-1 overflow-y-auto">
               <div className={cn(EDITOR_SHELL, 'py-4')}>
                 <div className="readout overflow-x-auto px-4 py-3.5">
-                  <ModeContent mode={mode} structure={structure} narrow={narrow} />
+                  <ModeContent mode={mode} structure={structure} narrow={narrow} notationStyle={notationStyle} />
                 </div>
               </div>
             </div>
@@ -125,11 +134,20 @@ export default function PreviewPanel({ structure, mode, onModeChange }: Props) {
   )
 }
 
-function ChordsView({ structure, narrow }: { structure: MusicStructure; narrow: boolean }) {
+function ChordsView({
+  structure,
+  narrow,
+  notationStyle,
+}: {
+  structure: MusicStructure
+  narrow: boolean
+  notationStyle: NotationStyle
+}) {
   const sep = narrow ? ' ' : '  '
   const lines = renderArrangement(structure).map((section, arrIndex) => {
     const barParts = section.bars.map(
-      (bar) => `${bar.tsLabel ? `${bar.tsLabel} ` : ''}${bar.chords.join(sep)}`,
+      (bar) =>
+        `${bar.tsLabel ? `${bar.tsLabel} ` : ''}${withNotationStyle(bar.chords, notationStyle).join(sep)}`,
     )
 
     return (
@@ -155,7 +173,15 @@ function ChordsView({ structure, narrow }: { structure: MusicStructure; narrow: 
   return <div className="space-y-3">{lines}</div>
 }
 
-function ChordsAndLyricsView({ structure, narrow }: { structure: MusicStructure; narrow: boolean }) {
+function ChordsAndLyricsView({
+  structure,
+  narrow,
+  notationStyle,
+}: {
+  structure: MusicStructure
+  narrow: boolean
+  notationStyle: NotationStyle
+}) {
   const sep = narrow ? ' ' : '  '
   const sections = renderArrangement(structure)
 
@@ -169,7 +195,7 @@ function ChordsAndLyricsView({ structure, narrow }: { structure: MusicStructure;
               {line.linked && (
                 <p className="font-chart text-sm text-primary font-medium tracking-wide whitespace-pre">
                   {line.chords
-                    .map((bar) => bar.join(sep))
+                    .map((bar) => withNotationStyle(bar, notationStyle).join(sep))
                     .join(' | ') + ' |'}
                 </p>
               )}

@@ -222,6 +222,16 @@ four views in `preview-panel.tsx` formats the output of `renderArrangement()` (o
 not here. `PreviewPanel` returns `null` on an empty arrangement, and
 `EditorPage` separately renders an empty state — both guards exist.
 
+`PreviewPanel` also takes a `notationStyle` prop (from `EditorPage`'s
+`useNotationStyle()`, `src/hooks/CLAUDE.md`) for the "dash vs slash"
+rest-notation preference, threaded through `ModeContent` to `ChordsView`/
+`ChordsAndLyricsView` only — those are the two views that ever show a rest as
+filler. Each applies `withNotationStyle()` (`@/lib/music`) to a bar's chord
+array right before joining it into display text; `CleanLyricsView` and
+`LyricsOnlyView` don't take the prop at all, since they never show rests. See
+`src/lib/CLAUDE.md` for why this substitution can't happen earlier, inside
+`renderArrangement()` itself.
+
 The panel body is `.readout` — an inset display surface with its own
 `--readout-bg` / `--readout-fg` / `--readout-dim` tokens, deliberately
 independent of page chrome so it stays legible in both themes. Text inside it

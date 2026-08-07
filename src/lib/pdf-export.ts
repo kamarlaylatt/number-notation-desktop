@@ -1,11 +1,13 @@
 import { jsPDF } from "jspdf";
 import {
   MusicStructure,
+  NotationStyle,
   PreviewMode,
   barText,
   getSectionLyricLine,
   renderArrangement,
   renderCleanLyricLine,
+  withNotationStyle,
 } from "@/lib/music";
 
 const PAGE_MARGIN = 40;
@@ -28,6 +30,7 @@ export function buildSongPdf(
   style: string,
   structure: MusicStructure,
   mode: PreviewMode = "chords",
+  notationStyle: NotationStyle = "dash",
 ): Uint8Array {
   const { key, arrangement } = structure.data;
   const defaultTimeSig: [number, number] = structure.data.defaultTimeSig ?? [4, 4];
@@ -97,7 +100,7 @@ export function buildSongPdf(
 
     if (mode === "chords") {
       // bars, wrapped at bar boundaries to fit the page width
-      const barParts = section.bars.map(barText);
+      const barParts = section.bars.map((b) => barText(b, notationStyle));
       let lineText = "";
       for (let i = 0; i < barParts.length; i++) {
         const prefix = i === 0 ? "|| " : "";
@@ -118,7 +121,10 @@ export function buildSongPdf(
       if (section.lyricLines.length === 0) italicLine("(no lines yet)");
       for (const line of section.lyricLines) {
         if (line.linked) {
-          bodyLine(line.chords.map((bar) => bar.join(" ")).join(" | ") + " |", "courier");
+          bodyLine(
+            line.chords.map((bar) => withNotationStyle(bar, notationStyle).join(" ")).join(" | ") + " |",
+            "courier",
+          );
         }
         bodyLine(line.text, "helvetica");
       }

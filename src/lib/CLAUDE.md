@@ -68,6 +68,21 @@ needs the raw `LyricLine` (`link` + `chordWordIndices`), which
 to look that raw line back up by section id + line index; use it rather than
 threading the raw structure through more of the render path.
 
+**The rest sentinel (`'-'`) is display text produced by `renderChord`, but it's
+also the value `renderCleanLyricLine` and `linkedChords()` filter on by exact
+equality** (`bar.chords.filter((c) => c !== '-')`) to drop rests before laying
+out words/chords. This means the "dash vs slash" notation-style preference
+(`useNotationStyle`, `src/hooks/use-notation-style.ts`) can't be applied inside
+`renderChord`/`renderArrangement` — doing so would break those filters for the
+"slash" style, leaking a literal `/` through as an unfiltered rest. Instead,
+`withNotationStyle(chords, style)` is applied at each consumer's own join
+point, *after* any such filtering: `barText()`, `buildPreviewText()`'s `cl`
+mode, `buildSongPdf()`'s `chords`/`cl` modes, and `preview-panel.tsx`'s
+`ChordsView`/`ChordsAndLyricsView`. `RenderedBar.chords`/
+`RenderedLyricLine.chords` themselves always keep the raw `'-'` sentinel — only
+the "Chords" and "C & L" views ever display rests as filler, so "Clean L" and
+"Lyrics" need no `notationStyle` parameter at all.
+
 ## Bar ids and section ids are stable identities — never re-derive them from position
 
 - `Bar.id` and `LyricLine.id` are per-section counters via `nextBarIdFor` /

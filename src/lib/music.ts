@@ -356,8 +356,27 @@ function barsForLink(link: number[] | undefined, bars: RenderedBar[]): RenderedB
   return bars.filter((b) => linkSet.has(b.barId))
 }
 
-export function barText(bar: RenderedBar): string {
-  return `${bar.tsLabel ? `${bar.tsLabel} ` : ''}${bar.chords.join(' ')}`
+/** How a held/repeated beat (a rest, internally always `'-'`) is displayed.
+ *  Applied only at join time (see `withNotationStyle`), never inside
+ *  `renderChord`/`renderArrangement` — several other pure functions
+ *  (`renderCleanLyricLine`, `linkedChords`) filter rendered chord strings by
+ *  exact equality to `'-'`, so that sentinel must survive unchanged through
+ *  `RenderedBar.chords`/`RenderedLyricLine.chords`. */
+export type NotationStyle = 'dash' | 'slash'
+
+const REST_SYMBOL_BY_STYLE: Record<NotationStyle, string> = { dash: '-', slash: '/' }
+
+/** Swaps the rest sentinel for its display symbol; a no-op for 'dash', the
+ *  sentinel's own value. Call this on a bar's chord array right before
+ *  joining it into display text — not any earlier in the pipeline. */
+export function withNotationStyle(chords: string[], style: NotationStyle): string[] {
+  if (style === 'dash') return chords
+  const sym = REST_SYMBOL_BY_STYLE[style]
+  return chords.map((c) => (c === '-' ? sym : c))
+}
+
+export function barText(bar: RenderedBar, notationStyle: NotationStyle = 'dash'): string {
+  return `${bar.tsLabel ? `${bar.tsLabel} ` : ''}${withNotationStyle(bar.chords, notationStyle).join(' ')}`
 }
 
 /** renderArrangement doesn't carry the raw LyricLine (link/chordWordIndices)
@@ -386,7 +405,11 @@ function cleanLyricLineText(structure: MusicStructure, section: RenderedSection,
   return `${chordLine}\n${wordLine}`
 }
 
-export function buildPreviewText(structure: MusicStructure, mode: PreviewMode = 'chords'): string {
+export function buildPreviewText(
+  structure: MusicStructure,
+  mode: PreviewMode = 'chords',
+  notationStyle: NotationStyle = 'dash',
+): string {
   const sections = renderArrangement(structure)
 
   if (mode === 'cl') {
@@ -396,7 +419,8 @@ export function buildPreviewText(structure: MusicStructure, mode: PreviewMode = 
           ? lyricLines
               .map((line) => {
                 if (!line.linked) return line.text
-                const chordLine = line.chords.map((bar) => bar.join(' ')).join(' | ') + ' |'
+                const chordLine =
+                  line.chords.map((bar) => withNotationStyle(bar, notationStyle).join(' ')).join(' | ') + ' |'
                 return `${chordLine}\n${line.text}`
               })
               .join('\n\n')
@@ -427,7 +451,7 @@ export function buildPreviewText(structure: MusicStructure, mode: PreviewMode = 
   }
 
   return sections
-    .map(({ name, bars }) => `${name}\n|| ${bars.map(barText).join(' | ')} ||`)
+    .map(({ name, bars }) => `${name}\n|| ${bars.map((b) => barText(b, notationStyle)).join(' | ')} ||`)
     .join('\n\n')
 }
 

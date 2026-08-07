@@ -28,3 +28,8 @@ export const EDITOR_SHELL = "mx-auto w-full px-4 max-w-lg md:max-w-2xl lg:max-w-
 /** Viewport width at which the editor switches to the two-column split layout.
  *  Must stay in sync with the `lg:` breakpoint (64rem) used in `EDITOR_SHELL`. */
 export const SPLIT_LAYOUT_QUERY = "(min-width: 64rem)";
+
+/** localStorage key for the "dash vs slash" rest-notation preference — a
+ *  global UI preference (see `use-notation-style.ts`), not song data, so it
+ *  lives outside `chord-editor-draft`. */
+export const NOTATION_STYLE_STORAGE_KEY = "chord-notation-style";
