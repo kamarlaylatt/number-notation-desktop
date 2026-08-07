@@ -7,7 +7,7 @@ use std::sync::{Mutex, MutexGuard};
 use std::path::Path;
 
 #[cfg(desktop)]
-use tauri::menu::{Menu, MenuBuilder, SubmenuBuilder};
+use tauri::menu::{Menu, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
 #[cfg(desktop)]
 use tauri::{Emitter, Wry};
 
@@ -178,10 +178,19 @@ fn build_menu(app: &AppHandle, recents: &[String]) -> tauri::Result<Menu<Wry>> {
     }
     let export_submenu = export_submenu_builder.build()?;
 
+    // Save gets a native accelerator — unlike Undo/Redo below, Ctrl+S has no
+    // competing meaning inside a focused text field for it to pre-empt, so
+    // there's no need for the frontend's focus-aware keydown handling those
+    // two require; the OS-level shortcut can just fire the same "menu-save"
+    // event `onSave` already handles (see `use-menu-events.ts`).
+    let save_item = MenuItemBuilder::with_id("save", "Save")
+        .accelerator("CmdOrCtrl+S")
+        .build(app)?;
+
     let file_menu = SubmenuBuilder::new(app, "File")
         .text("new", "New")
         .separator()
-        .text("save", "Save")
+        .item(&save_item)
         .text("save-as", "Save As…")
         .text("open", "Open…")
         .text("recent-songs", "Recent Songs…")

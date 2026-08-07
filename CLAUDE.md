@@ -210,7 +210,12 @@ files are the reference for future work — they decay if left behind.
   in `music.ts` — the picker and parser pick them up automatically.
 - Every native menu action (File **and** Edit) must also have a toolbar button, because
   Android has no menu bar. The Edit menu's Undo/Redo carry no keyboard accelerator on
-  purpose — see `src/components/chord-builder/CLAUDE.md`.
+  purpose — see `src/components/chord-builder/CLAUDE.md`. The File menu's Save item is
+  the one exception with a native accelerator (`CmdOrCtrl+S`, desktop-only, set on the
+  `MenuItemBuilder` in `build_menu`): unlike Undo/Redo, Ctrl+S has no competing meaning
+  inside a focused text field for the accelerator to pre-empt, so it needs none of
+  `use-editor-history.ts`'s frontend focus-awareness — it just fires the same
+  `menu-save` event the Save toolbar button already triggers.
 - `Bar.id` and `Section.id` are stable identities (lyric links reference bar ids so they
   survive reordering). Never renumber them; section ids come from the store's
   `nextSectionId` counter and are never reused.

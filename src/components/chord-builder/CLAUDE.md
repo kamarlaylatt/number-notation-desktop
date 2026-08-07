@@ -388,6 +388,14 @@ enabled** while the toolbar buttons grey out, because `refresh_menu` rebuilds th
 whole menu whenever recents change and enabled-state would have to be re-applied
 every time. The frontend no-ops on an empty stack.
 
+The File menu's `Save` item is the mirror-image case: it **does** carry a native
+accelerator (`CmdOrCtrl+S`, built via `MenuItemBuilder` in `build_menu` rather
+than the plain `.text(id, label)` shorthand every other item uses), because
+Ctrl+S has no competing meaning inside a focused text field to pre-empt — it
+just fires the same `menu-save` event `onSave` already handles, with no
+frontend keydown listener needed. Desktop-only, like the rest of the native
+menu; Android reaches Save through the toolbar button alone.
+
 `Recent Songs` is the one item with no per-file quick-open counterpart in the
 dropdown — it navigates to `RecentSongsPage` (`src/pages/recent-songs-page.tsx`)
 rather than opening a path directly, mirroring the desktop File menu's separate
