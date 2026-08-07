@@ -1,0 +1,74 @@
+# CLAUDE.md — src/pages
+
+Full-screen route components — the things the user "navigates to," as opposed to
+a modal/dialog/overlay that appears on top of the current screen without losing
+it. See the repo root `CLAUDE.md` for the layering rule and `App.tsx` for where
+`<BrowserRouter>` and `<Routes>` live.
+
+> **When adding a new page or changing how pages coordinate, update this file** —
+> it documents the constraints that keep navigation and cross-page state
+> consistent.
+
+## What belongs here vs. what doesn't
+
+A page: (1) has its own route in `App.tsx`'s `<Routes>`, (2) is reached via
+`navigate(...)`, and (3) when shown, the previous screen is fully gone from the
+DOM (unmounted), not layered underneath. Currently: `EditorPage` (`/`) and
+`RecentSongsPage` (`/recent-songs`).
+
+A page component is the stateful hub for its own screen — the role
+`chord-builder-editor.tsx` used to play for the whole app: it reads the Zustand
+store and calls hooks directly. Everything in `src/components/` stays
+presentational and receives data/callbacks as props, per the root layering rule.
+
+**What does NOT belong here:** anything that overlays the *current* screen
+without the user losing that screen's context — e.g. `PreviewPanel`'s fullscreen
+mode (`components/chord-builder/preview-panel.tsx`, portalled to
+`document.body`). That's reached by a local boolean + `createPortal`, not a
+route, precisely because closing it must return to exactly the editor state the
+user left, with zero navigation-history implications.
+
+## Page vs. overlay: the exact line
+
+Ask: **if the user's device back-gesture/button fired right now, should it undo
+this, or leave the current screen?** An overlay (fullscreen preview, any
+dialog/sheet) should just close on its own trigger and never register as a
+distinct place in navigation history. A page is a distinct place — closing
+`RecentSongsPage` is "go back to the editor," not "toggle a boolean." (Note:
+`react-router-dom` does not itself wire up Android/hardware back — that remains
+a follow-up if/when it's needed; today every page's own explicit close button
+is the only way back.)
+
+When Settings is added, it clears this test the same way Recent Songs does: a
+distinct destination you navigate to and explicitly leave, not a toggle over the
+current screen — so it becomes `src/pages/settings-page.tsx` + one `<Route>`
+line, not a new overlay in `components/chord-builder/`.
+
+## Guard coordination across pages
+
+Only `EditorPage` owns `useUnsavedChangesGuard` — there is exactly one guard
+instance for the whole app, matching there being exactly one piece of guardable
+state (the song draft). A page that wants to trigger a guarded action elsewhere
+(e.g. `RecentSongsPage`'s "open this file" row) does **not** create its own guard
+instance — it calls `navigate("/", { state: { openPath } })`, and `EditorPage`
+resolves the guarded load in an effect keyed on `useLocation().state`, then
+clears that state (`navigate(".", { replace: true, state: null })`) so it can't
+refire on a later, unrelated navigation back to `/`. Don't duplicate
+`useUnsavedChangesGuard` in a second page; there's nothing for a second instance
+to protect that the first doesn't already own, and two instances would mean two
+independent confirmation dialogs.
+
+## Menu-event-driven navigation
+
+`use-menu-events.ts` (`src/hooks/`) stays router-agnostic — it's a raw event
+relay. A page that wants a menu event to navigate elsewhere (e.g. `EditorPage`'s
+`onOpenRecentSongs` handler) just calls `navigate(...)` inside the callback it
+passes to `useMenuEvents`, same as any other callback. Don't add router-awareness
+inside `src/hooks/`.
+
+## Naming and file convention
+
+One file per page, kebab-case, `-page.tsx` suffix, named export matching the
+file (`EditorPage`, `RecentSongsPage`). Each page's route is registered in
+`App.tsx`'s `<Routes>` — keep that list and this folder's file list in 1:1
+correspondence.

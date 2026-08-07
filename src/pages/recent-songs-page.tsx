@@ -1,16 +1,11 @@
 import { HistoryIcon, Trash2Icon, XIcon } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+
 import { Button } from "@/components/ui/button";
 import { EDITOR_SHELL } from "@/lib/constants";
 import { cn } from "@/lib/utils";
-import type { RecentSongEntry } from "@/hooks/use-recent-songs";
-
-interface Props {
-  open: boolean;
-  entries: RecentSongEntry[];
-  onOpenEntry: (path: string) => void;
-  onClear: () => void;
-  onClose: () => void;
-}
+import { useSongFileIo } from "@/hooks/use-song-file-io";
+import { useRecentSongs, type RecentSongEntry } from "@/hooks/use-recent-songs";
 
 function entryTitleLabel(entry: RecentSongEntry): string {
   if (entry.status === "loading") return "Loading…";
@@ -19,10 +14,18 @@ function entryTitleLabel(entry: RecentSongEntry): string {
 }
 
 /** Full-viewport "page" (as opposed to the bottom-sheet/AlertDialog patterns
- *  used elsewhere in this directory) listing every recent song with its
+ *  used in `components/chord-builder/`) listing every recent song with its
  *  title, filename, and full path. */
-export default function RecentSongsPage({ open, entries, onOpenEntry, onClear, onClose }: Props) {
-  if (!open) return null;
+export function RecentSongsPage() {
+  const navigate = useNavigate();
+  const fileIo = useSongFileIo();
+  const { entries, clear } = useRecentSongs(fileIo);
+
+  const onClose = () => navigate("/");
+  // The editor screen owns the one unsaved-changes guard instance — see
+  // src/pages/CLAUDE.md's "Guard coordination across pages" — so opening an
+  // entry just hands the path back via router state rather than guarding here.
+  const onOpenEntry = (path: string) => navigate("/", { state: { openPath: path } });
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-background">
@@ -34,7 +37,7 @@ export default function RecentSongsPage({ open, entries, onOpenEntry, onClear, o
           </div>
           <div className="flex items-center gap-2">
             {entries.length > 0 && (
-              <Button variant="outline" size="sm" onClick={onClear}>
+              <Button variant="outline" size="sm" onClick={clear}>
                 <Trash2Icon className="size-3.5" />
                 Clear All
               </Button>

@@ -14,21 +14,20 @@ export interface RecentSongEntry {
 type FileIo = ReturnType<typeof useSongFileIo>;
 
 /**
- * Owns the Recent Songs page's data. Fetches the recent-path list on open,
+ * Owns the Recent Songs page's data. Fetches the recent-path list on mount,
  * then reads each file's title independently (not `Promise.all`, so one
  * moved/deleted/corrupt file doesn't hold up the rest of the list).
  */
-export function useRecentSongs(fileIo: FileIo, open: boolean) {
+export function useRecentSongs(fileIo: FileIo) {
   const [entries, setEntries] = useState<RecentSongEntry[]>([]);
 
   // Read through a ref rather than depending on `fileIo` directly — its
   // functions aren't memoized, so depending on it would re-run the fetch on
-  // every render instead of just when the page opens.
+  // every render instead of just once per mount.
   const fileIoRef = useRef(fileIo);
   fileIoRef.current = fileIo;
 
   useEffect(() => {
-    if (!open) return;
     let cancelled = false;
 
     (async () => {
@@ -64,7 +63,7 @@ export function useRecentSongs(fileIo: FileIo, open: boolean) {
     return () => {
       cancelled = true;
     };
-  }, [open]);
+  }, []);
 
   async function clear() {
     await fileIoRef.current.clearRecentFiles();

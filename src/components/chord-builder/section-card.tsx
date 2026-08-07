@@ -25,7 +25,7 @@ interface Props {
   onToggleCollapsed: () => void
   /** Whether this section appears in the arrangement. Drives the status LED in
    *  the header — a section you wrote but never placed is easy to miss
-   *  otherwise. Derived in `ChordBuilderEditor`, not read from the store here. */
+   *  otherwise. Derived in `src/pages/editor-page.tsx`, not read from the store here. */
   inArrangement: boolean
   actions: SectionActions
 }

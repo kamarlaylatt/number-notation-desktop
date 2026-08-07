@@ -55,6 +55,12 @@ in a plain browser all Tauri `invoke`/plugin calls fail, so save/open/export and
   are called. May import `lib` and the store.
 - `src/components/` — presentational; receive data + callbacks as props, never touch
   Tauri directly.
+- `src/pages/` — one file per full-screen route (a screen the user navigates to and
+  from, as opposed to a modal/overlay that appears on top of the current screen).
+  Each page is the stateful hub for its own screen: it may read the store and call
+  hooks directly, the role `chord-builder-editor.tsx` used to play for the whole
+  app. See `src/pages/CLAUDE.md` for the page-vs-overlay test and how pages
+  coordinate with each other.
 - `src-tauri/src/lib.rs` — Rust commands (`encode_song_bytes`, `decode_song_bytes`,
   `add_recent_file`) + the desktop-only native menu, gated behind `#[cfg(desktop)]`.
 
@@ -117,6 +123,20 @@ can't be expressed with a `lg:` class alone. See
 `src/components/chord-builder/CLAUDE.md` for how `tab`/`structureTab` and the
 `--editor-chrome-h` sticky offset fit together.
 
+**Navigation between full-screen views uses `react-router-dom`'s `BrowserRouter`**
+(wired in `App.tsx`), since the app also runs as a plain website in a browser,
+not just inside the Tauri desktop/Android webview — the address bar should
+track the active screen (e.g. show `/recent-songs`) and support back/forward
+there. Vite's dev server and Tauri's bundled `frontendDist` both serve
+`index.html` for any unknown path, so this works under `npm run dev`,
+`npm run tauri dev`, and a production Tauri build without extra config; the
+Tauri window itself always cold-starts at `/` regardless of router type. **A
+future static-host deploy (Netlify/Vercel/etc.) will need an SPA rewrite rule**
+(e.g. `_redirects`/`vercel.json`) so a hard refresh on a non-root path doesn't
+404 — none exists yet, add one at deploy time. `SiteHeader` renders inside the
+router but outside `<Routes>`, so it stays a fixed cross-page sibling rather than
+being re-rendered per route. See `src/pages/CLAUDE.md`.
+
 **The document itself never scrolls — the app's root div does.** `html, body` are
 pinned to `h-full overflow-hidden` (`src/globals.css`), and the outer `<div>` in
 `App.tsx` is `h-dvh overflow-y-auto` instead of `min-h-screen`. This exists because
@@ -175,7 +195,8 @@ too, or the app flashes the old colour on cold start.
 ## Documentation maintenance
 
 When implementing new features or fixes, **update all affected CLAUDE.md files** (root
-+ folder-level docs in `src/lib/`, `src/hooks/`, `src/components/`, `src/store/`, etc.)
++ folder-level docs in `src/lib/`, `src/hooks/`, `src/components/`, `src/pages/`,
+`src/store/`, etc.)
 to reflect architectural changes, new invariants, or patterns worth preserving. These
 files are the reference for future work — they decay if left behind.
 

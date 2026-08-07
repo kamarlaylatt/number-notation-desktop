@@ -11,8 +11,11 @@ overall architecture; `chord-builder/` and `ui/` have their own CLAUDE.md.
 **Components never call Tauri APIs and never call the store's setters directly.**
 No `invoke`, no `@tauri-apps/plugin-*` imports anywhere under `src/components/`.
 Everything native lives in `src/hooks/`; components receive plain data plus
-callbacks as props. `ChordBuilderEditor` is the single seam that reads the store
-and the hooks and wires them into the tree.
+callbacks as props. Each page component in `src/pages/` (currently `EditorPage`
+and `RecentSongsPage`) is a seam that reads the store and hooks for its own
+screen and wires them into this directory's presentational tree — `src/components/`
+itself never contains a stateful hub; hubs live in `src/pages/` (see
+`src/pages/CLAUDE.md`).
 
 Reading derived values from `@/lib/music` (`renderChord`, `renderArrangement`,
 `KEY_OPTIONS`, …) is fine and expected — `lib` is pure.

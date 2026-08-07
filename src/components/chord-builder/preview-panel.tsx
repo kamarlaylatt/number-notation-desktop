@@ -91,12 +91,12 @@ export default function PreviewPanel({ structure, mode, onModeChange }: Props) {
         createPortal(
           // Portalled straight to `document.body` rather than rendered in
           // place: this component lives inside the sticky/overflow-y-auto
-          // preview column (see chord-builder-editor.tsx), and a `fixed`
+          // preview column (see src/pages/editor-page.tsx), and a `fixed`
           // descendant of a `position: sticky` + `overflow` ancestor gets its
           // paint/hit-testing clipped to that ancestor in Chromium despite
-          // `getBoundingClientRect` reporting full-viewport size — the same
-          // reason `RecentSongsPage` is mounted as a top-level sibling rather
-          // than nested inside scrollable chrome.
+          // `getBoundingClientRect` reporting full-viewport size — the portal
+          // is what makes this overlay visible/clickable without needing to
+          // be a route; see src/pages/CLAUDE.md's page-vs-overlay test.
           <div className="fixed inset-0 z-50 flex flex-col bg-background">
             <div className="rack-brushed border-b border-border bg-card pt-[var(--safe-top)]">
               <div className={cn(EDITOR_SHELL, 'flex items-center justify-between gap-2 py-3')}>

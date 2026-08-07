@@ -40,15 +40,17 @@ setters.** Components consume these hooks and never reach past them.
   `src/components/chord-builder/CLAUDE.md`). No Tauri involved — it lives here
   because it's not pure, not because it touches native APIs.
 - `use-recent-songs.ts` — owns the Recent Songs page's data: fetches the
-  recent-path list from `fileIo.getRecentFiles()` when the page opens, then
-  fetches each entry's title independently via `fileIo.readSongTitle()` (not
-  `Promise.all` — one moved/deleted/corrupt file must not block the rest of
-  the list from rendering). Takes the `useSongFileIo()` return value as a
-  parameter rather than calling `invoke` itself, so the Tauri-boundary rule
-  above still holds — it composes on top of `use-song-file-io.ts` instead of
-  duplicating its native calls. Reads through a ref to the latest `fileIo`
-  (same shape as `use-menu-events.ts`'s `handlersRef`) so the fetch effect
-  only depends on `open`, not on `fileIo`'s unmemoized function identities.
+  recent-path list from `fileIo.getRecentFiles()` on mount, then fetches each
+  entry's title independently via `fileIo.readSongTitle()` (not `Promise.all` —
+  one moved/deleted/corrupt file must not block the rest of the list from
+  rendering). Takes the `useSongFileIo()` return value as a parameter rather
+  than calling `invoke` itself, so the Tauri-boundary rule above still holds —
+  it composes on top of `use-song-file-io.ts` instead of duplicating its native
+  calls. Reads through a ref to the latest `fileIo` (same shape as
+  `use-menu-events.ts`'s `handlersRef`) so the fetch effect only runs once
+  per mount (`[]` deps), not on `fileIo`'s unmemoized function identities.
+  There's no `open` parameter — `src/pages/recent-songs-page.tsx` mounting
+  this hook at all *is* "the page is open," per `src/pages/CLAUDE.md`.
 
 ## Collapsing on scroll: `#app-scroll-root`, not `window`
 
@@ -80,7 +82,7 @@ nothing. Don't "simplify" that away; a plain delta check is wrong here.
 Unrelated height changes (a tab switch, adding a section) land in the same
 branch, where skipping one direction check is invisible.
 
-`chord-builder-editor.tsx` gates `enabled` on
+`src/pages/editor-page.tsx` gates `enabled` on
 `!isSplit` — the desktop split layout never collapses, both because it has
 room and because `--editor-chrome-h` (globals.css) is measured assuming the
 toolbar's split-mode shape is fixed.
@@ -105,9 +107,11 @@ Four bail-out conditions, each load-bearing:
 - **`event.isComposing`** — mid-IME-composition the keystroke belongs to the
   composition, not to us.
 - **`enabled` is false** — the listener is on `window`, so without this Ctrl+Z
-  would rewrite the draft sitting invisibly behind the unsaved-changes dialog,
-  the export-format dialog, or the Recent Songs page. `chord-builder-editor.tsx`
-  passes the flag since it owns those three pieces of state.
+  would rewrite the draft sitting invisibly behind the unsaved-changes dialog or
+  the export-format dialog. `src/pages/editor-page.tsx` passes the flag since it
+  owns those two pieces of state. The Recent Songs screen needs no equivalent
+  term here anymore — it's a separate route, so `EditorPage` (and this listener)
+  is unmounted whenever Recent Songs is showing.
 - **Ctrl+Y requires `ctrlKey && !metaKey`** so it can't shadow a Cmd binding.
 
 It follows `use-menu-events.ts`'s ref pattern — subscribe once with `[]` deps and
@@ -181,12 +185,14 @@ tolerate the brief `false` before the invoke resolves.
 
 `withGuard()` (from `use-unsaved-changes-guard`) wraps only actions that would
 discard the current draft: `newSong`, `openFile`, opening a recent file (from
-either the native Recents submenu or the Recent Songs page). Plain
-`saveSong`/`saveSongAs` are never guarded — guarding them would be circular,
-since the guard itself may call `save()` internally when the user picks "Save"
-in the confirmation dialog. If you add a new destructive entry point (another
-way to replace the draft), route it through `guard.withGuard(...)` in
-`chord-builder-editor.tsx`, not through this directory alone.
+either the native Recents submenu or the Recent Songs page — the latter hands
+its chosen path back to `EditorPage` via router state rather than calling
+`withGuard` itself, see `src/pages/CLAUDE.md`). Plain `saveSong`/`saveSongAs` are
+never guarded — guarding them would be circular, since the guard itself may call
+`save()` internally when the user picks "Save" in the confirmation dialog. If you
+add a new destructive entry point (another way to replace the draft), route it
+through `guard.withGuard(...)` in `src/pages/editor-page.tsx`, not through this
+directory alone.
 
 ## Menu event wiring
 
@@ -203,7 +209,7 @@ handler functions in its dependency array.
 `resolveRef<(...) => void>` and turn a UI event into an awaited Promise, letting
 imperative code (`await guard.withGuard(...)`, `await
 formatPrompt.promptFormat(...)`) `await` a user's dialog choice. Neither hook
-renders anything — `chord-builder-editor.tsx` renders the corresponding
+renders anything — `src/pages/editor-page.tsx` renders the corresponding
 `UnsavedChangesDialog`/`ExportFormatDialog` and wires `open`/`onResolve` back
 in. A third confirm-and-continue flow should follow this same shape rather than
 introducing a different one (e.g. a boolean + callback prop).

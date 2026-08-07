@@ -9,13 +9,16 @@ The editor UI. See `../CLAUDE.md` for the component-layer rules and the repo roo
 
 ## Ownership
 
-`chord-builder-editor.tsx` is the only stateful hub: it reads the Zustand store,
-calls all six hooks (`useSongActions`, `useSongFileIo`, `useUnsavedChangesGuard`,
-`useExportFormatPrompt`, `useMenuEvents`, `useRecentSongs`), and passes
-everything down. It owns three pieces of local state — the active `tab`, the
-`previewMode`, and `recentSongsOpen` (whether the Recent Songs page is shown).
-Everything else in this directory is either presentational or owns only ephemeral
-UI state (open picker, in-progress rename, collapse set).
+`src/pages/editor-page.tsx` is the stateful hub for the editor screen: it reads
+the Zustand store, calls the editor-screen hooks (`useSongActions`,
+`useSongFileIo`, `useUnsavedChangesGuard`, `useExportFormatPrompt`,
+`useMenuEvents`, `useEditorHistory`), and passes everything down to the
+presentational components in this directory. It owns local state for the active
+`tab`, `structureTab`, and `previewMode`. **This directory no longer contains any
+full-screen "page" components** — those live in `src/pages/` (see
+`src/pages/CLAUDE.md`); everything remaining here is either presentational or
+owns only ephemeral UI state (open picker, in-progress rename, collapse set),
+unchanged from before.
 
 Section mutations arrive as a single `SectionActions` bag (`song.sectionActions`),
 so `SectionCard`/`LyricsSectionCard` take one `actions` prop rather than a dozen
@@ -25,7 +28,7 @@ callbacks. Add new per-section operations to `SectionActions` in
 ## All three panes stay mounted
 
 The Chord / Lyrics / Preview panes are all rendered and merely hidden with the
-`hidden` class (see the comment at `chord-builder-editor.tsx:91`). This is
+`hidden` class (see the comment at `src/pages/editor-page.tsx:152`). This is
 deliberate: local state — open pickers, collapsed sections, half-typed renames —
 survives tab switches instead of resetting on remount. **Don't "optimise" this
 into conditional rendering.** A consequence to be aware of: the Chord tab and the
@@ -41,7 +44,7 @@ preview sit side by side; the toolbar's whole tab-bar row disappears
 (`EditorToolbar`'s `showTabBar` prop — it's all-or-nothing, not per-button)
 because it isn't needed there: Preview is always visible in the right column.
 
-`ChordBuilderEditor` holds two independent pieces of tab state:
+`EditorPage` holds two independent pieces of tab state:
 
 - `tab: EditorTab` ("edit" | "preview") — which pane narrow-mode shows. Has no
   meaning in split mode (both panes are always visible there), and `showTabBar`
@@ -217,7 +220,7 @@ occurrences, in and out).
 four views in `preview-panel.tsx` formats the output of `renderArrangement()` (or
 `renderLyricsOnly()`); the chord/lyric alignment maths belongs in `lib/music.ts`,
 not here. `PreviewPanel` returns `null` on an empty arrangement, and
-`ChordBuilderEditor` separately renders an empty state — both guards exist.
+`EditorPage` separately renders an empty state — both guards exist.
 
 The panel body is `.readout` — an inset display surface with its own
 `--readout-bg` / `--readout-fg` / `--readout-dim` tokens, deliberately
@@ -226,25 +229,23 @@ should use `text-readout-dim` for secondary content, **not**
 `text-muted-foreground`, which is tuned against page chrome instead.
 
 `PreviewPanel` also owns a local `fullscreen` boolean (not lifted to
-`ChordBuilderEditor`, since there's exactly one trigger for it — the
-`Maximize2Icon` button next to the mode-switch segment control). When true it
-renders a second, additional overlay reusing the same full-viewport "page"
-pattern as `recent-songs-page.tsx` (`fixed inset-0 z-50`, `rack-brushed`
-header with `pt-[env(safe-area-inset-top)]`, `EDITOR_SHELL`-wrapped content).
-The overlay intentionally has no mode-switch toolbar of its own — it just
-re-renders whatever `mode` was already active via a shared `ModeContent`
-helper, so the four-way view switch isn't duplicated between the inline panel
-and the overlay. **It's rendered via `createPortal(…, document.body)`, not
-in place** — `PreviewPanel` itself lives inside the sticky/`overflow-y-auto`
-preview column (`chord-builder-editor.tsx`), and a `position: fixed`
-descendant of a `position: sticky` + `overflow` ancestor gets its paint and
-hit-testing clipped to that ancestor in Chromium even though
-`getBoundingClientRect` still reports full-viewport size — the overlay would
-render invisibly/unclickable behind the column's own content without the
-portal. This is the same reason `RecentSongsPage` is mounted as a top-level
-sibling in `chord-builder-editor.tsx` rather than nested inside scrollable
-chrome; `PreviewPanel` can't do that (it has no reason to live outside the
-preview column), so it portals out instead.
+`EditorPage`, since there's exactly one trigger for it — the `Maximize2Icon`
+button next to the mode-switch segment control). When true it renders a second,
+additional overlay using the same `fixed inset-0 z-50` / `rack-brushed` header /
+`EDITOR_SHELL`-wrapped-content look as `src/pages/recent-songs-page.tsx`, but it
+deliberately stays a portalled overlay rather than becoming a route — see
+`src/pages/CLAUDE.md`'s page-vs-overlay test: closing it must return to exactly
+the editor state the user left, with nothing to navigate "back" from. The
+overlay intentionally has no mode-switch toolbar of its own — it just re-renders
+whatever `mode` was already active via a shared `ModeContent` helper, so the
+four-way view switch isn't duplicated between the inline panel and the overlay.
+**It's rendered via `createPortal(…, document.body)`, not in place** —
+`PreviewPanel` itself lives inside the sticky/`overflow-y-auto` preview column
+(`src/pages/editor-page.tsx`), and a `position: fixed` descendant of a
+`position: sticky` + `overflow` ancestor gets its paint and hit-testing clipped
+to that ancestor in Chromium even though `getBoundingClientRect` still reports
+full-viewport size — the overlay would render invisibly/unclickable behind the
+column's own content without the portal.
 
 **`whitespace-pre`, never `whitespace-nowrap`, on the chord lines.**
 `ChordsView` and `ChordsAndLyricsView` join chords with a literal `sep` — two
@@ -261,7 +262,7 @@ it is holding a word and its stacked chords together, not spacing chords apart.
 `SectionCard` and `LyricsSectionCard` both take an `inArrangement` prop and
 render a `.led` that is `.led-on` when true. It answers a question the UI
 otherwise hides: a section can be written and never placed in the arrangement,
-so it never plays. `ChordBuilderEditor` derives the set once
+so it never plays. `EditorPage` derives the set once
 (`arrangedSectionIds`, memoised on `song.arrangement`) and passes it through
 `SectionList` / `LyricsList`; the cards never read the store themselves, per the
 layering rule in `../CLAUDE.md`. Keep the LED meaningful — it is the one place
@@ -270,7 +271,7 @@ elsewhere would spend that signal.
 
 ## The toolbar collapses on scroll, in the narrow layout only
 
-`ChordBuilderEditor` computes `toolbarCollapsed` via `useScrollCollapse({enabled:
+`EditorPage` computes `toolbarCollapsed` via `useScrollCollapse({enabled:
 !isSplit})` and passes it to `EditorToolbar` as `collapsed`. While true, only
 the title and Row 2 (key/time/style) hide, leaving one line: Key on the left,
 Undo/Redo/Save/Menu grouped on the right (`ml-auto` on that group, rather than
@@ -330,19 +331,20 @@ whole menu whenever recents change and enabled-state would have to be re-applied
 every time. The frontend no-ops on an empty stack.
 
 `Recent Songs` is the one item with no per-file quick-open counterpart in the
-dropdown — it opens `RecentSongsPage` (`recent-songs-page.tsx`) rather than a
-path directly, mirroring the desktop File menu's separate `"recent-songs"`
-item (distinct from the existing `Recents` submenu, which still quick-opens a
-path by filename and is untouched). This is the one full-viewport "page"
-pattern in this directory, as opposed to `chord-picker-sheet.tsx`'s bottom
-sheet (`max-w-lg`) or the small `AlertDialog`-based dialogs — it's a
-`fixed inset-0 z-50` overlay that takes over the whole viewport, since a
-recent-files list with title/filename/full path per row benefits from full
-width on desktop too, not just mobile thumb-reach. Opening the page
-(`setRecentSongsOpen(true)`) is not destructive and isn't guarded; picking a
-row (`guardedOpenRecentEntry`) closes the page first, then routes through
-`guard.withGuard(...)` exactly like the native Recents submenu's handler,
-since it discards the current draft the same way.
+dropdown — it navigates to `RecentSongsPage` (`src/pages/recent-songs-page.tsx`)
+rather than opening a path directly, mirroring the desktop File menu's separate
+`"recent-songs"` item (distinct from the existing `Recents` submenu, which still
+quick-opens a path by filename and is untouched). It's a `fixed inset-0 z-50`
+overlay that takes over the whole viewport, since a recent-files list with
+title/filename/full path per row benefits from full width on desktop too, not
+just mobile thumb-reach — but unlike `chord-picker-sheet.tsx`'s bottom sheet or
+the small `AlertDialog`-based dialogs, it's an actual route, not a
+component-local overlay (see `src/pages/CLAUDE.md`'s page-vs-overlay test).
+Navigating there (`navigate("/recent-songs")`) is not destructive and isn't
+guarded; picking a row navigates back to `/` with the chosen path in router
+state, and `EditorPage`'s own guard resolves the load from there — see
+`src/pages/CLAUDE.md`'s "Guard coordination across pages" for why the guard
+isn't invoked from the Recent Songs screen itself.
 
 Both `onSave` entry points (`editor-toolbar.tsx`) are wrapped in `isTauri()`
 (`lib/platform.ts`) and hidden entirely in a plain browser — `.sn` save is

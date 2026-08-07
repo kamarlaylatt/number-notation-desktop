@@ -1,7 +1,10 @@
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+
 import { ThemeProvider } from "@/components/theme-provider";
 import { SiteHeader } from "@/components/site-header";
 import { Toaster } from "@/components/ui/sonner";
-import { ChordBuilderEditor } from "@/components/chord-builder/chord-builder-editor";
+import { EditorPage } from "@/pages/editor-page";
+import { RecentSongsPage } from "@/pages/recent-songs-page";
 
 function App() {
   return (
@@ -11,16 +14,31 @@ function App() {
       enableSystem
       disableTransitionOnChange
     >
-      {/* `id` is load-bearing: `html`/`body` are pinned `overflow-hidden`
-          (globals.css), so this div — not `window` — is the only element that
-          ever scrolls. `use-scroll-collapse.ts` looks it up by this id since a
-          scroll listener has to attach to the actual scrolling element. */}
-      <div id="app-scroll-root" className="h-dvh overflow-y-auto flex flex-col">
-        <SiteHeader />
-        <main className="flex flex-1 flex-col">
-          <ChordBuilderEditor />
-        </main>
-      </div>
+      {/* BrowserRouter, not MemoryRouter — the app also runs as a plain
+          website in a browser, where the address bar should track the active
+          screen (e.g. show `/recent-songs`) and support back/forward. Vite's
+          dev server and Tauri's bundled `frontendDist` both serve `index.html`
+          for any unknown path, so a hard refresh on a non-root route still
+          works; a future static-host deploy needs an equivalent SPA rewrite
+          rule. See src/pages/CLAUDE.md. */}
+      <BrowserRouter>
+        {/* `id` is load-bearing: `html`/`body` are pinned `overflow-hidden`
+            (globals.css), so this div — not `window` — is the only element
+            that ever scrolls. `use-scroll-collapse.ts` looks it up by this id
+            since a scroll listener has to attach to the actual scrolling
+            element. `SiteHeader` sits inside the router but outside
+            `<Routes>` since it's fixed chrome across every page, not a
+            per-route element. */}
+        <div id="app-scroll-root" className="h-dvh overflow-y-auto flex flex-col">
+          <SiteHeader />
+          <main className="flex flex-1 flex-col">
+            <Routes>
+              <Route path="/" element={<EditorPage />} />
+              <Route path="/recent-songs" element={<RecentSongsPage />} />
+            </Routes>
+          </main>
+        </div>
+      </BrowserRouter>
       <Toaster />
     </ThemeProvider>
   );
