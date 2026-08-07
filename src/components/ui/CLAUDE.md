@@ -52,6 +52,12 @@ from `src/globals.css`. Add new primitives by hand.
   don't.
 - `AlertDialog`'s backdrop uses `bg-scrim`, not `bg-black/50` — a black wash is
   nearly invisible over the graphite background.
+- `switch.tsx` wraps `Switch` from `@base-ui/react/switch` (`Root` + `Thumb`).
+  Styled as a recessed track (`.rack-inset`'s bevel, inlined rather than via the
+  class since the track also needs the `data-[checked]` colour swap) that
+  fills with `bg-primary` when on — state comes from Base UI's `data-checked`/
+  `data-unchecked` attributes on `Root`, not a Radix `data-state`. Used by
+  `SettingsPage`'s dark-mode toggle.
 - `sonner.tsx` bridges the toast theme to our CSS variables via `--normal-bg`
   etc. and reads the active theme from `next-themes`. Toasts are triggered by
   `toast()` calls from the hooks layer, not from components. Its `offset`/

@@ -13,8 +13,8 @@ it. See the repo root `CLAUDE.md` for the layering rule and `App.tsx` for where
 
 A page: (1) has its own route in `App.tsx`'s `<Routes>`, (2) is reached via
 `navigate(...)`, and (3) when shown, the previous screen is fully gone from the
-DOM (unmounted), not layered underneath. Currently: `EditorPage` (`/`) and
-`RecentSongsPage` (`/recent-songs`).
+DOM (unmounted), not layered underneath. Currently: `EditorPage` (`/`),
+`RecentSongsPage` (`/recent-songs`), and `SettingsPage` (`/settings`).
 
 A page component is the stateful hub for its own screen — the role
 `chord-builder-editor.tsx` used to play for the whole app: it reads the Zustand
@@ -39,10 +39,15 @@ distinct place in navigation history. A page is a distinct place — closing
 a follow-up if/when it's needed; today every page's own explicit close button
 is the only way back.)
 
-When Settings is added, it clears this test the same way Recent Songs does: a
-distinct destination you navigate to and explicitly leave, not a toggle over the
-current screen — so it becomes `src/pages/settings-page.tsx` + one `<Route>`
-line, not a new overlay in `components/chord-builder/`.
+`SettingsPage` follows the same shape: a distinct destination you navigate to
+and explicitly leave (via its own close button, same as `RecentSongsPage`), not
+a toggle over the current screen. It's reached from `SiteHeader`'s gear icon
+rather than a menu/toolbar entry — it's app-level navigation, not a File/Edit
+action, so the "every native menu action needs a toolbar button" rule (root
+`CLAUDE.md`) doesn't apply to it. Its one control so far (the dark-mode
+`Switch`) duplicates `ThemeToggle` in the header rather than replacing it —
+both just read/write the same `next-themes` state, so there's no sync to
+maintain, and the header keeps its one-tap shortcut.
 
 ## Guard coordination across pages
 

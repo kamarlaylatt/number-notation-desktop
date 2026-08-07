@@ -1,3 +1,7 @@
+import { SettingsIcon } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+
+import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { EDITOR_SHELL } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -17,6 +21,8 @@ function AppMark() {
 }
 
 export function SiteHeader() {
+  const navigate = useNavigate();
+
   return (
     // The rack's top faceplate. `h-14` is load-bearing — it plus the status-bar
     // inset below make up `--header-h` (globals.css), which EditorToolbar sticks
@@ -35,6 +41,14 @@ export function SiteHeader() {
 
         <nav className="flex items-center gap-1.5">
           <ThemeToggle />
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Settings"
+            onClick={() => navigate("/settings")}
+          >
+            <SettingsIcon className="size-4" />
+          </Button>
         </nav>
       </div>
     </header>
