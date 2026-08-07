@@ -14,6 +14,7 @@ import {
 } from '@/lib/music'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { Button } from '@/components/ui/button'
+import BarSeparator from './bar-separator'
 import { EDITOR_SHELL } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 
@@ -134,6 +135,36 @@ export default function PreviewPanel({ structure, mode, onModeChange, notationSt
   )
 }
 
+/** Renders one bar's time-sig label (if any) plus its chords/rests, each
+ *  chord/rest as its own colored span — `text-primary` for a sounding chord,
+ *  `text-readout-dim` for a rest. Color is decided from the *raw* `chords[i]`
+ *  sentinel (`'-'`), before `withNotationStyle` maps it to `'-'`/`'/'` for
+ *  display, since the display-mapped value can't be checked by style-agnostic
+ *  equality (see `src/lib/CLAUDE.md`). */
+function ChordTokens({
+  chords,
+  notationStyle,
+  narrow,
+  tsLabel,
+}: {
+  chords: string[]
+  notationStyle: NotationStyle
+  narrow: boolean
+  tsLabel?: string | null
+}) {
+  const display = withNotationStyle(chords, notationStyle)
+  return (
+    <span className={cn('inline-flex items-baseline', narrow ? 'gap-1' : 'gap-2')}>
+      {tsLabel && <span className="text-readout-dim">{tsLabel}</span>}
+      {display.map((tok, i) => (
+        <span key={i} className={chords[i] === '-' ? 'text-readout-dim' : 'text-primary'}>
+          {tok}
+        </span>
+      ))}
+    </span>
+  )
+}
+
 function ChordsView({
   structure,
   narrow,
@@ -143,34 +174,35 @@ function ChordsView({
   narrow: boolean
   notationStyle: NotationStyle
 }) {
-  const sep = narrow ? ' ' : '  '
-  const lines = renderArrangement(structure).map((section, arrIndex) => {
-    const barParts = section.bars.map(
-      (bar) =>
-        `${bar.tsLabel ? `${bar.tsLabel} ` : ''}${withNotationStyle(bar.chords, notationStyle).join(sep)}`,
-    )
+  const sections = renderArrangement(structure)
 
-    return (
-      <div key={arrIndex} className="space-y-0.5">
-        <p className="rack-label text-[0.6875rem] text-readout-dim">{section.name}</p>
-        {/* `whitespace-pre`, not `nowrap`: nowrap still collapses a literal
-            run of two spaces down to one on render, which would silently
-            undo the `sep` above. The bar rules are dimmed so the degrees
-            carry the line. */}
-        <p className="font-chart text-base tracking-wide">
-          {barParts.map((bar, i) => (
-            <span key={i} className="inline-block whitespace-pre">
-              {i === 0 && <span className="text-readout-dim">{'|| '}</span>}
-              {bar}
-              <span className="text-readout-dim">{i < barParts.length - 1 ? ' | ' : ' ||'}</span>
-            </span>
-          ))}
-        </p>
-      </div>
-    )
-  })
-
-  return <div className="space-y-3">{lines}</div>
+  return (
+    <div className="space-y-3">
+      {sections.map((section, arrIndex) => (
+        <div key={arrIndex} className="space-y-0.5">
+          <p className="rack-label text-[0.6875rem] text-readout-dim">{section.name}</p>
+          {/* Each bar (chords + trailing separator) is one `inline-flex
+              whitespace-nowrap` unit — the flex-row analogue of the old
+              `inline-block whitespace-pre` span — so wrapping only ever
+              happens between bars, never inside one. */}
+          <div className="font-chart text-base tracking-wide flex flex-wrap items-stretch">
+            {section.bars.map((bar, i) => (
+              <span key={i} className="inline-flex items-stretch whitespace-nowrap">
+                {i === 0 && <BarSeparator variant="double" />}
+                <ChordTokens
+                  chords={bar.chords}
+                  notationStyle={notationStyle}
+                  narrow={narrow}
+                  tsLabel={bar.tsLabel}
+                />
+                <BarSeparator variant={i === section.bars.length - 1 ? 'double' : 'single'} />
+              </span>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
 }
 
 function ChordsAndLyricsView({
@@ -182,7 +214,6 @@ function ChordsAndLyricsView({
   narrow: boolean
   notationStyle: NotationStyle
 }) {
-  const sep = narrow ? ' ' : '  '
   const sections = renderArrangement(structure)
 
   return (
@@ -193,11 +224,14 @@ function ChordsAndLyricsView({
           {section.lyricLines.map((line, i) => (
             <div key={i} className="space-y-0.5">
               {line.linked && (
-                <p className="font-chart text-sm text-primary font-medium tracking-wide whitespace-pre">
-                  {line.chords
-                    .map((bar) => withNotationStyle(bar, notationStyle).join(sep))
-                    .join(' | ') + ' |'}
-                </p>
+                <div className="font-chart text-sm font-medium tracking-wide flex flex-wrap items-stretch">
+                  {line.chords.map((bar, bi) => (
+                    <span key={bi} className="inline-flex items-stretch whitespace-nowrap">
+                      <ChordTokens chords={bar} notationStyle={notationStyle} narrow={narrow} />
+                      <BarSeparator variant="single" />
+                    </span>
+                  ))}
+                </div>
               )}
               {/* Same face as the chord line above it — the alignment is the point. */}
               <p className="font-chart text-base">{line.text}</p>

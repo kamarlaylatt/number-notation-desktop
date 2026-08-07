@@ -236,7 +236,12 @@ The panel body is `.readout` — an inset display surface with its own
 `--readout-bg` / `--readout-fg` / `--readout-dim` tokens, deliberately
 independent of page chrome so it stays legible in both themes. Text inside it
 should use `text-readout-dim` for secondary content, **not**
-`text-muted-foreground`, which is tuned against page chrome instead.
+`text-muted-foreground`, which is tuned against page chrome instead. This is
+why `ChordTokens` dims a rest with `text-readout-dim` rather than
+`text-muted-foreground` — `BarSeparator`'s line color (`bg-signal`) borrows the
+`--signal` token instead, which isn't used anywhere else in the app, so bars
+get their own hue distinct from both the chord accent (`--primary`) and the
+rest tone (`--readout-dim`).
 
 `PreviewPanel` also owns a local `fullscreen` boolean (not lifted to
 `EditorPage`, since there's exactly one trigger for it — the `Maximize2Icon`
@@ -257,15 +262,35 @@ to that ancestor in Chromium even though `getBoundingClientRect` still reports
 full-viewport size — the overlay would render invisibly/unclickable behind the
 column's own content without the portal.
 
-**`whitespace-pre`, never `whitespace-nowrap`, on the chord lines.**
-`ChordsView` and `ChordsAndLyricsView` join chords with a literal `sep` — two
-spaces at `≥sm`, one below it (see the `NARROW_QUERY` media query in
-`preview-panel.tsx`; `≥sm` was previously a fixed-width `.padEnd(5)` column pad,
-simplified to a plain separator on user feedback that it read as too wide).
-`nowrap` collapses a run of two literal spaces down to one on render, which
-would silently undo `sep` on desktop; `whitespace-pre` is what makes two spaces
-actually two spaces. `CleanLyricsView` still uses `nowrap`, correctly — there
-it is holding a word and its stacked chords together, not spacing chords apart.
+**Bars/chords/rests are per-token spans, not a joined string — colored via
+`ChordTokens`, separated via `BarSeparator`.** `ChordsView` and
+`ChordsAndLyricsView` (`preview-panel.tsx`) each render a bar as a flex row:
+`ChordTokens` (in the same file) turns a bar's raw chord array into one
+`text-primary` span per sounding chord and one `text-readout-dim` span per rest
+— color is decided from the *raw* `'-'` sentinel, before `withNotationStyle`
+maps it to the display glyph, since the mapped value can't be checked by
+style-agnostic equality (see `src/lib/CLAUDE.md`). `BarSeparator`
+(`bar-separator.tsx`) replaces the old literal `|`/`||` characters with a real
+CSS vertical rule (`self-stretch` inside a flex row with `items-stretch`, so
+its height tracks the row's own line box rather than a font glyph's
+cap-height); its `variant="double"` renders two rules with a small **fixed**
+gap between them, deliberately independent of the surrounding bar-to-bar
+spacing, so a double bar reads as one tight mark rather than two spread-out
+single bars. `ChordsView` uses `double` for the leading/trailing bar of a
+line; `ChordsAndLyricsView` never does — it has no double-bar concept, only a
+single trailing separator after every bar.
+
+Inter-token spacing that used to be a literal joined `sep` string (`'  '`/`' '`,
+`≥sm`/narrow) is now a flex `gap` utility on `ChordTokens`' wrapper span. This is
+also why these two views changed from `whitespace-pre` to `whitespace-nowrap`:
+flex `gap` is never collapsed regardless of `white-space`, so the
+whitespace-collapse problem `whitespace-pre` used to guard against no longer
+exists here — `whitespace-nowrap` now serves a different, still-necessary
+purpose, keeping a whole bar (tokens + trailing separator) as one atomic
+`inline-flex` unit so a wrapped line only ever breaks *between* bars, never
+inside one. `CleanLyricsView` still uses `nowrap` for its own, unrelated
+reason — there it holds a word and its stacked chords together, not spacing
+chords apart — and is otherwise untouched by any of this.
 
 ## The section status LED
 

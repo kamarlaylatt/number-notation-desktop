@@ -32,8 +32,12 @@ function numberModeStructureWithAccidentals(): MusicStructure {
   }
 }
 
+// Bars/chords/rests are drawn as separate colored tokens plus filled-rectangle
+// separators (see `pdf-export.ts`'s `drawItems`/`drawSeparator`), mirroring the
+// on-screen preview's `ChordTokens`/`BarSeparator` — there is no longer a
+// single string containing literal `|`/`||` characters to assert against.
 describe('buildSongPdf', () => {
-  it('does not corrupt the whole line when a Number-mode chord has an accidental', () => {
+  it('does not corrupt individual tokens when a Number-mode chord has an accidental', () => {
     // jsPDF's standard-14 fonts use WinAnsiEncoding, which has no glyph for
     // '♯'/'♭'. Any character outside that encoding makes jsPDF fall back to
     // emitting the *entire* string as raw UTF-16BE code units — recognizable
@@ -45,8 +49,13 @@ describe('buildSongPdf', () => {
     const utf16beNullPrefix = /\(\x00/
     expect(raw).not.toMatch(utf16beNullPrefix)
 
-    // The transliterated bar line should appear as plain, readable text.
-    expect(raw).toContain('(|| b7 1 #4 5 ||) Tj')
+    // Each token is transliterated and drawn as its own `Tj` call.
+    expect(raw).toContain('(b7) Tj')
+    expect(raw).toContain('(1) Tj')
+    expect(raw).toContain('(#4) Tj')
+    expect(raw).toContain('(5) Tj')
+    expect(raw).not.toContain('♯')
+    expect(raw).not.toContain('♭')
   })
 
   it('leaves named-key chords (no accidental glyphs involved) unaffected', () => {
@@ -80,6 +89,38 @@ describe('buildSongPdf', () => {
 
     const bytes = buildSongPdf('Song', '', structure, 'chords')
     const raw = Buffer.from(bytes).toString('latin1')
-    expect(raw).toContain('(|| C F G C ||) Tj')
+    expect(raw).toContain('(C) Tj')
+    expect(raw).toContain('(F) Tj')
+    expect(raw).toContain('(G) Tj')
+  })
+
+  it('draws bar separators as filled rectangles, never as literal | characters', () => {
+    const structure: MusicStructure = {
+      version: 0.2,
+      data: {
+        key: 'C',
+        defaultTimeSig: [4, 4],
+        arrangement: [1],
+        sections: [
+          {
+            id: 1,
+            name: 'Verse 1',
+            bars: [
+              { id: 1, timeSignature: [4, 4], notes: [{ chord: { note: '1' } }, { chord: { note: '-' } }] },
+              { id: 2, timeSignature: [4, 4], notes: [{ chord: { note: '4' } }, { chord: { note: '5' } }] },
+            ],
+            lyrics: [],
+          },
+        ],
+      },
+    }
+
+    const bytes = buildSongPdf('Song', '', structure, 'chords')
+    const raw = Buffer.from(bytes).toString('latin1')
+
+    // No drawn text run contains a bar-separator character.
+    expect(raw).not.toMatch(/\([^)]*\|[^)]*\)\s*Tj/)
+    // At least one separator was drawn as a filled rectangle (`re` path + `f` fill).
+    expect(raw).toMatch(/re\nf/)
   })
 })

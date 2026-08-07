@@ -16,16 +16,26 @@ environment.
 - `song-file.ts` — the on-disk JSON shape (`SongFile`), its
   parser/normalizer/serializer, and thin async wrappers around the Rust `.sn`
   codec.
-- `pdf-export.ts` — jsPDF layout built on top of `renderArrangement()`. Every
-  string reaching `doc.text()` is routed through the local `pdfSafe()` helper
-  first — jsPDF's built-in fonts use WinAnsiEncoding, which has no glyph for the
-  `♯`/`♭` `renderChord` emits in Number mode. One out-of-range character doesn't
-  just drop; jsPDF falls back to emitting the *whole* string as raw UTF-16BE,
-  which renders as garbage in any PDF viewer, not just the accidental. Fix new
-  `doc.text()` call sites the same way rather than special-casing accidentals at
-  the call site — `renderChord`/`renderNumberChord` in `music.ts` are correct as
-  Unicode and must stay that way for on-screen display and the clipboard path;
-  only the PDF path needs the transliteration.
+- `pdf-export.ts` — jsPDF layout built on top of `renderArrangement()`. The
+  "chords"/"cl" modes draw bars as colored per-token `doc.text()` calls (amber
+  for a chord, gray for a rest, mirroring `ChordTokens` on screen) plus
+  filled-rectangle bar separators (`drawSeparator`, mirroring `BarSeparator`)
+  instead of a single string containing literal `|`/`||` characters — see
+  `buildBarItems`/`drawItems` for the shared layout, and `chord-builder/CLAUDE.md`
+  for the on-screen equivalent. The RGB constants at the top of the file are
+  hand-sampled from the light-mode computed style of `.text-primary`/
+  `.text-readout-dim`/`.bg-signal` (PDF has no dark mode to source from), not
+  derived from the OKLCh tokens automatically — re-sample them if those tokens
+  change. Every string reaching `doc.text()` is routed through the local
+  `pdfSafe()` helper first — jsPDF's built-in fonts use WinAnsiEncoding, which
+  has no glyph for the `♯`/`♭` `renderChord` emits in Number mode. One
+  out-of-range character doesn't just drop; jsPDF falls back to emitting the
+  *whole* string as raw UTF-16BE, which renders as garbage in any PDF viewer,
+  not just the accidental. Fix new `doc.text()` call sites the same way rather
+  than special-casing accidentals at the call site — `renderChord`/
+  `renderNumberChord` in `music.ts` are correct as Unicode and must stay that
+  way for on-screen display and the clipboard path; only the PDF path needs
+  the transliteration.
 - `history.ts` — the undo/redo stack transitions (`recordEdit`, `applyUndo`,
   `applyRedo`, `pushSnapshot`) and `HISTORY_LIMIT`. Pure and total: it takes the
   two stacks plus the current `SongSnapshot` and returns new ones, never reading
@@ -53,10 +63,12 @@ environment.
 ## `renderArrangement()` is the one place bars become display strings
 
 Three consumers format its `RenderedSection[]` output differently —
-`buildPreviewText` (plain clipboard text), `PreviewPanel` (column-padded JSX),
-`buildSongPdf` (Courier text wrapped at bar boundaries) — but none of them
-re-derive chord labels, time-signature-change detection, or lyric/bar linking
-themselves. If you're about to compute a chord label or "does this bar change
+`buildPreviewText` (plain clipboard text), `PreviewPanel` (colored per-token
+JSX with `BarSeparator` rules — see `chord-builder/CLAUDE.md`), `buildSongPdf`
+(colored per-token Courier text plus filled-rectangle separators, wrapped at
+bar boundaries by a running width sum instead of one string's
+`getTextWidth()`) — but none of them re-derive chord labels,
+time-signature-change detection, or lyric/bar linking themselves. If you're about to compute a chord label or "does this bar change
 time signature" logic inside a component or `pdf-export.ts`, that logic
 probably belongs in `renderArrangement()` (or a helper it calls) instead, so all
 three stay in sync automatically.
@@ -76,12 +88,18 @@ out words/chords. This means the "dash vs slash" notation-style preference
 `renderChord`/`renderArrangement` — doing so would break those filters for the
 "slash" style, leaking a literal `/` through as an unfiltered rest. Instead,
 `withNotationStyle(chords, style)` is applied at each consumer's own join
-point, *after* any such filtering: `barText()`, `buildPreviewText()`'s `cl`
-mode, `buildSongPdf()`'s `chords`/`cl` modes, and `preview-panel.tsx`'s
-`ChordsView`/`ChordsAndLyricsView`. `RenderedBar.chords`/
+point, *after* any such filtering: `barText()` (used only by
+`buildPreviewText()`'s default "chords" mode and its `cl` mode),
+`buildSongPdf()`'s `chords`/`cl` modes, and `preview-panel.tsx`'s `ChordsView`/
+`ChordsAndLyricsView` (via the shared `ChordTokens` helper). `RenderedBar.chords`/
 `RenderedLyricLine.chords` themselves always keep the raw `'-'` sentinel — only
 the "Chords" and "C & L" views ever display rests as filler, so "Clean L" and
-"Lyrics" need no `notationStyle` parameter at all.
+"Lyrics" need no `notationStyle` parameter at all. The two views/modes that also
+*color* a rest differently from a chord (`ChordTokens` and `buildSongPdf`'s
+`tokensForBar`/`tokensForChords`) need the raw, pre-substitution array
+alongside the display array for that — checking the *displayed* value would
+only correctly detect a rest for the "dash" style, since "slash" maps it away
+from `'-'` before the color check could see it.
 
 ## Bar ids and section ids are stable identities — never re-derive them from position
 
