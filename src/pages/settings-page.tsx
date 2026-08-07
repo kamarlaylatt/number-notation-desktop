@@ -6,19 +6,33 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useNotationStyle } from "@/hooks/use-notation-style";
+import { usePreviewFontSize, type PreviewFontSize } from "@/hooks/use-preview-font-size";
 import { EDITOR_SHELL } from "@/lib/constants";
 import { cn } from "@/lib/utils";
+
+// Escalating "A" sizes preview the control's own effect — kept modest
+// (text-xs..text-base, not the actual base/lg/xl values this sets) because
+// three buttons at the full escalation don't fit this row's available width;
+// `.rack-segment` clips overflow rather than wrapping, so it'd silently crop
+// the third button instead of visibly breaking.
+const FONT_SIZE_OPTIONS: { value: PreviewFontSize; label: string; className: string }[] = [
+  { value: "base", label: "A", className: "text-xs" },
+  { value: "lg", label: "A", className: "text-sm" },
+  { value: "xl", label: "A", className: "text-base" },
+];
 
 /** Full-viewport "page" (see src/pages/CLAUDE.md's page-vs-overlay test),
  *  reached from `SiteHeader`'s gear icon: the dark-mode switch (the header's
  *  own `ThemeToggle` stays as the one-tap shortcut — both just read/write the
- *  same `next-themes` state, so there's nothing to keep in sync) and the
- *  chord-notation-style segmented control (`use-notation-style.ts`), a
- *  separate global preference persisted independently of the song draft. */
+ *  same `next-themes` state, so there's nothing to keep in sync), the
+ *  chord-notation-style segmented control (`use-notation-style.ts`), and the
+ *  preview text-size segmented control (`use-preview-font-size.ts`) — both
+ *  separate global preferences persisted independently of the song draft. */
 export function SettingsPage() {
   const navigate = useNavigate();
   const { resolvedTheme, setTheme } = useTheme();
   const { notationStyle, setNotationStyle } = useNotationStyle();
+  const { fontSize, setFontSize } = usePreviewFontSize();
   const [mounted, setMounted] = useState(false);
 
   // Avoid a flash — the resolved theme is only known on the client.
@@ -57,14 +71,20 @@ export function SettingsPage() {
             />
           </div>
 
-          <div className="rack-panel flex items-center justify-between gap-4 p-4 mt-4">
+          {/* Stacked below `sm` for the same reason as the Preview Text Size
+              row below: side by side with this row's two-line label, a narrow
+              phone squeezes the segment past its min-content width, and
+              `.rack-segment` clips overflow rather than wrapping — cropping
+              (and making unclickable) part of the "/" button instead of
+              visibly breaking. */}
+          <div className="rack-panel flex flex-col gap-3 p-4 mt-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
             <div>
               <div className="font-medium">Chord Notation</div>
               <div className="text-sm text-muted-foreground">
                 Choose how held/repeated beats are shown in the preview.
               </div>
             </div>
-            <div className="rack-segment text-xs">
+            <div className="rack-segment text-xs sm:shrink-0">
               <button
                 onClick={() => setNotationStyle("dash")}
                 aria-pressed={notationStyle === "dash"}
@@ -81,6 +101,36 @@ export function SettingsPage() {
               >
                 /
               </button>
+            </div>
+          </div>
+
+          {/* Three buttons need more width than the Dark Mode Switch or the
+              two-button Chord Notation segment above — side by side with the
+              label, that's tight enough on a narrow phone that the label
+              crowds the segment past its natural width, and `.rack-segment`
+              clips overflow rather than wrapping, silently cropping (and
+              making unclickable) whichever button lost the squeeze. Stacking
+              below `sm` gives the segment the row's full width instead, where
+              `.rack-segment > button`'s `flex: 1 1 0%` divides it evenly. */}
+          <div className="rack-panel flex flex-col gap-3 p-4 mt-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+            <div>
+              <div className="font-medium">Preview Text Size</div>
+              <div className="text-sm text-muted-foreground">
+                Make the Chords/Lyrics preview text bigger or smaller.
+              </div>
+            </div>
+            <div className="rack-segment sm:shrink-0">
+              {FONT_SIZE_OPTIONS.map((option) => (
+                <button
+                  key={option.value}
+                  onClick={() => setFontSize(option.value)}
+                  aria-pressed={fontSize === option.value}
+                  aria-label={`${option.value} preview text size`}
+                  className={cn("py-1.5 px-3", option.className)}
+                >
+                  {option.label}
+                </button>
+              ))}
             </div>
           </div>
         </div>

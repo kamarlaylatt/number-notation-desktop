@@ -8,7 +8,7 @@ setters.** Components consume these hooks and never reach past them.
 > **When adding new hooks or changing the Tauri boundary, update this file** — it
 > defines the contract between platform calls and the component layer.
 
-## Ten hooks, ten jobs — don't blur them
+## Eleven hooks, eleven jobs — don't blur them
 
 - `use-song-actions.ts` — structure CRUD (sections/bars/beats/key/arrangement/lyrics).
   Pure store glue, zero Tauri. Contains **no** undo/redo code: every mutation here
@@ -54,6 +54,18 @@ setters.** Components consume these hooks and never reach past them.
   (passes `notationStyle` down to `PreviewPanel`), and `useSongFileIo` itself
   (threads it into `buildSongPdf`/`buildPreviewText` for PDF export and
   clipboard copy).
+- `use-preview-font-size.ts` — `usePreviewFontSize()` returns `{ fontSize,
+  setFontSize }` for the on-screen preview's text-size preference, same
+  `localStorage`-backed, non-Tauri, unmount-on-route-change shape as
+  `use-notation-style.ts` immediately above (same reasoning — read that entry
+  first). One difference: `PreviewFontSize` (`'base' | 'lg' | 'xl'`) is
+  declared in this hook file itself, not in `@/lib/music` like `NotationStyle`
+  — nothing outside `preview-panel.tsx`'s four view components reads it (no
+  PDF/clipboard consumer, unlike notation style), so it has no reason to live
+  in the pure domain layer. Consumed by `SettingsPage` (reads+writes) and
+  `src/pages/editor-page.tsx` (passes `fontSize` down to `PreviewPanel`, which
+  maps it to Tailwind size classes via the `FONT_SIZE_CLASSES` table in that
+  file — see `src/components/chord-builder/CLAUDE.md`).
 - `use-recent-songs.ts` — owns the Recent Songs page's data: fetches the
   recent-path list from `fileIo.getRecentFiles()` on mount, then fetches each
   entry's title independently via `fileIo.readSongTitle()` (not `Promise.all` —

@@ -232,6 +232,29 @@ array right before joining it into display text; `CleanLyricsView` and
 `src/lib/CLAUDE.md` for why this substitution can't happen earlier, inside
 `renderArrangement()` itself.
 
+`PreviewPanel` also takes a `fontSize` prop (`EditorPage`'s
+`usePreviewFontSize()`, `src/hooks/CLAUDE.md`), threaded through `ModeContent`
+to **all four** views this time — every one of them renders chord/lyric
+content a user might want bigger. The `FONT_SIZE_CLASSES` table at the top of
+`preview-panel.tsx` maps each `PreviewFontSize` to a `{ main, secondary,
+tagHeight, lineGap, rowGap }` class set: `main` is the size a view's primary
+line uses (`ChordsView`'s chords, `ChordsAndLyricsView`'s lyric line,
+`CleanLyricsView`'s word line, `LyricsOnlyView`'s lyric lines); `secondary` is
+one Tailwind step down, for a line that's already smaller at the base size
+(`ChordsAndLyricsView`'s linked-chords line, `CleanLyricsView`'s chord tags) —
+scaling it by the same step keeps that size *relationship* intact rather than
+letting it catch up to the main line as everything grows. `tagHeight` only
+exists because `CleanLyricsView`'s chord tags sit in a fixed-height row
+(originally a bare `h-4`) for vertical alignment with the word below; it grows
+in step with `secondary` so a larger tag doesn't clip. `lineGap`/`rowGap`
+scale the vertical space *between* lines (a `space-y-*`/`gap-y-*` per-section
+container: a chord row above its lyric line, consecutive Clean L/Lyrics
+lines, a Chords bar row wrapping onto a second visual line) — on user
+feedback that a bigger `fontSize` still felt cramped, because that spacing was
+a fixed value that didn't grow with the text around it. Add a new size by
+extending this one table, not by threading more props into the views
+themselves.
+
 The panel body is `.readout` — an inset display surface with its own
 `--readout-bg` / `--readout-fg` / `--readout-dim` tokens, deliberately
 independent of page chrome so it stays legible in both themes. Text inside it

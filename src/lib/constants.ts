@@ -33,3 +33,8 @@ export const SPLIT_LAYOUT_QUERY = "(min-width: 64rem)";
  *  global UI preference (see `use-notation-style.ts`), not song data, so it
  *  lives outside `chord-editor-draft`. */
 export const NOTATION_STYLE_STORAGE_KEY = "chord-notation-style";
+
+/** localStorage key for the preview text-size preference (see
+ *  `use-preview-font-size.ts`) — same reasoning as `NOTATION_STYLE_STORAGE_KEY`:
+ *  a global UI preference, not song data. */
+export const PREVIEW_FONT_SIZE_STORAGE_KEY = "chord-preview-font-size";

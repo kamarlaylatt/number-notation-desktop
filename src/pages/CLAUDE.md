@@ -51,7 +51,11 @@ maintain, and the header keeps its one-tap shortcut. Its second control, a
 `.rack-segment` "Dash (-)" / "Slash (/)" pair, reads/writes
 `useNotationStyle()` (`src/hooks/CLAUDE.md`) — another cross-cutting
 preference kept independent of the song draft for the same reason as theme,
-persisted to its own `localStorage` key rather than `editor-store.ts`.
+persisted to its own `localStorage` key rather than `editor-store.ts`. Its
+third control, a `.rack-segment` of three "A" buttons rendered at increasing
+sizes (so the control previews its own effect), reads/writes
+`usePreviewFontSize()` the same way — a preview-only preference with no PDF
+or clipboard consumer, unlike the other two.
 
 ## Guard coordination across pages
 
