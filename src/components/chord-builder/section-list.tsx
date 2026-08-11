@@ -12,6 +12,12 @@ import type { Section } from "@/lib/music";
 import { DRAG_ACTIVATION_DISTANCE } from "@/lib/constants";
 import type { SectionActions } from "@/hooks/use-song-actions";
 import SectionCard from "@/components/chord-builder/section-card";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuPortal,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
 
 interface Props {
   sections: Section[];
@@ -111,24 +117,18 @@ export default function SectionList({
         >
           + Add section
         </button>
-        <select
-          value=""
-          onChange={(e) => {
-            const value = e.target.value;
-            if (value) onDuplicateSection(Number(value));
-            e.target.value = "";
-          }}
-          className="text-sm px-2 py-2 rounded-md border border-dashed border-border hover:border-primary/60 hover:text-foreground transition-colors text-muted-foreground bg-transparent max-w-[9rem]"
-        >
-          <option value="" disabled>
+        <DropdownMenu>
+          <DropdownMenuTrigger className="text-sm px-2 py-2 rounded-md border border-dashed border-border hover:border-primary/60 hover:text-foreground transition-colors text-muted-foreground bg-transparent max-w-[9rem] truncate">
             Duplicate section
-          </option>
-          {sections.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
+          </DropdownMenuTrigger>
+          <DropdownMenuPortal align="end">
+            {sections.map((s) => (
+              <DropdownMenuItem key={s.id} onClick={() => onDuplicateSection(s.id)}>
+                {s.name}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuPortal>
+        </DropdownMenu>
       </div>
     </div>
   );
