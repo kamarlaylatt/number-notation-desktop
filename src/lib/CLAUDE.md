@@ -69,6 +69,26 @@ environment.
   ways (Tailwind class vs. JS-evaluated media query) for reasons explained in
   the root `CLAUDE.md`.
 
+## Accidentals display as real ♯/♭ glyphs, never ASCII '#'/'b'
+
+`NOTE_NAMES_SHARP`/`NOTE_NAMES_FLAT` and `KEYS` spell accidentals with plain
+ASCII internally (`'C#'`, `'Bb'`) — that's the stored/compared form, safe
+because real note letters are always uppercase so a blanket `'#'→♯`, `'b'→♭`
+substitution can't collide with a letter (the "B" in "Bb" is untouched).
+`degreeToNoteName()` and `formatKeyLabel()` are the two exported functions
+that apply that substitution for display — via the private `toAccidentalSymbols()`
+helper — so a named-key chord root (e.g. `"E♭m7"`) and the key picker/PDF
+header (e.g. `"D♭"`) always show the real glyph. `renderNumberChord()` already
+did this for Number-mode accidentals; these two extend the same idea to
+letter-key chord roots and key names. The one place that must use the
+*pre-substitution* ASCII form is `resolveRootFromNoteName()`'s reverse lookup
+(`noteNameRaw()`, not `degreeToNoteName()`), since it matches against
+`parseChordInput`'s already ASCII-normalized user-typed text. `pdf-export.ts`'s
+`pdfSafe()` still transliterates ♯/♭ back to ASCII for jsPDF's WinAnsi-encoded
+fonts, so this doesn't reopen the PDF-corruption issue — it's the same
+Unicode-on-screen/ASCII-in-PDF split `renderChord` already established, just
+applied to more call sites.
+
 ## `renderArrangement()` is the one place bars become display strings
 
 Three consumers format its `RenderedSection[]` output differently —

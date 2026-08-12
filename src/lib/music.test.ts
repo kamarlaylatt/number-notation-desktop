@@ -8,6 +8,7 @@ import {
   cloneSection,
   degreeToNoteName,
   emptyBar,
+  formatKeyLabel,
   parseChordInput,
   renderArrangement,
   renderChord,
@@ -145,8 +146,8 @@ describe('parseChordInput', () => {
 
 describe('degreeToNoteName', () => {
   it('uses flat names in flat keys and sharp names in sharp keys', () => {
-    expect(degreeToNoteName('4', 'Bb')).toBe('Eb')
-    expect(degreeToNoteName('7', 'E')).toBe('D#')
+    expect(degreeToNoteName('4', 'Bb')).toBe('E♭')
+    expect(degreeToNoteName('7', 'E')).toBe('D♯')
   })
 
   it('wraps around the octave with accidentals', () => {
@@ -156,6 +157,18 @@ describe('degreeToNoteName', () => {
 
   it('falls back to ? for unknown keys', () => {
     expect(degreeToNoteName('1', 'H#')).toBe('?')
+  })
+})
+
+describe('formatKeyLabel', () => {
+  it('renders flat keys with a real flat glyph', () => {
+    expect(formatKeyLabel('Db')).toBe('D♭')
+    expect(formatKeyLabel('Bb')).toBe('B♭')
+  })
+
+  it('leaves natural keys and "Number" untouched', () => {
+    expect(formatKeyLabel('C')).toBe('C')
+    expect(formatKeyLabel('Number')).toBe('Number')
   })
 })
 

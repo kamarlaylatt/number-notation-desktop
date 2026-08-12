@@ -138,7 +138,17 @@ function qualitySuffix(quality?: string): string {
   return isPresetQuality(quality) ? QUALITY_SUFFIX[quality] : quality
 }
 
-export function degreeToNoteName(
+// NOTE_NAMES_SHARP/FLAT spell accidentals with ASCII '#'/'b' — real note
+// letters are always uppercase, so a blanket substitution can't collide with
+// the letter itself (e.g. the "B" in "Bb"). This turns that internal ASCII
+// spelling into the real ♯/♭ glyphs sheet music actually uses; only
+// `resolveRootFromNoteName`'s reverse lookup needs the pre-substitution form,
+// since it matches against user-typed text that's already ASCII-normalized.
+function toAccidentalSymbols(noteName: string): string {
+  return noteName.replace(/#/g, '♯').replace(/b/g, '♭')
+}
+
+function noteNameRaw(
   degree: Exclude<Degree, '-'>,
   key: string,
   accidental?: Accidental,
@@ -151,6 +161,23 @@ export function degreeToNoteName(
   // b accidental → flat names; # accidental → sharp names; else follow the key
   const useFlat = accidental === 'b' ? true : accidental === '#' ? false : FLAT_KEYS.has(key)
   return useFlat ? NOTE_NAMES_FLAT[noteIndex] : NOTE_NAMES_SHARP[noteIndex]
+}
+
+/** Display form of a scale degree's note name in a given key — e.g. "E♭",
+ *  "D♯" — using real accidental glyphs rather than ASCII 'b'/'#'. */
+export function degreeToNoteName(
+  degree: Exclude<Degree, '-'>,
+  key: string,
+  accidental?: Accidental,
+): string {
+  const raw = noteNameRaw(degree, key, accidental)
+  return raw === '?' ? raw : toAccidentalSymbols(raw)
+}
+
+/** Display form of a key name — e.g. "D♭" — for key pickers and PDF headers.
+ *  `KEY_OPTIONS`/song data keep storing the plain ASCII spelling. */
+export function formatKeyLabel(key: string): string {
+  return key === 'Number' ? key : toAccidentalSymbols(key)
 }
 
 function renderNumberChord(chord: Chord): string {
@@ -201,7 +228,7 @@ function resolveRootFromNoteName(
   const degrees: Exclude<Degree, '-'>[] = ['1', '2', '3', '4', '5', '6', '7']
   for (const accidental of [undefined, 'b', '#'] as const) {
     for (const degree of degrees) {
-      if (degreeToNoteName(degree, key, accidental) === noteText) {
+      if (noteNameRaw(degree, key, accidental) === noteText) {
         return accidental ? { degree, accidental } : { degree }
       }
     }

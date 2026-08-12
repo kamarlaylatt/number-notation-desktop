@@ -12,7 +12,7 @@ import {
   Undo2Icon,
 } from "lucide-react";
 import { EDITOR_SHELL } from "@/lib/constants";
-import { KEY_OPTIONS, TIME_SIGNATURES } from "@/lib/music";
+import { KEY_OPTIONS, TIME_SIGNATURES, formatKeyLabel } from "@/lib/music";
 import { isTauri } from "@/lib/platform";
 import { cn } from "@/lib/utils";
 import {
@@ -56,7 +56,7 @@ function KeyControl({
         className="rack-inset px-2 py-1 font-chart text-sm"
       >
         {KEY_OPTIONS.map((k) => (
-          <option key={k} value={k}>{k}</option>
+          <option key={k} value={k}>{formatKeyLabel(k)}</option>
         ))}
       </select>
       <button

@@ -5,6 +5,7 @@ import {
   PreviewFontSize,
   PreviewMode,
   RenderedBar,
+  formatKeyLabel,
   getSectionLyricLine,
   renderArrangement,
   renderCleanLyricLine,
@@ -246,7 +247,7 @@ export function buildSongPdf(
   doc.setFont("helvetica", "normal");
   doc.setFontSize(11);
   ensureSpace(sizing.lineHeight);
-  const headerParts = [`Key: ${key}`, `Time: ${defaultTimeSig[0]}/${defaultTimeSig[1]}`];
+  const headerParts = [`Key: ${formatKeyLabel(key)}`, `Time: ${defaultTimeSig[0]}/${defaultTimeSig[1]}`];
   if (style.trim()) headerParts.push(`Style: ${style.trim()}`);
   doc.text(pdfSafe(headerParts.join("    ")), PAGE_MARGIN, y);
   y += sizing.lineHeight + sizing.sectionGap;
