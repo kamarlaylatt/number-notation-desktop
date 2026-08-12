@@ -58,14 +58,113 @@ const PDF_SIZING: Record<PreviewFontSize, PdfSizing> = {
   },
 };
 
-/** jsPDF's built-in fonts (Courier/Helvetica) use WinAnsiEncoding, which has no
- *  glyph for the ♯/♭ that `renderChord` emits in Number-mode key. A character
- *  outside that encoding doesn't just drop or tofu-box — jsPDF falls back to
- *  emitting the *entire* string as raw UTF-16BE code units, which every PDF
- *  viewer then renders as garbage. Transliterate here, in the PDF path only —
- *  the Unicode symbols are correct everywhere else (on-screen, clipboard). */
-function pdfSafe(text: string): string {
+/** ASCII stand-ins for ♯/♭ used only to *measure* width, never to draw. Every
+ *  call site that draws a string containing an accidental goes through
+ *  `drawText()` below instead, which never hands jsPDF a ♯/♭ character — see
+ *  its docstring for why. This proxy exists because `tokenWidth()`'s bar-wrap
+ *  math (`buildBarItems`) needs a single width number per token, and Courier
+ *  is monospaced, so a '#'/'b' occupies exactly the same cell `drawText`'s
+ *  vector glyph is sized to fill. */
+function widthProxyText(text: string): string {
   return text.replace(/♯/g, "#").replace(/♭/g, "b");
+}
+
+const ACCIDENTAL_WIDTH_PROXY = { "♯": "#", "♭": "b" } as const;
+
+function isAccidental(ch: string): ch is keyof typeof ACCIDENTAL_WIDTH_PROXY {
+  return ch === "♯" || ch === "♭";
+}
+
+/** Vector-drawn ♯, shaped after how a text font (rather than an engraver)
+ *  draws one — see `drawText`. Two *straight* verticals, vertically staggered
+ *  so the left one hangs lower and the right one rises higher, crossed by two
+ *  upward-slanting crossbars drawn slightly heavier than the verticals. Sits
+ *  on the baseline at roughly the surrounding text's cap height so it doesn't
+ *  tower over the letters next to it in a chord like "F♯m". */
+function drawSharpGlyph(doc: jsPDF, x: number, y: number, width: number, fontSize: number) {
+  const h = fontSize * 0.58;
+  const bottom = y + fontSize * 0.015;
+  const top = bottom - h;
+  const stagger = h * 0.18;
+  const v1x = x + width * 0.28;
+  const v2x = x + width * 0.7;
+  doc.setLineWidth(Math.max(0.4, fontSize * 0.07));
+  doc.line(v1x, top + stagger, v1x, bottom);
+  doc.line(v2x, top, v2x, bottom - stagger);
+
+  doc.setLineWidth(Math.max(0.45, fontSize * 0.082));
+  const by1 = bottom - h * 0.7;
+  const by2 = bottom - h * 0.26;
+  const rise = h * 0.115;
+  doc.line(x + width * 0.04, by1 + rise, x + width * 0.96, by1 - rise);
+  doc.line(x + width * 0.04, by2 + rise, x + width * 0.96, by2 - rise);
+}
+
+/** Vector-drawn ♭ — see `drawText`. An ascender-height stem plus a *stroked*
+ *  (not filled) bowl, so it keeps an open hole in the middle like the real
+ *  glyph and a lowercase "b". The bowl is two bezier segments rather than one
+ *  closed curve: the second brings the outline back to the foot of the stem,
+ *  which is what gives the bowl its pointed bottom-left junction instead of
+ *  the blunt teardrop a single closed curve produced. Deliberately taller
+ *  than `drawSharpGlyph`'s output, matching how the two glyphs are
+ *  proportioned in a text font. */
+function drawFlatGlyph(doc: jsPDF, x: number, y: number, width: number, fontSize: number) {
+  const ascent = fontSize * 0.68;
+  const stemX = x + width * 0.22;
+  const top = y - ascent;
+  const bottom = y + fontSize * 0.015;
+  doc.setLineWidth(Math.max(0.4, fontSize * 0.075));
+  doc.line(stemX, top, stemX, bottom);
+
+  const bowlTop = bottom - ascent * 0.44;
+  const bh = bottom - bowlTop;
+  const bulge = width * 0.66;
+  doc.lines(
+    [
+      [bulge * 1.12, bh * 0.05, bulge * 1.05, bh * 0.55, bulge * 0.4, bh * 0.85],
+      [-bulge * 0.05, bh * 0.09, -bulge * 0.25, bh * 0.15, -bulge * 0.4, bh * 0.15],
+    ],
+    stemX,
+    bowlTop,
+    [1, 1],
+    "S",
+    false,
+  );
+}
+
+/** Draws `text` at (x, y) in `color`, in place of `doc.text()` for any string
+ *  that might contain a rendered accidental. jsPDF's built-in fonts (Courier/
+ *  Helvetica) use WinAnsiEncoding, which has no glyph for the ♯/♭ that
+ *  `renderChord`/`formatKeyLabel` emit — a character outside that encoding
+ *  doesn't just drop, it makes jsPDF emit the *entire* string as raw UTF-16BE
+ *  code units, which every PDF viewer then renders as garbage. So ♯/♭ are
+ *  never handed to `doc.text()` at all: this splits `text` into ASCII-only
+ *  runs (drawn as ordinary text) and accidental characters (drawn as stroked
+ *  vector shapes via `drawSharpGlyph`/`drawFlatGlyph`), advancing the cursor
+ *  by each piece's own measured width so both styles sit on one baseline. */
+function drawText(doc: jsPDF, text: string, x: number, y: number, color: [number, number, number]) {
+  let cursor = x;
+  let run = "";
+  const flushRun = () => {
+    if (!run) return;
+    doc.setTextColor(...color);
+    doc.text(run, cursor, y);
+    cursor += doc.getTextWidth(run);
+    run = "";
+  };
+  for (const ch of text) {
+    if (isAccidental(ch)) {
+      flushRun();
+      const glyphWidth = doc.getTextWidth(ACCIDENTAL_WIDTH_PROXY[ch]);
+      doc.setDrawColor(...color);
+      if (ch === "♯") drawSharpGlyph(doc, cursor, y, glyphWidth, doc.getFontSize());
+      else drawFlatGlyph(doc, cursor, y, glyphWidth, doc.getFontSize());
+      cursor += glyphWidth;
+    } else {
+      run += ch;
+    }
+  }
+  flushRun();
 }
 
 /** RGB triples mirroring the on-screen "Chords"/"C & L" preview's colored
@@ -108,7 +207,7 @@ type DrawItem =
 
 function tokenWidth(doc: jsPDF, text: string): number {
   doc.setFont("courier", "normal");
-  return doc.getTextWidth(pdfSafe(text));
+  return doc.getTextWidth(widthProxyText(text));
 }
 
 function separatorWidth(double: boolean, sizing: PdfSizing): number {
@@ -175,8 +274,7 @@ function drawItems(doc: jsPDF, items: DrawItem[], x0: number, y: number, sizing:
   for (const item of items) {
     if (item.type === "token") {
       doc.setFont("courier", "normal");
-      doc.setTextColor(...(item.token.dim ? DIM_RGB : CHORD_RGB));
-      doc.text(pdfSafe(item.token.text), x, y);
+      drawText(doc, item.token.text, x, y, item.token.dim ? DIM_RGB : CHORD_RGB);
     } else if (item.type === "sep") {
       drawSeparator(
         doc,
@@ -219,17 +317,15 @@ export function buildSongPdf(
 
   function bodyLine(text: string, font: "courier" | "helvetica" = "courier") {
     doc.setFont(font, "normal");
-    doc.setTextColor(20, 20, 20);
     ensureSpace(sizing.lineHeight);
-    doc.text(pdfSafe(text), PAGE_MARGIN, y);
+    drawText(doc, text, PAGE_MARGIN, y, [20, 20, 20]);
     y += sizing.lineHeight;
   }
 
   function italicLine(text: string) {
     doc.setFont("helvetica", "italic");
-    doc.setTextColor(150, 150, 150);
     ensureSpace(sizing.lineHeight);
-    doc.text(pdfSafe(text), PAGE_MARGIN, y);
+    drawText(doc, text, PAGE_MARGIN, y, [150, 150, 150]);
     y += sizing.lineHeight;
   }
 
@@ -241,7 +337,7 @@ export function buildSongPdf(
   doc.setFont("helvetica", "bold");
   doc.setFontSize(18);
   ensureSpace(sizing.lineHeight + 6);
-  doc.text(pdfSafe(title.trim() || "Untitled song"), PAGE_MARGIN, y);
+  drawText(doc, title.trim() || "Untitled song", PAGE_MARGIN, y, [0, 0, 0]);
   y += sizing.lineHeight + 6;
 
   doc.setFont("helvetica", "normal");
@@ -249,7 +345,7 @@ export function buildSongPdf(
   ensureSpace(sizing.lineHeight);
   const headerParts = [`Key: ${formatKeyLabel(key)}`, `Time: ${defaultTimeSig[0]}/${defaultTimeSig[1]}`];
   if (style.trim()) headerParts.push(`Style: ${style.trim()}`);
-  doc.text(pdfSafe(headerParts.join("    ")), PAGE_MARGIN, y);
+  drawText(doc, headerParts.join("    "), PAGE_MARGIN, y, [0, 0, 0]);
   y += sizing.lineHeight + sizing.sectionGap;
 
   if (arrangement.length === 0) {
@@ -265,9 +361,8 @@ export function buildSongPdf(
   for (const section of renderArrangement(structure)) {
     // section name
     doc.setFont("helvetica", "normal");
-    doc.setTextColor(120, 120, 120);
     ensureSpace(sizing.lineHeight);
-    doc.text(pdfSafe(section.name), PAGE_MARGIN, y);
+    drawText(doc, section.name, PAGE_MARGIN, y, [120, 120, 120]);
     y += sizing.lineHeight;
 
     if (mode === "chords") {

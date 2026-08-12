@@ -48,14 +48,26 @@ describe('buildSongPdf', () => {
 
     const utf16beNullPrefix = /\(\x00/
     expect(raw).not.toMatch(utf16beNullPrefix)
-
-    // Each token is transliterated and drawn as its own `Tj` call.
-    expect(raw).toContain('(b7) Tj')
-    expect(raw).toContain('(1) Tj')
-    expect(raw).toContain('(#4) Tj')
-    expect(raw).toContain('(5) Tj')
     expect(raw).not.toContain('♯')
     expect(raw).not.toContain('♭')
+
+    // The accidental itself is never handed to doc.text() at all — not even
+    // as an ASCII transliteration — so the degree number is its own bare
+    // `Tj` call, with no 'b'/'#' sharing the string.
+    expect(raw).toContain('(7) Tj')
+    expect(raw).toContain('(1) Tj')
+    expect(raw).toContain('(4) Tj')
+    expect(raw).toContain('(5) Tj')
+    expect(raw).not.toContain('(b7)')
+    expect(raw).not.toContain('(#4)')
+
+    // ♭ is drawn as a stroked stem plus a stroked (not filled) two-segment
+    // bezier bowl returning to the foot of the stem, so it keeps an open
+    // hole in the middle (`drawFlatGlyph`'s `doc.lines(..., 'S', false)`).
+    expect(raw).toMatch(/ c\n[\d.\s-]+ c\nS/)
+    // ♯ is drawn as four stroked line segments (`drawSharpGlyph`), and the
+    // flat's stem/bowl add two more strokes — six `S` operators in total.
+    expect(raw.match(/\nS\n/g)?.length ?? 0).toBeGreaterThanOrEqual(6)
   })
 
   it('leaves named-key chords (no accidental glyphs involved) unaffected', () => {

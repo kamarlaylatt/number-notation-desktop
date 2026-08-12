@@ -34,17 +34,36 @@ environment.
   document. The RGB constants at the top of the file are hand-sampled from
   the light-mode computed style of `.text-primary`/`.text-readout-dim`/
   `.bg-signal` (PDF has no dark mode to source from), not derived from the
-  OKLCh tokens automatically — re-sample them if those tokens change. Every
-  string reaching `doc.text()` is routed through the local
-  `pdfSafe()` helper first — jsPDF's built-in fonts use WinAnsiEncoding, which
-  has no glyph for the `♯`/`♭` `renderChord` emits in Number mode. One
-  out-of-range character doesn't just drop; jsPDF falls back to emitting the
-  *whole* string as raw UTF-16BE, which renders as garbage in any PDF viewer,
-  not just the accidental. Fix new `doc.text()` call sites the same way rather
-  than special-casing accidentals at the call site — `renderChord`/
-  `renderNumberChord` in `music.ts` are correct as Unicode and must stay that
-  way for on-screen display and the clipboard path; only the PDF path needs
-  the transliteration.
+  OKLCh tokens automatically — re-sample them if those tokens change. jsPDF's
+  built-in fonts use WinAnsiEncoding, which has no glyph for the `♯`/`♭` that
+  `renderChord`/`renderNumberChord`/`formatKeyLabel` emit — one out-of-range
+  character doesn't just drop, it makes jsPDF emit the *whole* string as raw
+  UTF-16BE, which renders as garbage in any PDF viewer, not just the
+  accidental. Rather than transliterating those glyphs away (an earlier
+  version of this file did, drawing `"F#m"`/`"Ebm7"` in the PDF instead of the
+  real symbol), every string that might contain one is drawn through the
+  local `drawText()` helper instead of `doc.text()` directly: it splits the
+  string into ASCII-only runs (drawn as ordinary text) and accidental
+  characters (drawn as stroked vector shapes — `drawSharpGlyph`/
+  `drawFlatGlyph` — sized and positioned off the current font size), so ♯/♭
+  never reach `doc.text()` at all and the PDF shows the same glyph as the
+  screen. Those two functions are shaped after how a *text font* draws the
+  symbols (which is what the on-screen preview shows), not after engraved
+  staff notation: the sharp is cap-height with straight, vertically staggered
+  verticals and slightly heavier slanted crossbars; the flat is taller, with
+  an ascender-height stem and a two-segment stroked bowl that returns to the
+  foot of the stem, leaving an open hole in the middle. Both are hollow —
+  nothing here fills — since a filled bowl read as a solid teardrop. There's
+  no visual PDF renderer in this environment, so re-tune them the way they
+  were tuned: render to PNG (`pdftoppm`) at several `PreviewFontSize` values
+  and compare against the on-screen preview. `tokenWidth()`'s bar-wrap math still measures via the old ASCII
+  stand-in (`widthProxyText()`) rather than the vector glyph itself — safe
+  only because Courier is monospaced, so a `'#'`/`'b'` occupies the exact
+  same cell `drawText` draws the glyph into. Route any new `doc.text()` call
+  site through `drawText()` rather than special-casing accidentals there —
+  `renderChord`/`renderNumberChord`/`formatKeyLabel` in `music.ts` are correct
+  as Unicode and must stay that way for on-screen display and the clipboard
+  path; only the PDF path needs the vector substitution.
 - `history.ts` — the undo/redo stack transitions (`recordEdit`, `applyUndo`,
   `applyRedo`, `pushSnapshot`) and `HISTORY_LIMIT`. Pure and total: it takes the
   two stacks plus the current `SongSnapshot` and returns new ones, never reading
@@ -84,10 +103,10 @@ letter-key chord roots and key names. The one place that must use the
 *pre-substitution* ASCII form is `resolveRootFromNoteName()`'s reverse lookup
 (`noteNameRaw()`, not `degreeToNoteName()`), since it matches against
 `parseChordInput`'s already ASCII-normalized user-typed text. `pdf-export.ts`'s
-`pdfSafe()` still transliterates ♯/♭ back to ASCII for jsPDF's WinAnsi-encoded
-fonts, so this doesn't reopen the PDF-corruption issue — it's the same
-Unicode-on-screen/ASCII-in-PDF split `renderChord` already established, just
-applied to more call sites.
+`drawText()` draws these same glyphs in the PDF too (as vector strokes, not
+font glyphs — jsPDF's built-in fonts can't render them; see that file's
+section below), so the PDF output matches the screen rather than falling back
+to ASCII.
 
 ## `renderArrangement()` is the one place bars become display strings
 
