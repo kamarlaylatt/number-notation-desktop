@@ -14,7 +14,8 @@ it. See the repo root `CLAUDE.md` for the layering rule and `App.tsx` for where
 A page: (1) has its own route in `App.tsx`'s `<Routes>`, (2) is reached via
 `navigate(...)`, and (3) when shown, the previous screen is fully gone from the
 DOM (unmounted), not layered underneath. Currently: `EditorPage` (`/`),
-`RecentSongsPage` (`/recent-songs`), and `SettingsPage` (`/settings`).
+`RecentSongsPage` (`/recent-songs`), `SettingsPage` (`/settings`), and
+`FeedbackPage` (`/feedback`).
 
 A page component is the stateful hub for its own screen — the role
 `chord-builder-editor.tsx` used to play for the whole app: it reads the Zustand
@@ -60,6 +61,18 @@ notation-style segment above it both needed a responsive stack-below-`sm`
 layout — see `settings-page.tsx` — because a phone-width row otherwise
 squeezes the segment past its min-content width and `.rack-segment` clips
 the overflow rather than wrapping it).
+
+`FeedbackPage` is the same shape again, reached from `SiteHeader`'s message
+icon (app-level navigation, same "not a File/Edit action" reasoning as
+Settings). Its form state (`message`/`email`) is local `useState`, not the
+Zustand store — it's scratch UI state, not song-draft data, so it correctly
+sits outside `useSongActions`/undo-redo entirely. `handleSubmit` is currently
+a stub (see the doc comment in `feedback-page.tsx`): actually delivering
+feedback off-device — mailto, a remote endpoint, or something else — is an
+open decision, and a remote endpoint specifically needs `tauri-plugin-http`
+plus loosening `tauri.conf.json`'s CSP `connect-src` (currently `'self' ipc:
+http://ipc.localhost` only). Whoever wires up real delivery should update this
+paragraph.
 
 ## Guard coordination across pages
 

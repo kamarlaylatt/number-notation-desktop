@@ -1,4 +1,4 @@
-import { SettingsIcon } from "lucide-react";
+import { MessageSquareIcon, SettingsIcon } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
@@ -41,6 +41,14 @@ export function SiteHeader() {
 
         <nav className="flex items-center gap-1.5">
           <ThemeToggle />
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Feedback"
+            onClick={() => navigate("/feedback")}
+          >
+            <MessageSquareIcon className="size-4" />
+          </Button>
           <Button
             variant="ghost"
             size="icon-sm"

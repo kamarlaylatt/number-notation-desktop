@@ -4,6 +4,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { SiteHeader } from "@/components/site-header";
 import { Toaster } from "@/components/ui/sonner";
 import { EditorPage } from "@/pages/editor-page";
+import { FeedbackPage } from "@/pages/feedback-page";
 import { RecentSongsPage } from "@/pages/recent-songs-page";
 import { SettingsPage } from "@/pages/settings-page";
 
@@ -37,6 +38,7 @@ function App() {
               <Route path="/" element={<EditorPage />} />
               <Route path="/recent-songs" element={<RecentSongsPage />} />
               <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/feedback" element={<FeedbackPage />} />
             </Routes>
           </main>
         </div>
