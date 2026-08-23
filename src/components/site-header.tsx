@@ -1,4 +1,4 @@
-import { MessageSquareIcon, SettingsIcon } from "lucide-react";
+import { InfoIcon, MessageSquareIcon, SettingsIcon } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
@@ -9,10 +9,12 @@ import { cn } from "@/lib/utils";
 /** The app mark, matching public/icon.svg: a jianpu "1" — the numeral plus the
  *  underline that halves its duration in number notation. Inlined rather than
  *  loaded from the icon file so it inherits `currentColor` and stays crisp at
- *  header size. */
-function AppMark() {
+ *  header size. Exported so `AboutPage` reuses the same source instead of a
+ *  second copy of the path data — `className` defaults to header size but
+ *  lets that caller size it up. */
+export function AppMark({ className = "h-4 w-auto" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 148 284" className="h-4 w-auto fill-current" aria-hidden="true">
+    <svg viewBox="0 0 148 284" className={cn("fill-current", className)} aria-hidden="true">
       <polygon points="86,8 86,68 32,102 8,58" />
       <rect x="86" y="8" width="54" height="200" rx="6" />
       <rect x="8" y="248" width="132" height="28" rx="10" />
@@ -56,6 +58,14 @@ export function SiteHeader() {
             onClick={() => navigate("/settings")}
           >
             <SettingsIcon className="size-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="About"
+            onClick={() => navigate("/about")}
+          >
+            <InfoIcon className="size-4" />
           </Button>
         </nav>
       </div>

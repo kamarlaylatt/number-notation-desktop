@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { ThemeProvider } from "@/components/theme-provider";
 import { SiteHeader } from "@/components/site-header";
 import { Toaster } from "@/components/ui/sonner";
+import { AboutPage } from "@/pages/about-page";
 import { EditorPage } from "@/pages/editor-page";
 import { FeedbackPage } from "@/pages/feedback-page";
 import { RecentSongsPage } from "@/pages/recent-songs-page";
@@ -39,6 +40,7 @@ function App() {
               <Route path="/recent-songs" element={<RecentSongsPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/feedback" element={<FeedbackPage />} />
+              <Route path="/about" element={<AboutPage />} />
             </Routes>
           </main>
         </div>

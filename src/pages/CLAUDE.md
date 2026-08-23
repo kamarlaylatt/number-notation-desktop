@@ -14,8 +14,8 @@ it. See the repo root `CLAUDE.md` for the layering rule and `App.tsx` for where
 A page: (1) has its own route in `App.tsx`'s `<Routes>`, (2) is reached via
 `navigate(...)`, and (3) when shown, the previous screen is fully gone from the
 DOM (unmounted), not layered underneath. Currently: `EditorPage` (`/`),
-`RecentSongsPage` (`/recent-songs`), `SettingsPage` (`/settings`), and
-`FeedbackPage` (`/feedback`).
+`RecentSongsPage` (`/recent-songs`), `SettingsPage` (`/settings`),
+`FeedbackPage` (`/feedback`), and `AboutPage` (`/about`).
 
 A page component is the stateful hub for its own screen — the role
 `chord-builder-editor.tsx` used to play for the whole app: it reads the Zustand
@@ -73,6 +73,16 @@ open decision, and a remote endpoint specifically needs `tauri-plugin-http`
 plus loosening `tauri.conf.json`'s CSP `connect-src` (currently `'self' ipc:
 http://ipc.localhost` only). Whoever wires up real delivery should update this
 paragraph.
+
+`AboutPage` is static — no store, no hooks beyond `navigate`. It's reached
+from `SiteHeader`'s info icon, same app-level-navigation reasoning as
+Settings and Feedback. It reuses `AppMark` (exported from `site-header.tsx`
+with a `className` prop) at a larger size rather than a second copy of the
+icon's path data — the same single-source-of-truth instinct as `EDITOR_SHELL`.
+Its `APP_VERSION` constant is kept in sync with `package.json`'s and
+`tauri.conf.json`'s `version` fields by hand; there's no build-time injection
+of it into the frontend today (unlike `SN_XOR_KEY`/`APP_MODE`, which are baked
+in via `build.rs`), so bump all three together on a version change.
 
 ## Guard coordination across pages
 
