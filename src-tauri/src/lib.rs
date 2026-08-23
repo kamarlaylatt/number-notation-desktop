@@ -198,6 +198,7 @@ fn build_menu(app: &AppHandle, recents: &[String]) -> tauri::Result<Menu<Wry>> {
         .separator()
         .item(&export_submenu)
         .separator()
+        .text("about", "About")
         .text("quit", "Quit")
         .build()?;
 
@@ -387,6 +388,9 @@ pub fn run() {
                         }
                         "redo" => {
                             let _ = app_handle.emit("menu-redo", ());
+                        }
+                        "about" => {
+                            let _ = app_handle.emit("menu-about", ());
                         }
                         "quit" => {
                             app_handle.exit(0);

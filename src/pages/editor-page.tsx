@@ -110,6 +110,7 @@ export function EditorPage() {
     onOpenRecentSongs: () => navigate("/recent-songs"),
     onUndo: history.undo,
     onRedo: history.redo,
+    onAbout: () => navigate("/about"),
   });
 
   return (
@@ -147,6 +148,7 @@ export function EditorPage() {
         onCopyText={requestCopyText}
         onUndo={history.undo}
         onRedo={history.redo}
+        onAbout={() => navigate("/about")}
         canUndo={history.canUndo}
         canRedo={history.canRedo}
         isDevMode={fileIo.isDevMode}

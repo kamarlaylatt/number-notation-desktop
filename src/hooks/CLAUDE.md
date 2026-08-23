@@ -26,7 +26,7 @@ setters.** Components consume these hooks and never reach past them.
   `readSongBytes` helper — the same `isAndroid()`-branching read
   `loadSongFromPath` uses — then decodes just the title, without touching the
   editor draft) for the Recent Songs page.
-- `use-menu-events.ts` — subscribes to the ten `menu-*` events emitted from
+- `use-menu-events.ts` — subscribes to the eleven `menu-*` events emitted from
   Rust, once, for the lifetime of the app.
 - `use-unsaved-changes-guard.ts` / `use-export-format-prompt.ts` — promise-based
   "ask the user, then continue" plumbing for a dialog the *caller* renders.
@@ -227,7 +227,7 @@ directory alone.
 ## Menu event wiring
 
 `useMenuEvents` stores handlers in a ref and subscribes exactly once (empty
-effect deps), so the ten `listen(...)` calls aren't re-registered on every
+effect deps), so the eleven `listen(...)` calls aren't re-registered on every
 render — dispatch always goes through `handlersRef.current`, so handlers can
 close over fresh state without the subscription itself needing to change. Follow
 this pattern for any new `menu-*` event rather than adding a `useEffect` with

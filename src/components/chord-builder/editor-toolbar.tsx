@@ -7,6 +7,7 @@ import {
   EllipsisVertical,
   ClipboardCopyIcon,
   HistoryIcon,
+  InfoIcon,
   Redo2Icon,
   SaveIcon,
   Undo2Icon,
@@ -20,6 +21,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuPortal,
   DropdownMenuItem,
+  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import DraftInput from "@/components/chord-builder/draft-input";
 
@@ -91,6 +93,7 @@ interface Props {
   onCopyText: () => void;
   onUndo: () => void;
   onRedo: () => void;
+  onAbout: () => void;
   canUndo: boolean;
   canRedo: boolean;
   /** Build-time developer flag (APP_MODE=development) — gates the
@@ -150,6 +153,7 @@ export default function EditorToolbar({
   onCopyText,
   onUndo,
   onRedo,
+  onAbout,
   canUndo,
   canRedo,
   isDevMode,
@@ -257,6 +261,11 @@ export default function EditorToolbar({
                     Save
                   </DropdownMenuItem>
                 )}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={onAbout}>
+                  <InfoIcon className="size-3.5" />
+                  About
+                </DropdownMenuItem>
               </DropdownMenuPortal>
             </DropdownMenu>
           </div>

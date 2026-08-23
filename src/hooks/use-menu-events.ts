@@ -12,6 +12,7 @@ export interface MenuEventHandlers {
   onOpenRecentSongs: () => void;
   onUndo: () => void;
   onRedo: () => void;
+  onAbout: () => void;
 }
 
 /**
@@ -37,6 +38,7 @@ export function useMenuEvents(handlers: MenuEventHandlers) {
       listen("menu-recent-songs", () => handlersRef.current.onOpenRecentSongs()),
       listen("menu-undo", () => handlersRef.current.onUndo()),
       listen("menu-redo", () => handlersRef.current.onRedo()),
+      listen("menu-about", () => handlersRef.current.onAbout()),
     ];
     return () => {
       // Unlisten once registration resolves, even if we unmounted first.

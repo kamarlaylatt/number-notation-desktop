@@ -74,9 +74,12 @@ plus loosening `tauri.conf.json`'s CSP `connect-src` (currently `'self' ipc:
 http://ipc.localhost` only). Whoever wires up real delivery should update this
 paragraph.
 
-`AboutPage` is static — no store, no hooks beyond `navigate`. It's reached
-from `SiteHeader`'s info icon, same app-level-navigation reasoning as
-Settings and Feedback. It reuses `AppMark` (exported from `site-header.tsx`
+`AboutPage` is static — no store, no hooks beyond `navigate`. Unlike Settings
+and Feedback, it is **not** reached from a `SiteHeader` icon — it's an `About`
+item in `editor-toolbar.tsx`'s ⋮ dropdown (below a separator, since it isn't a
+File/Edit action) and the native File menu (`src-tauri/src/lib.rs`, after a
+separator, before `Quit`), both wired through `onAbout` → `navigate("/about")`
+in `editor-page.tsx`. It reuses `AppMark` (exported from `site-header.tsx`
 with a `className` prop) at a larger size rather than a second copy of the
 icon's path data — the same single-source-of-truth instinct as `EDITOR_SHELL`.
 Its `APP_VERSION` constant is kept in sync with `package.json`'s and

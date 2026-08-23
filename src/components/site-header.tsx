@@ -1,4 +1,4 @@
-import { InfoIcon, MessageSquareIcon, SettingsIcon } from "lucide-react";
+import { MessageSquareIcon, SettingsIcon } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
@@ -58,14 +58,6 @@ export function SiteHeader() {
             onClick={() => navigate("/settings")}
           >
             <SettingsIcon className="size-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="About"
-            onClick={() => navigate("/about")}
-          >
-            <InfoIcon className="size-4" />
           </Button>
         </nav>
       </div>
