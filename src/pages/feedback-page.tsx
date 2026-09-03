@@ -8,17 +8,19 @@ import { EDITOR_SHELL } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
 /** Full-viewport "page" (see src/pages/CLAUDE.md's page-vs-overlay test),
- *  reached from `SiteHeader`'s message icon. The form is local `useState`,
- *  not store-backed — this is scratch UI state, not song-draft data, so it
- *  doesn't go through `useSongActions`/undo-redo the way a song field would.
+ *  reached from `EditorToolbar`'s ⋮ dropdown and the native File menu. The
+ *  form is local `useState`, not store-backed — this is scratch UI state, not
+ *  song-draft data, so it doesn't go through `useSongActions`/undo-redo the
+ *  way a song field would.
  *
- *  The submit handler is a stub: how feedback actually leaves the device
- *  (mailto:, a remote endpoint, something else) is an open decision, and
- *  each option has different infra cost — a remote endpoint in particular
- *  needs `tauri-plugin-http` plus loosening `tauri.conf.json`'s CSP
- *  `connect-src` (currently `'self' ipc: http://ipc.localhost` only, no
- *  external hosts). Wire the real submission into `handleSubmit` once that's
- *  decided; nothing else on this page should need to change.
+ *  The submit handler is still a stub: `number-notation-api` has no feedback
+ *  endpoint yet. The transport it will use already exists — `apiRequest` in
+ *  `lib/api-client.ts` — so wiring this up is three steps and touches nothing
+ *  else on this page: add `POST /api/feedback` to the backend (unauthenticated
+ *  and rate-limited, `{ message, email? }` → `201 { id }`), add that host to
+ *  `connect-src` in both CSP strings in `src-tauri/tauri.conf.json`, and call
+ *  it from a hook in `src/hooks/` that toasts via `apiErrorToMessage`. Note
+ *  the stub below has no `catch`, only `finally` — a real call needs one.
  */
 export function FeedbackPage() {
   const navigate = useNavigate();

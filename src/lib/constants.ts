@@ -38,3 +38,8 @@ export const NOTATION_STYLE_STORAGE_KEY = "chord-notation-style";
  *  `use-preview-font-size.ts`) — same reasoning as `NOTATION_STYLE_STORAGE_KEY`:
  *  a global UI preference, not song data. */
 export const PREVIEW_FONT_SIZE_STORAGE_KEY = "chord-preview-font-size";
+
+/** How long `apiRequest` waits before aborting (see `lib/api-client.ts`). A
+ *  webview `fetch` against an unreachable host otherwise hangs indefinitely
+ *  with no user-visible failure — the spinner just never stops. */
+export const API_TIMEOUT_MS = 15_000;

@@ -1,1 +1,19 @@
 /// <reference types="vite/client" />
+
+interface ImportMetaEnv {
+  /** Base URL of `number-notation-api`, e.g. `http://localhost:3001` in dev.
+   *  Read once by `src/lib/api-client.ts` and baked into the bundle by Vite at
+   *  build time from the repo-root `.env` (distinct from `src-tauri/.env`,
+   *  which `build.rs` bakes into the Rust binary). It ships inside the bundle,
+   *  so it must never hold a secret.
+   *
+   *  Unset ⇒ the app runs with networking disabled and every request fails as
+   *  `ApiError("not-configured")`. Changing the **host** here also requires
+   *  adding it to `connect-src` in both CSP strings in
+   *  `src-tauri/tauri.conf.json` — the two cannot be derived from each other. */
+  readonly VITE_API_BASE_URL?: string;
+}
+
+interface ImportMeta {
+  readonly env: ImportMetaEnv;
+}

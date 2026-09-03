@@ -34,3 +34,4 @@ key.properties
 # build.rs, never shipped as a file, never committed)
 .env
 .env.*
+!.env.example

@@ -15,6 +15,7 @@ plain text.
 | PDF | jsPDF |
 | Shell | Tauri 2 (Rust) with plugins: `dialog`, `fs`, `clipboard-manager`; native window menu on desktop, `tauri android` for Android |
 | Song file compression | `flate2` (Rust) — raw deflate, no npm equivalent needed since it never runs in the frontend |
+| Backend | `number-notation-api` (separate repo) over plain `fetch` — no HTTP plugin; base URL from `VITE_API_BASE_URL` |
 | Build | Vite 7; Vitest for tests (frontend) + `cargo test` (Rust); ESLint (flat config) |
 
 ## Directory layout
@@ -27,6 +28,10 @@ src/
                      parser, plus thin async wrappers that invoke the Rust
                      .sn encode/decode commands (see below)
     pdf-export.ts   jsPDF layout on top of renderArrangement()
+    api.ts          Pure HTTP helpers: URL building, the ApiError type,
+                     error-to-toast-text mapping. Unit-tested.
+    api-client.ts   apiRequest() — the `fetch` transport for
+                     number-notation-api (see Backend API below)
     constants.ts    Shared limits and UI timing constants
   hooks/        Glue between the store, Tauri APIs and components
     use-song-actions.ts         Structure CRUD (sections/bars/beats/key/arrangement)
@@ -248,13 +253,61 @@ things only matter on mobile:
   dev`/`build`, so it picks up the vendored path automatically — no manual
   `gen/android/` edit needed for this one, unlike the two above.
 
+## Backend API
+
+The app talks to `number-notation-api` (a separate repo: Express 5 + Prisma +
+better-auth on Postgres, deployed on Vercel). Nothing calls it yet —
+what exists today is the transport layer, so the first endpoint is a five-line
+call rather than a fresh set of decisions.
+
+- **`src/lib/api.ts`** is pure: `normalizeBaseUrl`, `joinApiUrl`,
+  `describeErrorBody`, `apiErrorToMessage`, the `ApiError` class and its
+  `ApiErrorKind` union (`not-configured` | `network` | `timeout` | `http` |
+  `malformed`). All of it is unit-tested in `api.test.ts`.
+- **`src/lib/api-client.ts`** is the transport: `apiRequest<T>(path, options)`.
+  Like `song-file.ts`'s `invoke` wrappers it is deliberately untested —
+  everything decidable without a network was pushed into `api.ts`.
+- **Plain `fetch`, not `@tauri-apps/plugin-http`.** The app ships as a desktop
+  webview, an Android webview *and* a plain website; `fetch` is the one code
+  path all three share, and it needs no capability or Rust dependency. The cost
+  is that both the backend's CORS policy and the CSP `connect-src` have to allow
+  the app's origin.
+- **The base URL is `VITE_API_BASE_URL`**, read once at module load. It follows
+  the same build-time-config idea as `SN_XOR_KEY`/`APP_MODE` but through a
+  *different* mechanism: it lives in the **repo-root** `.env` (see
+  `.env.example`) and Vite bakes it into the JS bundle, whereas `SN_XOR_KEY` and
+  `APP_MODE` live in `src-tauri/.env` and `build.rs` bakes them into the Rust
+  binary. It is visible in the shipped bundle, so it must never hold a secret.
+  Unset ⇒ every request fails as `ApiError("not-configured")` rather than
+  hitting a path relative to the webview's own origin.
+- **The backend cannot serve this app as configured today.** Its CORS is
+  `cors({ origin: FRONTEND_URL, credentials: true })` — a *single* origin —
+  while the app's origins are `tauri://localhost` (macOS/Linux),
+  `http://tauri.localhost` (Windows/Android) and `http://localhost:1420` under
+  `npm run dev`. The backend has to accept a list of origins (and add the same
+  list to better-auth's `trustedOrigins`) before the first real request works.
+- **Auth, when it arrives, should be bearer tokens, not cookies.** better-auth
+  is currently set up for session cookies with `SameSite=None; Secure`, which
+  are unreliable-to-blocked from a `tauri://` origin. `apiRequest` sends no
+  credentials and exposes a `headers` option; that is the only seam auth needs.
+
 ## Security
 
 - **CSP** ([tauri.conf.json](src-tauri/tauri.conf.json)): `default-src 'self'`
   with `style-src 'unsafe-inline'` (required by dnd-kit/Base UI inline style
   *attributes*) and `connect-src ipc: http://ipc.localhost` for Tauri IPC.
-  `devCsp` additionally allows the Vite dev server for HMR. Tauri auto-nonces its
-  injected init scripts — don't set `dangerousDisableAssetCspModification`.
+  `devCsp` additionally allows the Vite dev server for HMR and the local backend
+  on `http://localhost:3001`. Tauri auto-nonces its injected init scripts —
+  don't set `dangerousDisableAssetCspModification`.
+  - **`connect-src` is the *only* thing bounding outbound requests**, since the
+    app calls the backend with plain `fetch` rather than an HTTP plugin (see
+    Backend API below). A host reachable at runtime has to be listed here by
+    hand: the CSP is static JSON and `VITE_API_BASE_URL` is a build-time env
+    var, so neither can be derived from the other — **changing one means
+    changing the other**. The production `csp` deliberately carries **no** API
+    host yet (none is decided), so a production build cannot reach the backend
+    until one is added; the failure is a `connect-src` refusal in the console,
+    which is the intended loud failure rather than a silent one.
   - **`'unsafe-inline'` buys nothing for injected `<style>` elements in a
     bundled app, and the difference is invisible in dev.** `tauri build` nonces
     every `<style>` in `index.html` (the anti-flash background block) and adds
@@ -267,7 +320,10 @@ things only matter on mobile:
     page and is unreachable under `body { overflow: hidden }`). See
     `src/components/ui/CLAUDE.md`.
 - **Capabilities** are minimal: dialog, dialog-scoped fs read/write, clipboard
-  write. No shell, no opener, no HTTP.
+  write. No shell, no opener, and no HTTP *plugin* — networking is the webview's
+  own `fetch`, which needs no capability and no Rust dependency, and is bounded
+  by `connect-src` above instead of by an allowlist in
+  `capabilities/default.json`.
 - **Input validation** is layered: `parseSongFile` sanitizes anything read
   from disk before it reaches the store; the `add_recent_file` command
   re-validates its argument in Rust (it is callable by any frontend code).

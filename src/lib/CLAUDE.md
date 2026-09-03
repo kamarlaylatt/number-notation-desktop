@@ -3,8 +3,14 @@
 Pure domain logic. No React, no Tauri imports (`song-file.ts` is the one
 exception — see below). **This is the only directory with automated tests**
 (`music.test.ts`, `song-file.test.ts`, `pdf-export.test.ts`, `history.test.ts`,
-run by `npm test`); anything here should stay unit-testable in a plain Node
-environment.
+`api.test.ts`, run by `npm test`); anything here should stay unit-testable in a
+plain Node environment.
+
+Two files here are transport wrappers rather than pure logic — `song-file.ts`
+(Tauri `invoke`) and `api-client.ts` (`fetch`). The pattern in both cases is the
+same: push everything decidable *without* the transport into a pure, tested
+neighbour, and leave the wrapper itself untested. Follow it rather than adding
+mocking infrastructure — there is none, deliberately.
 
 > **When adding new modules or invariants here, update this file** — it's the
 > reference for understanding what each file does and how they coordinate.
@@ -73,6 +79,21 @@ environment.
   `localStorage` there). `SongSnapshot`'s four fields are deliberately
   `serializeSongFile`'s four arguments; see `store/CLAUDE.md` for why
   `nextSectionId` is excluded and why snapshots may hold references.
+- `api.ts` — pure HTTP helpers: `normalizeBaseUrl`, `joinApiUrl`,
+  `describeErrorBody`, `apiErrorToMessage`, and the `ApiError` class with its
+  `ApiErrorKind` union (`not-configured` | `network` | `timeout` | `http` |
+  `malformed`). `describeErrorBody` is forgiving in the same spirit as
+  `parseSongFile`: the backend has no global error handler, so an unhandled
+  failure arrives as **HTML**, and this must degrade to a generic status line
+  rather than throw or leak markup into a toast. `apiErrorToMessage` is the
+  single place a thrown value becomes user-facing text — call sites toast its
+  output instead of writing their own sentence per failure.
+- `api-client.ts` — `apiRequest<T>(path, options)`, the `fetch` transport for
+  `number-notation-api`, plus `API_BASE_URL`/`isApiConfigured()`. Reads
+  `import.meta.env.VITE_API_BASE_URL` once at module load. Untested by design
+  (see above); `docs/ARCHITECTURE.md`'s Backend API section covers why it's
+  `fetch` and not `@tauri-apps/plugin-http`, and what still has to change on the
+  server before a request succeeds.
 - `recent-files.ts` — `recentFileDisplayName(path)`, a one-function best-effort
   basename extractor for the Recent Songs page, mirroring the same
   last-path-segment logic `build_menu` uses in `src-tauri/src/lib.rs` for the

@@ -8,6 +8,16 @@ setters.** Components consume these hooks and never reach past them.
 > **When adding new hooks or changing the Tauri boundary, update this file** — it
 > defines the contract between platform calls and the component layer.
 
+**The Tauri boundary is not the network boundary.** The rule below that "new
+native calls belong in `use-song-file-io.ts`" is about `invoke` and
+`@tauri-apps/plugin-*` only. Backend HTTP goes through `apiRequest()` in
+`src/lib/api-client.ts` — plain `fetch`, which is not a Tauri API and so isn't
+covered by that rule. When the first endpoint gets wired, it belongs in its own
+hook here (one hook per job, as below), not bolted onto `use-song-file-io.ts`:
+`try`/`catch` inside, `toast.error(apiErrorToMessage(err))` on failure, return a
+boolean, never throw to the component — the same contract every hook here
+follows. Nothing calls the backend yet, so no such hook exists.
+
 ## Eleven hooks, eleven jobs — don't blur them
 
 - `use-song-actions.ts` — structure CRUD (sections/bars/beats/key/arrangement/lyrics).

@@ -65,13 +65,18 @@ the overflow rather than wrapping it).
 
 `FeedbackPage`'s form state (`message`/`email`) is local `useState`, not the
 Zustand store — it's scratch UI state, not song-draft data, so it correctly
-sits outside `useSongActions`/undo-redo entirely. `handleSubmit` is currently
-a stub (see the doc comment in `feedback-page.tsx`): actually delivering
-feedback off-device — mailto, a remote endpoint, or something else — is an
-open decision, and a remote endpoint specifically needs `tauri-plugin-http`
-plus loosening `tauri.conf.json`'s CSP `connect-src` (currently `'self' ipc:
-http://ipc.localhost` only). Whoever wires up real delivery should update this
-paragraph. It used to be reached from `SiteHeader`'s message icon, but now
+sits outside `useSongActions`/undo-redo entirely. `handleSubmit` is still
+a stub, but no longer for want of infrastructure: `apiRequest()` in
+`src/lib/api-client.ts` is the transport, and it needs no `tauri-plugin-http`
+(an earlier version of this paragraph said otherwise). What's actually missing
+is the endpoint — `number-notation-api` has `/api/mysongs` and
+`/api/collections` and nothing else. Wiring it up is: add `POST /api/feedback`
+there (unauthenticated, rate-limited, `{ message, email? }` → `201 { id }`),
+add that host to `connect-src` in **both** CSP strings in
+`tauri.conf.json` (only `devCsp` lists one today), and call it from a hook in
+`src/hooks/` that toasts via `apiErrorToMessage`. The stub has no `catch`, only
+`finally` — a real call needs one. Whoever wires up real delivery should update
+this paragraph. It used to be reached from `SiteHeader`'s message icon, but now
 lives in the same `editor-toolbar.tsx` ⋮ dropdown group (and native File menu
 group) as `SupportPage`/`AboutPage` — see the next paragraph — wired through
 `onFeedback` → `navigate("/feedback")` in `editor-page.tsx`.

@@ -112,6 +112,25 @@ currently unlocks the "Export JSON" menu/toolbar action (dumps the raw
 hidden in a plain browser (`get_app_mode` can't be invoked without Tauri) and in
 any build where `.env` is absent or `APP_MODE` isn't `"development"`.
 
+**Backend HTTP calls go through `apiRequest()` in `src/lib/api-client.ts`** —
+plain `fetch`, deliberately *not* `@tauri-apps/plugin-http`, because the app is a
+desktop webview, an Android webview and a plain website and `fetch` is the one
+code path all three share (it also needs no capability and no Rust dependency).
+Everything decidable without a network — URL building, the `ApiError` type, the
+error-to-toast-text mapping — lives beside it in the pure, tested `src/lib/api.ts`;
+`api-client.ts` itself is untested on purpose, exactly like `song-file.ts`'s
+`invoke` wrappers. Nothing calls the backend yet: this is the layer, not a feature.
+
+**Two things must change together for a network call to work:**
+`VITE_API_BASE_URL` (repo-root `.env`, baked into the JS bundle by Vite — a
+*different* mechanism from `src-tauri/.env`'s `SN_XOR_KEY`/`APP_MODE`, and never
+a place for a secret) and the `connect-src` list in **both** `csp` and `devCsp`
+in `tauri.conf.json`. The CSP is static JSON and the base URL is an env var, so
+neither can be derived from the other. Today only `devCsp` allows a host
+(`http://localhost:3001`); no production host is decided, so a production build
+cannot reach the backend until one is added to `csp`. See `docs/ARCHITECTURE.md`'s
+Backend API section for the CORS/auth constraints on the server side.
+
 **Responsive layout is JS-driven above `lg`, CSS-driven below it.** `EDITOR_SHELL`
 (`src/lib/constants.ts`) is the one column-width string shared by `SiteHeader`,
 `EditorToolbar`, and the editor pane shell — it widens at `md`/`lg` purely via
@@ -234,6 +253,8 @@ files are the reference for future work — they decay if left behind.
   (`productName` and the window `title`), `index.html`, the Android
   `strings.xml`, and `site-header.tsx` — change all five together.
 - Keep `MAX_SN_FILE_BYTES` (Rust) and `MAX_SONG_FILE_BYTES` (TS) in sync.
+- Keep `VITE_API_BASE_URL`'s host and `connect-src` in `tauri.conf.json`'s
+  `csp`/`devCsp` in sync — a host that isn't in both is refused by the webview.
 - `src-tauri/vendor/tauri-plugin-dialog/` is a patched fork of the upstream crate
   (wired via `[patch.crates-io]` in `src-tauri/Cargo.toml`), fixing Save-after-Open
   on Android — see docs/ARCHITECTURE.md's Android platform support section. Any
