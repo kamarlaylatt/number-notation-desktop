@@ -97,13 +97,27 @@ build-time injection of it into the frontend today (unlike
 `SN_XOR_KEY`/`APP_MODE`, which are baked in via `build.rs`), so bump all three
 together on a version change.
 
-`SupportPage` shows a small grid of donation QR codes (`SUPPORT_OPTIONS` in
-`support-page.tsx`), each expected at a fixed path under `public/qr/`
-(`kpay.png`, `cbpay.png`, `kplus.png`); until a given file actually exists,
-`QrCard`'s `onError` swaps it for a generic placeholder icon instead of a
-broken-image glyph, so the page is safe to ship ahead of the real photos.
-Drop the real QR images at those exact paths (same filenames) when they're
-ready — nothing else on this page needs to change.
+`SupportPage` shows one donation QR code at a time, picked via a
+`.rack-segment` over `SUPPORT_OPTIONS` (`support-page.tsx`) — the same
+segmented-control pattern `settings-page.tsx` uses, chosen over a static
+grid so a phone-width screen doesn't have to fit three QR tiles at once. Each
+option is expected at a fixed path under `public/qr/` (`kpay.png`,
+`cbpay.png`, `kplus.png`); until a given file actually exists, `QrCard`'s
+`onError` swaps it for a generic placeholder icon instead of a broken-image
+glyph, so the page is safe to ship ahead of the real photos. Drop the real QR
+images at those exact paths (same filenames) when they're ready — nothing
+else on this page needs to change. `QrCard` also resets its own `failed`
+state on `src` change, since switching the segment reuses the same mounted
+`QrCard` rather than unmounting it — without that reset, a load failure on
+one method would incorrectly stick after switching to a method whose image
+loads fine.
+
+Below that, a donation-confirmation form (name, email, description, an
+optional screenshot) follows the same stub pattern as `FeedbackPage` (local
+`useState`, no store) — see the doc comment atop `SupportPage` for what
+wiring it up to a real endpoint needs, which is one step more than
+`FeedbackPage`: the screenshot forces `multipart/form-data` rather than the
+plain JSON `apiRequest()` sends today.
 
 ## Guard coordination across pages
 
