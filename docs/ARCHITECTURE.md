@@ -35,7 +35,8 @@ src/
     constants.ts    Shared limits and UI timing constants
   hooks/        Glue between the store, Tauri APIs and components
     use-song-actions.ts         Structure CRUD (sections/bars/beats/key/arrangement)
-    use-song-file-io.ts         Save/open/export — all Tauri plugin calls live here
+    use-song-file-io.ts         Save/open/export — most Tauri plugin calls live here
+    use-open-external.ts        Opens a URL via the OS handler, not the app's webview
     use-unsaved-changes-guard.ts  Promise-based "save first?" dialog flow
     use-menu-events.ts          Native File-menu event wiring (subscribe once)
   store/        editor-store.ts — the single Zustand store

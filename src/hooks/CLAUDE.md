@@ -18,7 +18,7 @@ hook here (one hook per job, as below), not bolted onto `use-song-file-io.ts`:
 boolean, never throw to the component — the same contract every hook here
 follows. Nothing calls the backend yet, so no such hook exists.
 
-## Eleven hooks, eleven jobs — don't blur them
+## Twelve hooks, twelve jobs — don't blur them
 
 - `use-song-actions.ts` — structure CRUD (sections/bars/beats/key/arrangement/lyrics).
   Pure store glue, zero Tauri. Contains **no** undo/redo code: every mutation here
@@ -27,15 +27,31 @@ follows. Nothing calls the backend yet, so no such hook exists.
 - `use-editor-history.ts` — undo/redo. Exposes `{undo, redo, canUndo, canRedo}`
   over the store's `past`/`future`, and owns the app's *only* global keyboard
   shortcut (see below). No Tauri.
-- `use-song-file-io.ts` — the only file that imports `@tauri-apps/plugin-dialog`,
-  `plugin-fs`, `plugin-clipboard-manager`, and `@tauri-apps/api/core`'s `invoke`
-  directly. New native calls belong here, not scattered elsewhere. Besides the
-  save/open/export flows, it also exposes `getRecentFiles`/`clearRecentFiles`
-  (thin wrappers around the `get_recent_files`/`clear_recent_files` Rust
-  commands) and `readSongTitle` (reads a path's bytes via the shared internal
-  `readSongBytes` helper — the same `isAndroid()`-branching read
-  `loadSongFromPath` uses — then decodes just the title, without touching the
-  editor draft) for the Recent Songs page.
+- `use-song-file-io.ts` — imports `@tauri-apps/plugin-dialog`, `plugin-fs`,
+  `plugin-clipboard-manager`, and `@tauri-apps/api/core`'s `invoke` directly.
+  New native file/dialog/clipboard calls belong here, not scattered elsewhere.
+  Besides the save/open/export flows, it also exposes
+  `getRecentFiles`/`clearRecentFiles` (thin wrappers around the
+  `get_recent_files`/`clear_recent_files` Rust commands) and `readSongTitle`
+  (reads a path's bytes via the shared internal `readSongBytes` helper — the
+  same `isAndroid()`-branching read `loadSongFromPath` uses — then decodes
+  just the title, without touching the editor draft) for the Recent Songs
+  page.
+- `use-open-external.ts` — `useOpenExternal()` returns one async function,
+  `openExternal(url)`, that opens a URL (`https://…`, `mailto:`, `tel:`) in
+  the OS's default handler via `@tauri-apps/plugin-opener`'s `openUrl`, or
+  `window.open(url, "_blank", "noopener,noreferrer")` when `!isTauri()`. This
+  is the one deliberate exception to "new native calls belong in
+  `use-song-file-io.ts`" above — same "one hook per job" reasoning that gives
+  backend HTTP its own hook once wired up, not because Tauri plugin calls are
+  otherwise expected to spread across files. **Why it exists:** a plain
+  `<a href="https://…">` inside the Tauri webview doesn't do what it does in
+  a browser tab — the webview only knows how to render the app's own origin,
+  so the navigation either gets silently blocked or replaces the whole app
+  with a blank page (this is what broke `AboutPage`'s Contact Us links before
+  this hook existed — see `src/pages/CLAUDE.md`). Any future external link
+  (a changelog URL, a store listing, etc.) should route through this hook
+  rather than a bare `<a href>`, in Tauri or not.
 - `use-menu-events.ts` — subscribes to the eleven `menu-*` events emitted from
   Rust, once, for the lifetime of the app.
 - `use-unsaved-changes-guard.ts` / `use-export-format-prompt.ts` — promise-based

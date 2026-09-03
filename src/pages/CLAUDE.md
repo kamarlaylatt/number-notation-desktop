@@ -95,7 +95,25 @@ instinct as `EDITOR_SHELL`. Its `APP_VERSION` constant is kept in sync with
 `package.json`'s and `tauri.conf.json`'s `version` fields by hand; there's no
 build-time injection of it into the frontend today (unlike
 `SN_XOR_KEY`/`APP_MODE`, which are baked in via `build.rs`), so bump all three
-together on a version change.
+together on a version change. Below the app summary, a second `rack-panel`
+lists `CONTACT_METHODS` (Facebook page, email, phone) as `rack-inset` link
+rows — currently all placeholder values (`facebook.com/`, `info@example.com`,
+a fake phone number), the same "ship the layout ahead of the real content"
+idea as `SUPPORT_OPTIONS`'s QR images, just without an image's `onError`
+fallback to lean on since there's no failure mode for literal text. Swap in
+the real values when they're decided; nothing else on the page needs to
+change. Each row's `onClick` calls `preventDefault()` and routes the `href`
+through `useOpenExternal()` (`src/hooks/CLAUDE.md`) instead of letting the
+`<a>` navigate on its own — the `href` is kept on the element purely for
+semantics/right-click-copy, not as the actual navigation mechanism. This
+isn't optional styling: inside the Tauri webview, an unhandled `<a
+href="https://…">` either has its navigation silently blocked or replaces
+the whole app with a blank page (there's nothing at that external origin the
+webview is allowed to render), which is exactly what happened here before
+this hook existed — clicking any of the three contact links dead-ended on a
+blank screen. `mailto:`/`tel:` links need the same treatment, not just
+`https://` ones, since the webview intercepts navigation by scheme, not just
+by "is this a website."
 
 `SupportPage` shows one donation QR code at a time, picked via a
 `.rack-segment` over `SUPPORT_OPTIONS` (`support-page.tsx`) — the same
