@@ -6,6 +6,7 @@ import {
   FolderOpenIcon,
   EllipsisVertical,
   ClipboardCopyIcon,
+  HandCoinsIcon,
   HistoryIcon,
   InfoIcon,
   Redo2Icon,
@@ -94,6 +95,7 @@ interface Props {
   onUndo: () => void;
   onRedo: () => void;
   onAbout: () => void;
+  onSupport: () => void;
   canUndo: boolean;
   canRedo: boolean;
   /** Build-time developer flag (APP_MODE=development) — gates the
@@ -154,6 +156,7 @@ export default function EditorToolbar({
   onUndo,
   onRedo,
   onAbout,
+  onSupport,
   canUndo,
   canRedo,
   isDevMode,
@@ -262,6 +265,10 @@ export default function EditorToolbar({
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={onSupport}>
+                  <HandCoinsIcon className="size-3.5" />
+                  Support
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={onAbout}>
                   <InfoIcon className="size-3.5" />
                   About

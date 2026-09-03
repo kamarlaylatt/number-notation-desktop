@@ -8,6 +8,7 @@ import { EditorPage } from "@/pages/editor-page";
 import { FeedbackPage } from "@/pages/feedback-page";
 import { RecentSongsPage } from "@/pages/recent-songs-page";
 import { SettingsPage } from "@/pages/settings-page";
+import { SupportPage } from "@/pages/support-page";
 
 function App() {
   return (
@@ -41,6 +42,7 @@ function App() {
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/feedback" element={<FeedbackPage />} />
               <Route path="/about" element={<AboutPage />} />
+              <Route path="/support" element={<SupportPage />} />
             </Routes>
           </main>
         </div>

@@ -13,6 +13,7 @@ export interface MenuEventHandlers {
   onUndo: () => void;
   onRedo: () => void;
   onAbout: () => void;
+  onSupport: () => void;
 }
 
 /**
@@ -39,6 +40,7 @@ export function useMenuEvents(handlers: MenuEventHandlers) {
       listen("menu-undo", () => handlersRef.current.onUndo()),
       listen("menu-redo", () => handlersRef.current.onRedo()),
       listen("menu-about", () => handlersRef.current.onAbout()),
+      listen("menu-support", () => handlersRef.current.onSupport()),
     ];
     return () => {
       // Unlisten once registration resolves, even if we unmounted first.

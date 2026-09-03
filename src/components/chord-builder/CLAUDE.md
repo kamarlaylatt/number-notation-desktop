@@ -373,13 +373,15 @@ standalone save button and a dropdown item; `New`, `Open`, `Recent Songs`,
 `Export PDF`, and `Copy text` live in the dropdown. Anything new added to the Rust
 menu needs a toolbar counterpart here.
 
-`About` is the one dropdown item that isn't a File/Edit action — it's
-app-level navigation to `AboutPage` (`src/pages/about-page.tsx`), included
-here (and in the native File menu, after a separator, before `Quit`) instead
-of a `SiteHeader` icon, on request. It sits behind its own
-`DropdownMenuSeparator` at the bottom of the dropdown to read as "not a file
-operation" despite living in the same menu; `onAbout` is plumbed through
-`EditorPage` to `navigate("/about")` exactly like `onOpenRecentSongs`.
+`Support` and `About` are the two dropdown items that aren't File/Edit
+actions — app-level navigation to `SupportPage`
+(`src/pages/support-page.tsx`) and `AboutPage` (`src/pages/about-page.tsx`),
+included here (and in the native File menu, after a separator, before
+`Quit`, in that order — Support first) instead of a `SiteHeader` icon, on
+request. Both sit behind the same `DropdownMenuSeparator` at the bottom of
+the dropdown to read as "not a file operation" despite living in the same
+menu; `onSupport`/`onAbout` are plumbed through `EditorPage` to
+`navigate("/support")`/`navigate("/about")` exactly like `onOpenRecentSongs`.
 
 `Undo`/`Redo` are the Edit menu's two items and appear as icon buttons in toolbar
 row 1, before Save — always visible rather than in the dropdown, since they're the

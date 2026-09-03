@@ -15,7 +15,8 @@ A page: (1) has its own route in `App.tsx`'s `<Routes>`, (2) is reached via
 `navigate(...)`, and (3) when shown, the previous screen is fully gone from the
 DOM (unmounted), not layered underneath. Currently: `EditorPage` (`/`),
 `RecentSongsPage` (`/recent-songs`), `SettingsPage` (`/settings`),
-`FeedbackPage` (`/feedback`), and `AboutPage` (`/about`).
+`FeedbackPage` (`/feedback`), `AboutPage` (`/about`), and `SupportPage`
+(`/support`).
 
 A page component is the stateful hub for its own screen — the role
 `chord-builder-editor.tsx` used to play for the whole app: it reads the Zustand
@@ -86,6 +87,18 @@ Its `APP_VERSION` constant is kept in sync with `package.json`'s and
 `tauri.conf.json`'s `version` fields by hand; there's no build-time injection
 of it into the frontend today (unlike `SN_XOR_KEY`/`APP_MODE`, which are baked
 in via `build.rs`), so bump all three together on a version change.
+
+`SupportPage` is reached the same way as `AboutPage` — an item in
+`editor-toolbar.tsx`'s ⋮ dropdown and the native File menu (both after a
+separator, before `About`/`Quit`), wired through `onSupport` →
+`navigate("/support")` in `editor-page.tsx` — rather than a `SiteHeader` icon.
+It shows a small grid of donation QR codes (`SUPPORT_OPTIONS` in
+`support-page.tsx`), each expected at a fixed path under `public/qr/`
+(`kpay.png`, `cbpay.png`, `kplus.png`); until a given file actually exists,
+`QrCard`'s `onError` swaps it for a generic placeholder icon instead of a
+broken-image glyph, so the page is safe to ship ahead of the real photos.
+Drop the real QR images at those exact paths (same filenames) when they're
+ready — nothing else on this page needs to change.
 
 ## Guard coordination across pages
 
