@@ -370,18 +370,31 @@ file-level comment and `use-scroll-collapse.ts` for the mechanics.
 Android has no native menu bar, so every File **and Edit** action must be
 reachable from `editor-toolbar.tsx` too. `onSave` is currently wired to both the
 standalone save button and a dropdown item; `New`, `Open`, `Recent Songs`,
-`Export PDF`, and `Copy text` live in the dropdown. Anything new added to the Rust
-menu needs a toolbar counterpart here.
+`Export PDF`, `Copy text`, and `Export JSON` (dev-gated, see below) live in the
+dropdown. Anything new added to the Rust menu needs a toolbar counterpart here.
 
-`Support` and `About` are the two dropdown items that aren't File/Edit
-actions — app-level navigation to `SupportPage`
-(`src/pages/support-page.tsx`) and `AboutPage` (`src/pages/about-page.tsx`),
-included here (and in the native File menu, after a separator, before
-`Quit`, in that order — Support first) instead of a `SiteHeader` icon, on
-request. Both sit behind the same `DropdownMenuSeparator` at the bottom of
-the dropdown to read as "not a file operation" despite living in the same
-menu; `onSupport`/`onAbout` are plumbed through `EditorPage` to
-`navigate("/support")`/`navigate("/about")` exactly like `onOpenRecentSongs`.
+The dropdown is visually grouped by `DropdownMenuSeparator`s into: (1) `New
+song`/`Open song`/`Recent Songs` — ways to change which song is loaded; (2)
+`Export PDF`/`Copy text`/`Export JSON`/`Save` — ways to get the current song
+*out*, whether as a different format or back to `currentFilePath`; `Save` is
+last in this group (`isTauri()`-gated, see below) since it's the one that
+writes to disk rather than to the clipboard/a download; (3)
+`Feedback`/`Support`/`About` — app-level navigation, not a file operation at
+all (see below). Keep new items in whichever group matches this grouping's
+logic rather than appending to the end of the list.
+
+`Feedback`, `Support`, and `About` are the three dropdown items that aren't
+File/Edit actions — app-level navigation to `FeedbackPage`
+(`src/pages/feedback-page.tsx`), `SupportPage` (`src/pages/support-page.tsx`),
+and `AboutPage` (`src/pages/about-page.tsx`), included here (and in the
+native File menu, after a separator, before `Quit`, in that same order)
+instead of a `SiteHeader` icon, on request. `Feedback` used to be a
+`SiteHeader` icon like Settings still is; it moved into this group rather
+than staying there. All three sit behind the same `DropdownMenuSeparator` at
+the bottom of the dropdown to read as "not a file operation" despite living
+in the same menu; `onFeedback`/`onSupport`/`onAbout` are plumbed through
+`EditorPage` to `navigate("/feedback")`/`navigate("/support")`/
+`navigate("/about")` exactly like `onOpenRecentSongs`.
 
 `Undo`/`Redo` are the Edit menu's two items and appear as icon buttons in toolbar
 row 1, before Save — always visible rather than in the dropdown, since they're the

@@ -112,6 +112,7 @@ export function EditorPage() {
     onRedo: history.redo,
     onAbout: () => navigate("/about"),
     onSupport: () => navigate("/support"),
+    onFeedback: () => navigate("/feedback"),
   });
 
   return (
@@ -151,6 +152,7 @@ export function EditorPage() {
         onRedo={history.redo}
         onAbout={() => navigate("/about")}
         onSupport={() => navigate("/support")}
+        onFeedback={() => navigate("/feedback")}
         canUndo={history.canUndo}
         canRedo={history.canRedo}
         isDevMode={fileIo.isDevMode}

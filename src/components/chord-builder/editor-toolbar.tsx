@@ -9,6 +9,7 @@ import {
   HandCoinsIcon,
   HistoryIcon,
   InfoIcon,
+  MessageSquareIcon,
   Redo2Icon,
   SaveIcon,
   Undo2Icon,
@@ -96,6 +97,7 @@ interface Props {
   onRedo: () => void;
   onAbout: () => void;
   onSupport: () => void;
+  onFeedback: () => void;
   canUndo: boolean;
   canRedo: boolean;
   /** Build-time developer flag (APP_MODE=development) — gates the
@@ -157,6 +159,7 @@ export default function EditorToolbar({
   onRedo,
   onAbout,
   onSupport,
+  onFeedback,
   canUndo,
   canRedo,
   isDevMode,
@@ -244,6 +247,7 @@ export default function EditorToolbar({
                   <HistoryIcon className="size-3.5" />
                   Recent Songs
                 </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={onExportPdf}>
                   <FileTextIcon className="size-3.5" />
                   Export PDF
@@ -265,6 +269,10 @@ export default function EditorToolbar({
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={onFeedback}>
+                  <MessageSquareIcon className="size-3.5" />
+                  Feedback
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={onSupport}>
                   <HandCoinsIcon className="size-3.5" />
                   Support

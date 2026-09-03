@@ -198,6 +198,7 @@ fn build_menu(app: &AppHandle, recents: &[String]) -> tauri::Result<Menu<Wry>> {
         .separator()
         .item(&export_submenu)
         .separator()
+        .text("feedback", "Feedback")
         .text("support", "Support")
         .text("about", "About")
         .text("quit", "Quit")
@@ -389,6 +390,9 @@ pub fn run() {
                         }
                         "redo" => {
                             let _ = app_handle.emit("menu-redo", ());
+                        }
+                        "feedback" => {
+                            let _ = app_handle.emit("menu-feedback", ());
                         }
                         "support" => {
                             let _ = app_handle.emit("menu-support", ());

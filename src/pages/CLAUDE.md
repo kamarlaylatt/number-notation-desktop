@@ -63,9 +63,7 @@ layout — see `settings-page.tsx` — because a phone-width row otherwise
 squeezes the segment past its min-content width and `.rack-segment` clips
 the overflow rather than wrapping it).
 
-`FeedbackPage` is the same shape again, reached from `SiteHeader`'s message
-icon (app-level navigation, same "not a File/Edit action" reasoning as
-Settings). Its form state (`message`/`email`) is local `useState`, not the
+`FeedbackPage`'s form state (`message`/`email`) is local `useState`, not the
 Zustand store — it's scratch UI state, not song-draft data, so it correctly
 sits outside `useSongActions`/undo-redo entirely. `handleSubmit` is currently
 a stub (see the doc comment in `feedback-page.tsx`): actually delivering
@@ -73,26 +71,28 @@ feedback off-device — mailto, a remote endpoint, or something else — is an
 open decision, and a remote endpoint specifically needs `tauri-plugin-http`
 plus loosening `tauri.conf.json`'s CSP `connect-src` (currently `'self' ipc:
 http://ipc.localhost` only). Whoever wires up real delivery should update this
-paragraph.
+paragraph. It used to be reached from `SiteHeader`'s message icon, but now
+lives in the same `editor-toolbar.tsx` ⋮ dropdown group (and native File menu
+group) as `SupportPage`/`AboutPage` — see the next paragraph — wired through
+`onFeedback` → `navigate("/feedback")` in `editor-page.tsx`.
 
-`AboutPage` is static — no store, no hooks beyond `navigate`. Unlike Settings
-and Feedback, it is **not** reached from a `SiteHeader` icon — it's an `About`
-item in `editor-toolbar.tsx`'s ⋮ dropdown (below a separator, since it isn't a
-File/Edit action) and the native File menu (`src-tauri/src/lib.rs`, after a
-separator, before `Quit`), both wired through `onAbout` → `navigate("/about")`
-in `editor-page.tsx`. It reuses `AppMark` (exported from `site-header.tsx`
-with a `className` prop) at a larger size rather than a second copy of the
-icon's path data — the same single-source-of-truth instinct as `EDITOR_SHELL`.
-Its `APP_VERSION` constant is kept in sync with `package.json`'s and
-`tauri.conf.json`'s `version` fields by hand; there's no build-time injection
-of it into the frontend today (unlike `SN_XOR_KEY`/`APP_MODE`, which are baked
-in via `build.rs`), so bump all three together on a version change.
+`AboutPage` is static — no store, no hooks beyond `navigate`. Unlike Settings,
+it is **not** reached from a `SiteHeader` icon — it, `FeedbackPage`, and
+`SupportPage` share one group at the bottom of `editor-toolbar.tsx`'s ⋮
+dropdown (below a separator, since none of the three is a File/Edit action) and
+the native File menu (`src-tauri/src/lib.rs`, after a separator, before
+`Quit`) — `Feedback`, `Support`, `About`, in that order in both places — wired
+through `onFeedback`/`onSupport`/`onAbout` → `navigate("/feedback"|"/support"|"/about")`
+in `editor-page.tsx`. `AboutPage` reuses `AppMark` (exported from
+`site-header.tsx` with a `className` prop) at a larger size rather than a
+second copy of the icon's path data — the same single-source-of-truth
+instinct as `EDITOR_SHELL`. Its `APP_VERSION` constant is kept in sync with
+`package.json`'s and `tauri.conf.json`'s `version` fields by hand; there's no
+build-time injection of it into the frontend today (unlike
+`SN_XOR_KEY`/`APP_MODE`, which are baked in via `build.rs`), so bump all three
+together on a version change.
 
-`SupportPage` is reached the same way as `AboutPage` — an item in
-`editor-toolbar.tsx`'s ⋮ dropdown and the native File menu (both after a
-separator, before `About`/`Quit`), wired through `onSupport` →
-`navigate("/support")` in `editor-page.tsx` — rather than a `SiteHeader` icon.
-It shows a small grid of donation QR codes (`SUPPORT_OPTIONS` in
+`SupportPage` shows a small grid of donation QR codes (`SUPPORT_OPTIONS` in
 `support-page.tsx`), each expected at a fixed path under `public/qr/`
 (`kpay.png`, `cbpay.png`, `kplus.png`); until a given file actually exists,
 `QrCard`'s `onError` swaps it for a generic placeholder icon instead of a
