@@ -256,9 +256,12 @@ things only matter on mobile:
 ## Backend API
 
 The app talks to `number-notation-api` (a separate repo: Express 5 + Prisma +
-better-auth on Postgres, deployed on Vercel). Nothing calls it yet —
-what exists today is the transport layer, so the first endpoint is a five-line
-call rather than a fresh set of decisions.
+better-auth on Postgres, deployed on Vercel). Nothing calls it yet — what
+exists today is the transport layer, so the first endpoint is a five-line
+call rather than a fresh set of decisions. `docs/backend-api-endpoints.md`
+has the proposed request/response shape for the five endpoints the frontend
+is ready to wire up (export log, feedback, donation confirmation, version
+check, contact us) once they exist on the backend.
 
 - **`src/lib/api.ts`** is pure: `normalizeBaseUrl`, `joinApiUrl`,
   `describeErrorBody`, `apiErrorToMessage`, the `ApiError` class and its
