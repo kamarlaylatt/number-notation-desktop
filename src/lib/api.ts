@@ -1,8 +1,10 @@
-/** Pure helpers for talking to `number-notation-api` — URL building, the typed
- *  error shape, and the "what do we show the user?" mapping. Deliberately free
- *  of `fetch`, React and Tauri so the whole file is unit-testable in the repo's
- *  plain-`node` Vitest environment; the transport lives next door in
- *  `api-client.ts`. */
+import type { PreviewMode } from "@/lib/music";
+
+/** Pure helpers for talking to `simple-notation-api` — URL building, the typed
+ *  error shape, the per-endpoint request/response shapes, and the "what do we
+ *  show the user?" mapping. Deliberately free of `fetch`, React and Tauri so
+ *  the whole file is unit-testable in the repo's plain-`node` Vitest
+ *  environment; the transport lives next door in `api-client.ts`. */
 
 /** Why a request failed. Callers switch on this rather than sniffing messages. */
 export type ApiErrorKind =
@@ -127,4 +129,94 @@ export interface Paginated<T> {
   page: number;
   pageSize: number;
   total: number;
+}
+
+// ---------------------------------------------------------------------------
+// The five endpoints in docs/backend-api-endpoints.md. Request/response shapes
+// live here (not in the hook that calls them) so the wire format is defined
+// once and typo'd field names fail typecheck rather than a silent 422.
+
+/** `POST /api/export-log` — fire-and-forget, no response body consumed.
+ *  `exportType` is deliberately narrower than the general `PreviewMode`-style
+ *  union: it's the exact set `ExportAction` (`use-export-format-prompt.ts`)
+ *  can produce today, not redeclared here since `lib` may not import from
+ *  `hooks` — see the root CLAUDE.md's layering rule. */
+export interface ExportLogPayload {
+  exportType: "pdf" | "copy";
+  previewType: PreviewMode;
+}
+
+/** `POST /api/feedback` → `201 { id }`. */
+export interface FeedbackPayload {
+  /** Only sent if the user wants a reply. */
+  email?: string;
+  description: string;
+}
+
+export interface FeedbackResponse {
+  id: string;
+}
+
+/** `GET /api/donation-methods` → `200 [{ id, label, qrUrl }, …]`, admin-managed
+ *  and already filtered/ordered server-side (active, QR uploaded, by sort
+ *  order) — nothing here to re-filter or re-sort. `id` is what a submission
+ *  sends back as `DonationPayload.donationMethodId`; there's no separate slug
+ *  concept the way there used to be (`"kpay"`/`"cbpay"`/`"kplus"`) now that
+ *  the method list itself is dynamic rather than a fixed frontend enum. */
+export interface DonationMethodOption {
+  id: number;
+  label: string;
+  qrUrl: string;
+}
+
+/** `POST /api/donations` → `201 { id }`. Sent as `multipart/form-data`
+ *  (`buildDonationFormData` below), not JSON, because of `screenshot`. */
+export interface DonationPayload {
+  name: string;
+  amount: string;
+  email?: string;
+  description: string;
+  donationMethodId: number;
+  screenshot: File;
+}
+
+export interface DonationResponse {
+  id: string;
+}
+
+/** Field-for-field the multipart body `POST /api/donations` expects. Kept
+ *  here, not in `use-donation.ts`, so it's covered by this file's tests —
+ *  `FormData` needs no `fetch`/DOM beyond what Vitest's `node` environment
+ *  already provides (Node's global `FormData`), so this stays testable
+ *  without pulling the hook (and React) into the test. */
+export function buildDonationFormData(payload: DonationPayload): FormData {
+  const formData = new FormData();
+  formData.set("name", payload.name);
+  formData.set("amount", payload.amount);
+  if (payload.email) formData.set("email", payload.email);
+  formData.set("description", payload.description);
+  formData.set("donationMethodId", String(payload.donationMethodId));
+  formData.set("screenshot", payload.screenshot);
+  return formData;
+}
+
+/** `GET /api/version-check?platform=…&version=…`. */
+export type VersionCheckPlatform = "desktop" | "android";
+
+export interface VersionCheckResponse {
+  latestVersion: string;
+  /** The field that matters most — computed server-side, so this app never
+   *  implements its own semver comparison. `true` means block usage until
+   *  the user updates, not just nudge. */
+  forceUpdate: boolean;
+  updateUrl?: string;
+  message?: string;
+}
+
+/** `GET /api/contact`. `phoneNumbers` is always an array (possibly empty),
+ *  never omitted — see the endpoint doc. */
+export interface ContactInfo {
+  facebookPage: string | null;
+  email: string | null;
+  phoneNumbers: string[];
 }

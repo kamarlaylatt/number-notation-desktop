@@ -6,6 +6,7 @@ import { useSongActions } from "@/hooks/use-song-actions";
 import { useSongFileIo } from "@/hooks/use-song-file-io";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { useExportFormatPrompt } from "@/hooks/use-export-format-prompt";
+import { useExportLog } from "@/hooks/use-export-log";
 import { useMenuEvents } from "@/hooks/use-menu-events";
 import { useEditorHistory } from "@/hooks/use-editor-history";
 import { useNotationStyle } from "@/hooks/use-notation-style";
@@ -56,6 +57,7 @@ export function EditorPage() {
   );
   const guard = useUnsavedChangesGuard({ isDirty: fileIo.isDirty, save: fileIo.saveSong });
   const formatPrompt = useExportFormatPrompt();
+  const logExport = useExportLog();
 
   // Recent Songs hands back a path to open via router state instead of
   // calling the guard directly — there's exactly one guard instance (this
@@ -89,14 +91,23 @@ export function EditorPage() {
   const guardedLoadRecent = (path: string) =>
     guard.withGuard(() => fileIo.loadSongFromPath(path));
 
+  // Logged as soon as the format is picked, not gated on the subsequent
+  // save/copy actually succeeding — the event is "which format did the user
+  // choose," and a cancelled save dialog or an offline clipboard doesn't
+  // change that answer. See use-export-log.ts for why this never surfaces an
+  // error to the user.
   async function requestExportPdf() {
     const mode = await formatPrompt.promptFormat("pdf");
-    if (mode) await fileIo.savePdf(mode);
+    if (!mode) return;
+    logExport({ exportType: "pdf", previewType: mode });
+    await fileIo.savePdf(mode);
   }
 
   async function requestCopyText() {
     const mode = await formatPrompt.promptFormat("copy");
-    if (mode) await fileIo.copyPreviewText(mode);
+    if (!mode) return;
+    logExport({ exportType: "copy", previewType: mode });
+    await fileIo.copyPreviewText(mode);
   }
 
   useMenuEvents({

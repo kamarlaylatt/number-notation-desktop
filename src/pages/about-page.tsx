@@ -4,15 +4,11 @@ import type { LucideIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { AppMark } from "@/components/site-header";
+import { useContact } from "@/hooks/use-contact";
 import { useOpenExternal } from "@/hooks/use-open-external";
-import { EDITOR_SHELL } from "@/lib/constants";
+import type { ContactInfo } from "@/lib/api";
+import { APP_VERSION, EDITOR_SHELL } from "@/lib/constants";
 import { cn } from "@/lib/utils";
-
-// Kept in sync with `package.json`'s `version` and `tauri.conf.json`'s
-// `version` by hand, the same way the product name is kept in sync across
-// its five call sites (root CLAUDE.md) — there's no build-time injection of
-// either today.
-const APP_VERSION = "0.1.0";
 
 interface ContactMethod {
   label: string;
@@ -20,16 +16,33 @@ interface ContactMethod {
   icon: LucideIcon;
 }
 
-/** Placeholder values — swap in the real Facebook page URL, support email,
- *  and phone number(s) here once they're decided, same "ship the layout
- *  ahead of the real content" idea as `SUPPORT_OPTIONS` in
- *  support-page.tsx (there it's a missing image falling back to a generic
- *  icon; here it's just literal placeholder text until replaced). */
-const CONTACT_METHODS: ContactMethod[] = [
+/** Fallback shown until `useContact()` resolves — offline, unconfigured, or
+ *  the backend hasn't set real values yet — same "degrade instead of
+ *  erroring" idea as `support-page.tsx`'s `QrCard` `onError` fallback (there
+ *  it's a missing image falling back to a generic icon; here it's placeholder
+ *  text until `GET /api/contact` returns something better). */
+const PLACEHOLDER_CONTACT_METHODS: ContactMethod[] = [
   { label: "Facebook Page", href: "https://facebook.com/", icon: Link2Icon },
   { label: "info@example.com", href: "mailto:info@example.com", icon: MailIcon },
   { label: "+95 9 xxx xxx xxx", href: "tel:+959xxxxxxxxx", icon: PhoneIcon },
 ];
+
+/** Turns a fetched `ContactInfo` into the same row shape the placeholder list
+ *  above uses, dropping any field the backend left unset — `null`/`[]` is a
+ *  valid "not configured yet" answer per the endpoint doc, not an error, so
+ *  this filters rather than substituting more placeholder text into a
+ *  partially-configured response. */
+function contactMethodsFrom(contact: ContactInfo): ContactMethod[] {
+  return [
+    contact.facebookPage && { label: "Facebook Page", href: contact.facebookPage, icon: Link2Icon },
+    contact.email && { label: contact.email, href: `mailto:${contact.email}`, icon: MailIcon },
+    ...contact.phoneNumbers.map((number) => ({
+      label: number,
+      href: `tel:${number.replace(/[^\d+]/g, "")}`,
+      icon: PhoneIcon,
+    })),
+  ].filter((method): method is ContactMethod => Boolean(method));
+}
 
 /** Full-viewport "page" (see src/pages/CLAUDE.md's page-vs-overlay test),
  *  reached from `editor-toolbar.tsx`'s ⋮ dropdown and the native File menu,
@@ -40,7 +53,11 @@ const CONTACT_METHODS: ContactMethod[] = [
 export function AboutPage() {
   const navigate = useNavigate();
   const openExternal = useOpenExternal();
+  const contact = useContact();
   const onClose = () => navigate("/");
+
+  const fetchedMethods = contact ? contactMethodsFrom(contact) : [];
+  const contactMethods = fetchedMethods.length > 0 ? fetchedMethods : PLACEHOLDER_CONTACT_METHODS;
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-background">
@@ -73,7 +90,7 @@ export function AboutPage() {
           <div className="rack-panel mt-4 flex flex-col gap-3 p-4">
             <div className="rack-label text-sm">Contact Us</div>
             <div className="flex flex-col gap-2">
-              {CONTACT_METHODS.map(({ label, href, icon: Icon }) => (
+              {contactMethods.map(({ label, href, icon: Icon }) => (
                 <a
                   key={label}
                   href={href}

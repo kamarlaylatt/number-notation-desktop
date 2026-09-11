@@ -4,29 +4,18 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { useDonation } from "@/hooks/use-donation";
+import { useDonationMethods } from "@/hooks/use-donation-methods";
+import type { DonationMethodOption } from "@/lib/api";
 import { EDITOR_SHELL } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
-interface SupportOption {
-  label: string;
-  /** Served from `public/qr/`, so referenced as an absolute path — swap in the
-   *  real photo at this path once it's provided. Falls back to a placeholder
-   *  tile (see `QrCard`) until the file exists, rather than a broken-image icon. */
-  src: string;
-}
-
-const SUPPORT_OPTIONS: SupportOption[] = [
-  { label: "KPay", src: "/qr/kpay.png" },
-  { label: "CB Pay", src: "/qr/cbpay.png" },
-  { label: "K+", src: "/qr/kplus.png" },
-];
-
-function QrCard({ label, src }: SupportOption) {
+function QrCard({ label, qrUrl }: DonationMethodOption) {
   const [failed, setFailed] = useState(false);
 
-  // A method switch swaps `src` on the same mounted `QrCard` — reset so a
+  // A method switch swaps `qrUrl` on the same mounted `QrCard` — reset so a
   // previous method's load failure doesn't stick to the newly selected one.
-  useEffect(() => setFailed(false), [src]);
+  useEffect(() => setFailed(false), [qrUrl]);
 
   return (
     <div className="flex flex-col items-center gap-2">
@@ -35,7 +24,7 @@ function QrCard({ label, src }: SupportOption) {
           <QrCodeIcon className="size-12 text-muted-foreground" />
         ) : (
           <img
-            src={src}
+            src={qrUrl}
             alt={`${label} QR code`}
             className="size-full object-contain"
             onError={() => setFailed(true)}
@@ -49,34 +38,43 @@ function QrCard({ label, src }: SupportOption) {
 
 /** Full-viewport "page" (see src/pages/CLAUDE.md's page-vs-overlay test),
  *  reached from `editor-toolbar.tsx`'s ⋮ dropdown and the native File menu,
- *  same as `AboutPage`. The three QR codes in `SUPPORT_OPTIONS` are
- *  placeholders until the real photos are dropped into `public/qr/`;
- *  `QrCard` degrades to a generic icon tile rather than a broken-image glyph
- *  until each file exists. A `.rack-segment` picks which method's QR is
- *  shown (only one at a time, not the old three-up grid), matching the
- *  segmented-control pattern in `settings-page.tsx`.
+ *  same as `AboutPage`. The donation methods and their QR codes come from
+ *  `useDonationMethods()` (`GET /api/donation-methods`) — there's no
+ *  hardcoded list or local fallback the way `AboutPage`'s contact methods
+ *  have one, since an admin manages the real list entirely through the
+ *  Filament panel; `QrCard` still degrades a broken/slow image load to a
+ *  generic icon tile, same as before. A native `<select>` (not the
+ *  `.rack-segment` this used to be) picks which method is shown, since the
+ *  method count is now admin-controlled and unbounded — a segmented control
+ *  clips its overflow rather than wrapping it at narrow widths once there
+ *  are more than a handful of options.
  *
  *  The "I've sent it" form below is local `useState`, same as
  *  `FeedbackPage`'s message/email fields — scratch UI state, not song-draft
- *  data, so it stays outside `useSongActions`/undo-redo. `handleSubmit` is
- *  still a stub for the same reason as `FeedbackPage`'s: `number-notation-api`
- *  has no donation-confirmation endpoint yet. Wiring it up needs one more
- *  step than `FeedbackPage` did — the screenshot means the request body has
- *  to be `multipart/form-data` (name, amount, email?, description, method,
- *  and the file), not the plain JSON `apiRequest()` sends today — so either extend
- *  `apiRequest` with a multipart mode or post via a separate `fetch` call
- *  directly. Otherwise the same three steps apply: add
- *  `POST /api/donations` (unauthenticated, rate-limited) to the backend,
- *  add that host to `connect-src` in both CSP strings in
- *  `src-tauri/tauri.conf.json`, and call it from a hook in `src/hooks/` that
- *  toasts via `apiErrorToMessage`. The stub has no `catch`, only `finally` —
- *  a real call needs one. Whoever wires up real delivery should update this
- *  comment. */
+ *  data, so it stays outside `useSongActions`/undo-redo. Submits via
+ *  `useDonation()` (`src/hooks/use-donation.ts`), same boolean-return/
+ *  toast-on-failure contract as `useFeedback()` — the one difference being
+ *  the request body, which needs `multipart/form-data` because of the
+ *  screenshot (see that hook's doc comment). */
 export function SupportPage() {
   const navigate = useNavigate();
+  const submitDonation = useDonation();
+  const { methods, loading, error } = useDonationMethods();
   const onClose = () => navigate("/");
 
-  const [selected, setSelected] = useState<SupportOption>(SUPPORT_OPTIONS[0]);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+
+  // Defaults to the first method once the list arrives, and re-picks if the
+  // selected id ever stops matching one (not expected from a single mount-time
+  // fetch, but keeps the invariant honest rather than assuming it).
+  useEffect(() => {
+    setSelectedId((current) => {
+      if (methods.length === 0) return null;
+      return current !== null && methods.some((m) => m.id === current) ? current : methods[0].id;
+    });
+  }, [methods]);
+
+  const selected = methods.find((m) => m.id === selectedId) ?? null;
 
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
@@ -97,11 +95,18 @@ export function SupportPage() {
   }, [screenshot]);
 
   const handleSubmit = async () => {
-    if (!description.trim() || !screenshot) return;
+    if (!description.trim() || !screenshot || !selected) return;
     setSubmitting(true);
     try {
-      // TODO: replace with the real delivery mechanism (see doc comment above).
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      const ok = await submitDonation({
+        name: name.trim(),
+        amount: amount.trim(),
+        email: email.trim() || undefined,
+        description: description.trim(),
+        donationMethodId: selected.id,
+        screenshot,
+      });
+      if (!ok) return;
       toast.success("Thanks! We'll confirm your donation shortly.");
       setName("");
       setAmount("");
@@ -139,20 +144,34 @@ export function SupportPage() {
               </div>
             </div>
 
-            <div className="rack-segment text-xs">
-              {SUPPORT_OPTIONS.map((option) => (
-                <button
-                  key={option.label}
-                  onClick={() => setSelected(option)}
-                  aria-pressed={selected.label === option.label}
-                  className="py-1.5 px-4"
+            {loading ? (
+              <div className="py-6 text-sm text-muted-foreground">Loading donation methods…</div>
+            ) : error ? (
+              <div className="py-6 text-sm text-muted-foreground">
+                Couldn't load donation methods — check your connection and reopen this page.
+              </div>
+            ) : methods.length === 0 ? (
+              <div className="py-6 text-sm text-muted-foreground">
+                No donation methods are available right now.
+              </div>
+            ) : (
+              <>
+                <select
+                  value={selected?.id ?? ""}
+                  onChange={(e) => setSelectedId(Number(e.target.value))}
+                  aria-label="Donation method"
+                  className="rack-inset w-full max-w-56 px-3 py-2 text-sm"
                 >
-                  {option.label}
-                </button>
-              ))}
-            </div>
+                  {methods.map((method) => (
+                    <option key={method.id} value={method.id}>
+                      {method.label}
+                    </option>
+                  ))}
+                </select>
 
-            <QrCard {...selected} />
+                {selected && <QrCard {...selected} />}
+              </>
+            )}
           </div>
 
           <div className="rack-panel flex flex-col gap-4 p-4">
@@ -241,7 +260,7 @@ export function SupportPage() {
 
             <Button
               onClick={handleSubmit}
-              disabled={!description.trim() || !screenshot || submitting}
+              disabled={!description.trim() || !screenshot || !selected || submitting}
               className="self-end"
             >
               {submitting ? "Sending…" : "Send"}

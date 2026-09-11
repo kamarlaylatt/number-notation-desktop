@@ -1,7 +1,7 @@
 import { API_TIMEOUT_MS } from "@/lib/constants";
 import { ApiError, describeErrorBody, joinApiUrl, normalizeBaseUrl } from "@/lib/api";
 
-/** The HTTP transport for `number-notation-api`.
+/** The HTTP transport for `simple-notation-api`.
  *
  *  Plain `fetch`, not `@tauri-apps/plugin-http`: the app ships as a desktop
  *  webview, an Android webview *and* a plain website, and `fetch` is the one
@@ -24,12 +24,17 @@ export function isApiConfigured(): boolean {
 
 export interface ApiRequestOptions {
   method?: "GET" | "POST" | "PUT" | "DELETE";
-  /** JSON-encoded into the body; sets `Content-Type` automatically. */
+  /** JSON-encoded into the body and sent with `Content-Type: application/json`,
+   *  unless this is already a `FormData` (the donation endpoint's screenshot
+   *  upload) — that's sent as-is, with no `Content-Type` set, so the browser
+   *  fills in `multipart/form-data` with the correct `boundary=…` itself. */
   body?: unknown;
   query?: Record<string, string | number | boolean | undefined>;
   /** The seam auth will eventually use — a bearer token goes here. Nothing
-   *  sends credentials/cookies today; see `docs/ARCHITECTURE.md` for why the
-   *  app should use tokens rather than better-auth's cross-site cookies. */
+   *  sends credentials/cookies today, and none of the five endpoints wired up
+   *  so far need auth; see `docs/ARCHITECTURE.md`'s Backend API section for
+   *  why a future authenticated endpoint should use a token here rather than
+   *  a cross-site cookie. */
   headers?: Record<string, string>;
   /** Caller-owned cancellation, composed with the timeout below. An abort from
    *  *this* signal propagates as-is (an `AbortError`), not as an `ApiError` —
@@ -74,16 +79,18 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   const forwardAbort = () => controller.abort();
   signal?.addEventListener("abort", forwardAbort);
 
+  const isFormData = body instanceof FormData;
+
   let response: Response;
   try {
     response = await fetch(joinApiUrl(API_BASE_URL, path, query), {
       method,
       headers: {
         Accept: "application/json",
-        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...(body === undefined || isFormData ? {} : { "Content-Type": "application/json" }),
         ...headers,
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
       signal: controller.signal,
     });
   } catch (err) {

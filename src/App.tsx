@@ -3,6 +3,8 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { ThemeProvider } from "@/components/theme-provider";
 import { SiteHeader } from "@/components/site-header";
 import { Toaster } from "@/components/ui/sonner";
+import { VersionCheckDialog } from "@/components/version-check-dialog";
+import { useVersionCheck } from "@/hooks/use-version-check";
 import { AboutPage } from "@/pages/about-page";
 import { EditorPage } from "@/pages/editor-page";
 import { FeedbackPage } from "@/pages/feedback-page";
@@ -11,6 +13,11 @@ import { SettingsPage } from "@/pages/settings-page";
 import { SupportPage } from "@/pages/support-page";
 
 function App() {
+  // Checked once here, not in EditorPage, since pages fully unmount/remount
+  // on navigation (src/pages/CLAUDE.md) but "a check on launch" should mean
+  // once per app session, not once per visit back to "/".
+  const versionCheck = useVersionCheck();
+
   return (
     <ThemeProvider
       attribute="class"
@@ -18,6 +25,12 @@ function App() {
       enableSystem
       disableTransitionOnChange
     >
+      <VersionCheckDialog
+        open={versionCheck?.forceUpdate ?? false}
+        latestVersion={versionCheck?.latestVersion ?? ""}
+        updateUrl={versionCheck?.updateUrl}
+        message={versionCheck?.message}
+      />
       {/* BrowserRouter, not MemoryRouter — the app also runs as a plain
           website in a browser, where the address bar should track the active
           screen (e.g. show `/recent-songs`) and support back/forward. Vite's

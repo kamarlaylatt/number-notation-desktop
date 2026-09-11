@@ -1,8 +1,9 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  /** Base URL of `number-notation-api`, e.g. `http://localhost:3001` in dev.
-   *  Read once by `src/lib/api-client.ts` and baked into the bundle by Vite at
+  /** Base URL of the backend API (`simple-notation-api`), e.g. `http://localhost`
+   *  in dev (its Laravel Sail default, port 80). Read once by
+   *  `src/lib/api-client.ts` and baked into the bundle by Vite at
    *  build time from the repo-root `.env` (distinct from `src-tauri/.env`,
    *  which `build.rs` bakes into the Rust binary). It ships inside the bundle,
    *  so it must never hold a secret.

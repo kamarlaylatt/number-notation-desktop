@@ -12,13 +12,53 @@ setters.** Components consume these hooks and never reach past them.
 native calls belong in `use-song-file-io.ts`" is about `invoke` and
 `@tauri-apps/plugin-*` only. Backend HTTP goes through `apiRequest()` in
 `src/lib/api-client.ts` — plain `fetch`, which is not a Tauri API and so isn't
-covered by that rule. When the first endpoint gets wired, it belongs in its own
-hook here (one hook per job, as below), not bolted onto `use-song-file-io.ts`:
-`try`/`catch` inside, `toast.error(apiErrorToMessage(err))` on failure, return a
-boolean, never throw to the component — the same contract every hook here
-follows. Nothing calls the backend yet, so no such hook exists.
+covered by that rule. Each endpoint gets its own hook here (one hook per job,
+as below), never bolted onto `use-song-file-io.ts`.
 
-## Twelve hooks, twelve jobs — don't blur them
+## The six network hooks: three contracts, not one
+
+All six wrap `apiRequest()`/`apiErrorToMessage()` and none of them ever throw
+to their caller, but they split into three shapes depending on whether the
+caller *asked* for the request and whether there's fallback content to lean on:
+
+- **A user-initiated submission** (`use-feedback.ts`, `use-donation.ts`)
+  follows the original contract: `try`/`catch` inside, `toast.error(apiErrorToMessage(err))`
+  on failure, return a boolean, so the page only has to branch on the result
+  to decide whether to reset its form. `use-donation.ts` differs from
+  `use-feedback.ts` only in the request body — `buildDonationFormData`
+  (`lib/api.ts`) turns the payload into a `FormData` for the screenshot,
+  which `apiRequest` sends as-is rather than JSON-encoding (see that
+  function's doc comment in `lib/api-client.ts`).
+- **Invisible background housekeeping the user never asked for**
+  (`use-export-log.ts`, `use-version-check.ts`, `use-contact.ts`) does the
+  opposite on failure: swallow it silently, no toast. A dropped analytics
+  ping, an offline version check, or a contact-info fetch that never loads
+  are not failures the user should be interrupted about — `use-export-log.ts`
+  fires and forgets entirely; `use-version-check.ts`/`use-contact.ts` fetch
+  once on mount and return `null` until (if ever) something arrives, same
+  as `use-song-file-io.ts`'s `isDevMode` tolerating a brief `false` before
+  its own mount-effect `invoke` resolves. Don't copy the toast-on-failure
+  half of the submission contract onto a hook in this group.
+- **A fetch the page has no fallback for** (`use-donation-methods.ts`) is
+  the third shape: unlike `use-contact.ts`, there's no hardcoded content left
+  to degrade to (the whole point of the endpoint is that the method list no
+  longer lives in the frontend), so this one exposes `{ methods, loading,
+  error }` instead of either toasting or silently returning `null` — the page
+  needs to tell "still loading" apart from "nothing to show" apart from
+  "couldn't reach the server" to render the right one of three states.
+
+`use-export-log.ts` is called from `editor-page.tsx`'s `requestExportPdf`/
+`requestCopyText` right after the format-prompt dialog resolves (an
+`ExportAction`/`PreviewMode` pair) — not from inside `use-song-file-io.ts`,
+which stays Tauri-file-focused. `use-version-check.ts` and `use-contact.ts`
+are consumed from `App.tsx`/`AboutPage` respectively, not from a page in the
+`use-song-file-io.ts` sense — see their own doc comments for why (once per
+app session vs. graceful-degradation fallback to placeholder content).
+`use-donation-methods.ts` is consumed by `SupportPage`, which also owns
+picking a default selection once the list arrives (see that page's doc
+comment) — that selection logic isn't part of the hook itself.
+
+## Eighteen hooks — don't blur their jobs
 
 - `use-song-actions.ts` — structure CRUD (sections/bars/beats/key/arrangement/lyrics).
   Pure store glue, zero Tauri. Contains **no** undo/redo code: every mutation here
@@ -107,6 +147,12 @@ follows. Nothing calls the backend yet, so no such hook exists.
   per mount (`[]` deps), not on `fileIo`'s unmemoized function identities.
   There's no `open` parameter — `src/pages/recent-songs-page.tsx` mounting
   this hook at all *is* "the page is open," per `src/pages/CLAUDE.md`.
+- `use-feedback.ts` / `use-donation.ts` / `use-donation-methods.ts` /
+  `use-export-log.ts` / `use-version-check.ts` / `use-contact.ts` — the six
+  network hooks. See "The six network hooks: three contracts, not one" above
+  rather than duplicating their contracts here; consumed by `FeedbackPage`,
+  `SupportPage` (both `use-donation.ts` and `use-donation-methods.ts`),
+  `editor-page.tsx`, `App.tsx`, and `AboutPage` respectively.
 
 ## Collapsing on scroll: `#app-scroll-root`, not `window`
 

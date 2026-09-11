@@ -65,18 +65,11 @@ the overflow rather than wrapping it).
 
 `FeedbackPage`'s form state (`message`/`email`) is local `useState`, not the
 Zustand store — it's scratch UI state, not song-draft data, so it correctly
-sits outside `useSongActions`/undo-redo entirely. `handleSubmit` is still
-a stub, but no longer for want of infrastructure: `apiRequest()` in
-`src/lib/api-client.ts` is the transport, and it needs no `tauri-plugin-http`
-(an earlier version of this paragraph said otherwise). What's actually missing
-is the endpoint — `number-notation-api` has `/api/mysongs` and
-`/api/collections` and nothing else. Wiring it up is: add `POST /api/feedback`
-there (unauthenticated, rate-limited, `{ message, email? }` → `201 { id }`),
-add that host to `connect-src` in **both** CSP strings in
-`tauri.conf.json` (only `devCsp` lists one today), and call it from a hook in
-`src/hooks/` that toasts via `apiErrorToMessage`. The stub has no `catch`, only
-`finally` — a real call needs one. Whoever wires up real delivery should update
-this paragraph. It used to be reached from `SiteHeader`'s message icon, but now
+sits outside `useSongActions`/undo-redo entirely. `handleSubmit` calls
+`useFeedback()` (`src/hooks/use-feedback.ts`), which posts to
+`POST /api/feedback` and already toasts the mapped error on failure — this
+component only branches on the boolean it returns to decide whether to reset
+the form. It used to be reached from `SiteHeader`'s message icon, but now
 lives in the same `editor-toolbar.tsx` ⋮ dropdown group (and native File menu
 group) as `SupportPage`/`AboutPage` — see the next paragraph — wired through
 `onFeedback` → `navigate("/feedback")` in `editor-page.tsx`.
@@ -96,13 +89,16 @@ instinct as `EDITOR_SHELL`. Its `APP_VERSION` constant is kept in sync with
 build-time injection of it into the frontend today (unlike
 `SN_XOR_KEY`/`APP_MODE`, which are baked in via `build.rs`), so bump all three
 together on a version change. Below the app summary, a second `rack-panel`
-lists `CONTACT_METHODS` (Facebook page, email, phone) as `rack-inset` link
-rows — currently all placeholder values (`facebook.com/`, `info@example.com`,
-a fake phone number), the same "ship the layout ahead of the real content"
-idea as `SUPPORT_OPTIONS`'s QR images, just without an image's `onError`
-fallback to lean on since there's no failure mode for literal text. Swap in
-the real values when they're decided; nothing else on the page needs to
-change. Each row's `onClick` calls `preventDefault()` and routes the `href`
+lists contact methods (Facebook page, email, phone) as `rack-inset` link
+rows, sourced from `useContact()` (`src/hooks/use-contact.ts`, `GET
+/api/contact`) via `contactMethodsFrom()` — falling back to
+`PLACEHOLDER_CONTACT_METHODS` (`facebook.com/`, `info@example.com`, a fake
+phone number) whenever the fetch hasn't resolved yet, isn't configured, or the
+backend simply hasn't set real values — the same "degrade instead of
+erroring" idea as `SupportPage`'s `QrCard` `onError` fallback below, just at
+the hook layer instead of an `<img>`'s. `phoneNumbers` can be a list, so each
+becomes its own row. Each row's
+`onClick` calls `preventDefault()` and routes the `href`
 through `useOpenExternal()` (`src/hooks/CLAUDE.md`) instead of letting the
 `<a>` navigate on its own — the `href` is kept on the element purely for
 semantics/right-click-copy, not as the actual navigation mechanism. This
@@ -115,27 +111,40 @@ blank screen. `mailto:`/`tel:` links need the same treatment, not just
 `https://` ones, since the webview intercepts navigation by scheme, not just
 by "is this a website."
 
-`SupportPage` shows one donation QR code at a time, picked via a
-`.rack-segment` over `SUPPORT_OPTIONS` (`support-page.tsx`) — the same
-segmented-control pattern `settings-page.tsx` uses, chosen over a static
-grid so a phone-width screen doesn't have to fit three QR tiles at once. Each
-option is expected at a fixed path under `public/qr/` (`kpay.png`,
-`cbpay.png`, `kplus.png`); until a given file actually exists, `QrCard`'s
-`onError` swaps it for a generic placeholder icon instead of a broken-image
-glyph, so the page is safe to ship ahead of the real photos. Drop the real QR
-images at those exact paths (same filenames) when they're ready — nothing
-else on this page needs to change. `QrCard` also resets its own `failed`
-state on `src` change, since switching the segment reuses the same mounted
-`QrCard` rather than unmounting it — without that reset, a load failure on
-one method would incorrectly stick after switching to a method whose image
-loads fine.
+`SupportPage` shows one donation QR code at a time, picked via a native
+`<select>` over `useDonationMethods()`'s list (`GET /api/donation-methods`,
+`src/hooks/use-donation-methods.ts`) — an admin manages the real list, QR
+images included, entirely through the Filament panel, so there's no
+hardcoded option array or local `public/qr/*.png` asset the way this page
+used to have; a `.rack-segment` (the pattern `settings-page.tsx` still uses
+elsewhere) was deliberately dropped in favor of a plain `<select>` because
+the method count is admin-controlled and unbounded, and a segmented control
+clips its overflow rather than wrapping it once there are more than a
+handful. The page owns picking a default selection (the first method once
+the list arrives) in a `useEffect` keyed on `methods` — that's page-level
+concern, not the hook's; see that hook's own doc comment for why it exposes
+`{ methods, loading, error }` rather than following `use-contact.ts`'s
+silent-fallback shape (there's no hardcoded content left to fall back to).
+`QrCard`'s `onError` still swaps a failed/slow image load for a generic
+placeholder icon rather than a broken-image glyph, keyed on `qrUrl` now
+instead of a local path, and still resets its own `failed` state on that
+prop changing, for the same reason as before: switching the picker reuses
+the same mounted `QrCard` rather than unmounting it, so without the reset a
+load failure on one method would incorrectly stick after switching to a
+method whose image loads fine.
 
-Below that, a donation-confirmation form (name, email, description, an
-optional screenshot) follows the same stub pattern as `FeedbackPage` (local
-`useState`, no store) — see the doc comment atop `SupportPage` for what
-wiring it up to a real endpoint needs, which is one step more than
-`FeedbackPage`: the screenshot forces `multipart/form-data` rather than the
-plain JSON `apiRequest()` sends today.
+Below that, a donation-confirmation form (name, email, description, a
+required screenshot) is local `useState`, same as `FeedbackPage` — and
+submits the same way, via `useDonation()` (`src/hooks/use-donation.ts`,
+`POST /api/donations`), one step past `useFeedback()`: the screenshot forces
+`multipart/form-data`, built by `buildDonationFormData()` (`lib/api.ts`)
+rather than the plain JSON `apiRequest()` sends by default (see that
+function's doc comment in `lib/api-client.ts` for how it detects a `FormData`
+body). The submitted `donationMethodId` is the selected method's `id` from
+`useDonationMethods()` — there's no separate slug concept the way there used
+to be (`"kpay"`/`"cbpay"`/`"kplus"`) now that the method list itself is
+dynamic; Send stays disabled until a method is actually selected, same as
+the existing description/screenshot checks.
 
 ## Guard coordination across pages
 
