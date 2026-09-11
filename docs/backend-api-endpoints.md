@@ -1,6 +1,6 @@
 # Backend API endpoints
 
-All five endpoints below are implemented and wired up. They live in
+All six endpoints below are implemented and wired up. They live in
 `simple-notation-api` (a separate repo, Laravel — run locally via Laravel
 Sail — with a Filament admin dashboard over the data they write), not the
 Express/Prisma/better-auth backend `docs/ARCHITECTURE.md` originally
@@ -82,12 +82,36 @@ in one place for the backend handoff.
 
 ---
 
-## 3. Support / donation confirmation
+## 3. Donation methods
 
-A user who donated via one of the QR codes on `src/pages/support-page.tsx`
+The list of payment methods `SupportPage` lets a user pick from — no more
+hardcoded `"kpay"`/`"cbpay"`/`"kplus"` frontend enum. Fully admin-managed in
+Filament (`DonationMethodResource`): label, QR image upload, an active flag,
+and a sort order.
+
+**`GET /api/donation-methods`**
+
+```json
+[
+  { "id": 1, "label": "KPay", "qrUrl": "https://.../storage/donation-methods/....png" },
+  { "id": 2, "label": "CB Pay", "qrUrl": "https://.../storage/donation-methods/....png" }
+]
+```
+
+Only active methods with a QR uploaded are listed, ordered by the admin's
+sort order. `id` is what the client sends back as `donationMethodId` below.
+Read-only, no request body; returns `[]` rather than an error when nothing
+is configured yet — `SupportPage` renders an explicit "no methods available"
+message for that case rather than an empty picker.
+
+---
+
+## 4. Support / donation confirmation
+
+A user who donated via one of the methods from `GET /api/donation-methods`
 can submit proof so it can be manually confirmed (in the Filament admin
 dashboard, via a "Confirm donation" action). The screenshot is **required**
-on the frontend (Send stays disabled without one), so unlike the other four
+on the frontend (Send stays disabled without one), so unlike the other
 endpoints here, this request body is `multipart/form-data`, not JSON —
 `apiRequest()` (`src/lib/api-client.ts`) sends a `FormData` body as-is rather
 than JSON-encoding it, and `buildDonationFormData()` (`src/lib/api.ts`) is
@@ -101,14 +125,14 @@ what builds one from the payload.
 | `amount` | `string` | Free text, not a strict number — the placeholder is `"5000 MMK"`, i.e. it may include a currency label. Don't assume a parseable numeric type. |
 | `email` | `string`, optional | Same "optional, for a reply" pattern as the feedback endpoint. |
 | `description` | `string`, required | Frontend blocks submit without this. |
-| `method` | `"kpay" \| "cbpay" \| "kplus"` | Which QR the user scanned — send the slug form (matching the `public/qr/{kpay,cbpay,kplus}.png` filenames) rather than the display label (`"KPay"`/`"CB Pay"`/`"K+"`), so the wire value doesn't change if a display label is retitled later. |
+| `donationMethodId` | `number` | The `id` of one of the rows from `GET /api/donation-methods` — validate it names an active method (deactivated or unknown ids are rejected). |
 | `screenshot` | file (image) | Required — Send stays disabled until one is attached. Frontend only sets `accept="image/*"`; enforce an actual content-type/size check server-side, don't trust the client. |
 
 **Response:** `201 { "id": "..." }`
 
 ---
 
-## 4. Version check
+## 5. Version check
 
 **`GET /api/version-check?platform=desktop|android&version=0.3.0`**
 
@@ -139,7 +163,7 @@ Wired up via `use-version-check.ts` (`src/hooks/`), called once on launch from
 
 ---
 
-## 5. Contact us
+## 6. Contact us
 
 **`GET /api/contact`**
 

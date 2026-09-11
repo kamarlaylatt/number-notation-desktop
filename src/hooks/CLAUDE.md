@@ -15,11 +15,11 @@ native calls belong in `use-song-file-io.ts`" is about `invoke` and
 covered by that rule. Each endpoint gets its own hook here (one hook per job,
 as below), never bolted onto `use-song-file-io.ts`.
 
-## The five network hooks: two contracts, not one
+## The six network hooks: three contracts, not one
 
-All five wrap `apiRequest()`/`apiErrorToMessage()` and none of them ever throw
-to their caller, but they split into two shapes depending on whether the
-caller *asked* for the request:
+All six wrap `apiRequest()`/`apiErrorToMessage()` and none of them ever throw
+to their caller, but they split into three shapes depending on whether the
+caller *asked* for the request and whether there's fallback content to lean on:
 
 - **A user-initiated submission** (`use-feedback.ts`, `use-donation.ts`)
   follows the original contract: `try`/`catch` inside, `toast.error(apiErrorToMessage(err))`
@@ -39,6 +39,13 @@ caller *asked* for the request:
   as `use-song-file-io.ts`'s `isDevMode` tolerating a brief `false` before
   its own mount-effect `invoke` resolves. Don't copy the toast-on-failure
   half of the submission contract onto a hook in this group.
+- **A fetch the page has no fallback for** (`use-donation-methods.ts`) is
+  the third shape: unlike `use-contact.ts`, there's no hardcoded content left
+  to degrade to (the whole point of the endpoint is that the method list no
+  longer lives in the frontend), so this one exposes `{ methods, loading,
+  error }` instead of either toasting or silently returning `null` — the page
+  needs to tell "still loading" apart from "nothing to show" apart from
+  "couldn't reach the server" to render the right one of three states.
 
 `use-export-log.ts` is called from `editor-page.tsx`'s `requestExportPdf`/
 `requestCopyText` right after the format-prompt dialog resolves (an
@@ -47,8 +54,11 @@ which stays Tauri-file-focused. `use-version-check.ts` and `use-contact.ts`
 are consumed from `App.tsx`/`AboutPage` respectively, not from a page in the
 `use-song-file-io.ts` sense — see their own doc comments for why (once per
 app session vs. graceful-degradation fallback to placeholder content).
+`use-donation-methods.ts` is consumed by `SupportPage`, which also owns
+picking a default selection once the list arrives (see that page's doc
+comment) — that selection logic isn't part of the hook itself.
 
-## Seventeen hooks — don't blur their jobs
+## Eighteen hooks — don't blur their jobs
 
 - `use-song-actions.ts` — structure CRUD (sections/bars/beats/key/arrangement/lyrics).
   Pure store glue, zero Tauri. Contains **no** undo/redo code: every mutation here
@@ -137,10 +147,11 @@ app session vs. graceful-degradation fallback to placeholder content).
   per mount (`[]` deps), not on `fileIo`'s unmemoized function identities.
   There's no `open` parameter — `src/pages/recent-songs-page.tsx` mounting
   this hook at all *is* "the page is open," per `src/pages/CLAUDE.md`.
-- `use-feedback.ts` / `use-donation.ts` / `use-export-log.ts` /
-  `use-version-check.ts` / `use-contact.ts` — the five network hooks. See
-  "The five network hooks: two contracts, not one" above rather than
-  duplicating their contracts here; consumed by `FeedbackPage`, `SupportPage`,
+- `use-feedback.ts` / `use-donation.ts` / `use-donation-methods.ts` /
+  `use-export-log.ts` / `use-version-check.ts` / `use-contact.ts` — the six
+  network hooks. See "The six network hooks: three contracts, not one" above
+  rather than duplicating their contracts here; consumed by `FeedbackPage`,
+  `SupportPage` (both `use-donation.ts` and `use-donation-methods.ts`),
   `editor-page.tsx`, `App.tsx`, and `AboutPage` respectively.
 
 ## Collapsing on scroll: `#app-scroll-root`, not `window`

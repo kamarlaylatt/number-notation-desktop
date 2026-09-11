@@ -17,8 +17,8 @@ interface ContactMethod {
 }
 
 /** Fallback shown until `useContact()` resolves — offline, unconfigured, or
- *  the backend hasn't set real values yet — same "ship the layout ahead of
- *  the real content" idea as `SUPPORT_OPTIONS` in support-page.tsx (there
+ *  the backend hasn't set real values yet — same "degrade instead of
+ *  erroring" idea as `support-page.tsx`'s `QrCard` `onError` fallback (there
  *  it's a missing image falling back to a generic icon; here it's placeholder
  *  text until `GET /api/contact` returns something better). */
 const PLACEHOLDER_CONTACT_METHODS: ContactMethod[] = [

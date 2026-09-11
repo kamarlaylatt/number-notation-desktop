@@ -259,11 +259,12 @@ things only matter on mobile:
 The app talks to `simple-notation-api` (a separate repo: Laravel, run locally
 via Laravel Sail, with a Filament admin dashboard over the data these
 endpoints write). `docs/backend-api-endpoints.md` has the request/response
-shape for all five endpoints — export log, feedback, donation confirmation,
-version check, contact us — and all five are now wired up, each behind its
-own hook in `src/hooks/` (see that directory's CLAUDE.md for the two hook
-contracts they split into: a user-initiated submission that toasts on
-failure, vs. silent background housekeeping that doesn't).
+shape for all six endpoints — export log, feedback, donation methods,
+donation confirmation, version check, contact us — and all six are now wired
+up, each behind its own hook in `src/hooks/` (see that directory's CLAUDE.md
+for the three hook contracts they split into: a user-initiated submission
+that toasts on failure, silent background housekeeping that doesn't, and a
+fetch with no local fallback that surfaces loading/error state instead).
 
 - **`src/lib/api.ts`** is pure: `normalizeBaseUrl`, `joinApiUrl`,
   `describeErrorBody`, `apiErrorToMessage`, the `ApiError` class and its
@@ -290,7 +291,7 @@ failure, vs. silent background housekeeping that doesn't).
   (Windows/Android) and `http://localhost:1420` under `npm run dev`, plus
   `FRONTEND_URL` for a deployed website — `simple-notation-api`'s
   `config/cors.php` lists all four.
-- **None of the five endpoints need auth** — they're deliberately
+- **None of the six endpoints need auth** — they're deliberately
   unauthenticated (each rate-limited instead; see `docs/backend-api-endpoints.md`'s
   shared conventions). `apiRequest` sends no credentials and exposes a
   `headers` option for whenever an authenticated endpoint does arrive; bearer

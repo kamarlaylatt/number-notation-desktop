@@ -94,10 +94,10 @@ rows, sourced from `useContact()` (`src/hooks/use-contact.ts`, `GET
 /api/contact`) via `contactMethodsFrom()` — falling back to
 `PLACEHOLDER_CONTACT_METHODS` (`facebook.com/`, `info@example.com`, a fake
 phone number) whenever the fetch hasn't resolved yet, isn't configured, or the
-backend simply hasn't set real values — the same "ship the layout ahead of
-the real content, degrade instead of erroring" idea as `SUPPORT_OPTIONS`'s QR
-`onError` fallback, just at the hook layer instead of an `<img>`'s.
-`phoneNumbers` can be a list, so each becomes its own row. Each row's
+backend simply hasn't set real values — the same "degrade instead of
+erroring" idea as `SupportPage`'s `QrCard` `onError` fallback below, just at
+the hook layer instead of an `<img>`'s. `phoneNumbers` can be a list, so each
+becomes its own row. Each row's
 `onClick` calls `preventDefault()` and routes the `href`
 through `useOpenExternal()` (`src/hooks/CLAUDE.md`) instead of letting the
 `<a>` navigate on its own — the `href` is kept on the element purely for
@@ -111,20 +111,27 @@ blank screen. `mailto:`/`tel:` links need the same treatment, not just
 `https://` ones, since the webview intercepts navigation by scheme, not just
 by "is this a website."
 
-`SupportPage` shows one donation QR code at a time, picked via a
-`.rack-segment` over `SUPPORT_OPTIONS` (`support-page.tsx`) — the same
-segmented-control pattern `settings-page.tsx` uses, chosen over a static
-grid so a phone-width screen doesn't have to fit three QR tiles at once. Each
-option is expected at a fixed path under `public/qr/` (`kpay.png`,
-`cbpay.png`, `kplus.png`); until a given file actually exists, `QrCard`'s
-`onError` swaps it for a generic placeholder icon instead of a broken-image
-glyph, so the page is safe to ship ahead of the real photos. Drop the real QR
-images at those exact paths (same filenames) when they're ready — nothing
-else on this page needs to change. `QrCard` also resets its own `failed`
-state on `src` change, since switching the segment reuses the same mounted
-`QrCard` rather than unmounting it — without that reset, a load failure on
-one method would incorrectly stick after switching to a method whose image
-loads fine.
+`SupportPage` shows one donation QR code at a time, picked via a native
+`<select>` over `useDonationMethods()`'s list (`GET /api/donation-methods`,
+`src/hooks/use-donation-methods.ts`) — an admin manages the real list, QR
+images included, entirely through the Filament panel, so there's no
+hardcoded option array or local `public/qr/*.png` asset the way this page
+used to have; a `.rack-segment` (the pattern `settings-page.tsx` still uses
+elsewhere) was deliberately dropped in favor of a plain `<select>` because
+the method count is admin-controlled and unbounded, and a segmented control
+clips its overflow rather than wrapping it once there are more than a
+handful. The page owns picking a default selection (the first method once
+the list arrives) in a `useEffect` keyed on `methods` — that's page-level
+concern, not the hook's; see that hook's own doc comment for why it exposes
+`{ methods, loading, error }` rather than following `use-contact.ts`'s
+silent-fallback shape (there's no hardcoded content left to fall back to).
+`QrCard`'s `onError` still swaps a failed/slow image load for a generic
+placeholder icon rather than a broken-image glyph, keyed on `qrUrl` now
+instead of a local path, and still resets its own `failed` state on that
+prop changing, for the same reason as before: switching the picker reuses
+the same mounted `QrCard` rather than unmounting it, so without the reset a
+load failure on one method would incorrectly stick after switching to a
+method whose image loads fine.
 
 Below that, a donation-confirmation form (name, email, description, a
 required screenshot) is local `useState`, same as `FeedbackPage` — and
@@ -133,10 +140,11 @@ submits the same way, via `useDonation()` (`src/hooks/use-donation.ts`,
 `multipart/form-data`, built by `buildDonationFormData()` (`lib/api.ts`)
 rather than the plain JSON `apiRequest()` sends by default (see that
 function's doc comment in `lib/api-client.ts` for how it detects a `FormData`
-body). `SUPPORT_OPTIONS` also carries each option's `method` slug
-(`"kpay"`/`"cbpay"`/`"kplus"`) alongside its `label`/`src`, so the wire value
-sent to the backend is decoupled from the display label the same way
-`DonationMethod` (`lib/api.ts`) is decoupled from it server-side.
+body). The submitted `donationMethodId` is the selected method's `id` from
+`useDonationMethods()` — there's no separate slug concept the way there used
+to be (`"kpay"`/`"cbpay"`/`"kplus"`) now that the method list itself is
+dynamic; Send stays disabled until a method is actually selected, same as
+the existing description/screenshot checks.
 
 ## Guard coordination across pages
 

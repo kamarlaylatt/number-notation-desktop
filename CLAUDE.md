@@ -119,10 +119,10 @@ code path all three share (it also needs no capability and no Rust dependency).
 Everything decidable without a network — URL building, the `ApiError` type, the
 error-to-toast-text mapping — lives beside it in the pure, tested `src/lib/api.ts`;
 `api-client.ts` itself is untested on purpose, exactly like `song-file.ts`'s
-`invoke` wrappers. All five endpoints in `docs/backend-api-endpoints.md` are now
+`invoke` wrappers. All six endpoints in `docs/backend-api-endpoints.md` are now
 wired up, each through its own hook in `src/hooks/` — see that directory's
-CLAUDE.md for the two hook contracts (user-initiated submission vs. silent
-background housekeeping) they split into.
+CLAUDE.md for the three hook contracts (user-initiated submission, silent
+background housekeeping, and a fetch with no local fallback) they split into.
 
 **Two things must change together for a network call to work:**
 `VITE_API_BASE_URL` (repo-root `.env`, baked into the JS bundle by Vite — a

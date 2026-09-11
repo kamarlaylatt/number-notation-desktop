@@ -157,9 +157,17 @@ export interface FeedbackResponse {
   id: string;
 }
 
-/** Which QR the user scanned — the slug form the backend expects, matching
- *  `public/qr/{kpay,cbpay,kplus}.png`, not `SupportOption`'s display label. */
-export type DonationMethod = "kpay" | "cbpay" | "kplus";
+/** `GET /api/donation-methods` → `200 [{ id, label, qrUrl }, …]`, admin-managed
+ *  and already filtered/ordered server-side (active, QR uploaded, by sort
+ *  order) — nothing here to re-filter or re-sort. `id` is what a submission
+ *  sends back as `DonationPayload.donationMethodId`; there's no separate slug
+ *  concept the way there used to be (`"kpay"`/`"cbpay"`/`"kplus"`) now that
+ *  the method list itself is dynamic rather than a fixed frontend enum. */
+export interface DonationMethodOption {
+  id: number;
+  label: string;
+  qrUrl: string;
+}
 
 /** `POST /api/donations` → `201 { id }`. Sent as `multipart/form-data`
  *  (`buildDonationFormData` below), not JSON, because of `screenshot`. */
@@ -168,7 +176,7 @@ export interface DonationPayload {
   amount: string;
   email?: string;
   description: string;
-  method: DonationMethod;
+  donationMethodId: number;
   screenshot: File;
 }
 
@@ -187,7 +195,7 @@ export function buildDonationFormData(payload: DonationPayload): FormData {
   formData.set("amount", payload.amount);
   if (payload.email) formData.set("email", payload.email);
   formData.set("description", payload.description);
-  formData.set("method", payload.method);
+  formData.set("donationMethodId", String(payload.donationMethodId));
   formData.set("screenshot", payload.screenshot);
   return formData;
 }

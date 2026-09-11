@@ -118,14 +118,14 @@ describe("buildDonationFormData", () => {
       name: "Kamar",
       amount: "5000 MMK",
       description: "Thanks!",
-      method: "kpay",
+      donationMethodId: 3,
       screenshot,
     });
 
     expect(formData.get("name")).toBe("Kamar");
     expect(formData.get("amount")).toBe("5000 MMK");
     expect(formData.get("description")).toBe("Thanks!");
-    expect(formData.get("method")).toBe("kpay");
+    expect(formData.get("donationMethodId")).toBe("3");
     expect(formData.get("screenshot")).toBe(screenshot);
     expect(formData.has("email")).toBe(false);
   });
@@ -136,7 +136,7 @@ describe("buildDonationFormData", () => {
       amount: "5000 MMK",
       email: "",
       description: "Thanks!",
-      method: "cbpay",
+      donationMethodId: 1,
       screenshot,
     });
 
@@ -149,7 +149,7 @@ describe("buildDonationFormData", () => {
       amount: "5000 MMK",
       email: "kamar@gmail.com",
       description: "Thanks!",
-      method: "kplus",
+      donationMethodId: 2,
       screenshot,
     });
 
