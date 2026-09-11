@@ -22,10 +22,16 @@ Reading derived values from `@/lib/music` (`renderChord`, `renderArrangement`,
 
 ## What lives directly here
 
-Only app-shell pieces: `site-header.tsx` (sticky, `z-40`, with
+App-shell pieces: `site-header.tsx` (sticky, `z-40`, with
 `pt-[var(--safe-top)]` — that padding is what keeps the header clear of
 the Android status bar; don't drop it), `theme-provider.tsx`, and
-`theme-toggle.tsx`.
+`theme-toggle.tsx`. Also `version-check-dialog.tsx` — an app-level dialog,
+but not chord-builder-specific (unlike `chord-builder/unsaved-changes-dialog.tsx`/
+`export-format-dialog.tsx`, both driven by `EditorPage`), so it doesn't fit
+that directory; it's rendered from `App.tsx` instead, since it can interrupt
+any screen the app cold-starts into, not just the editor. See
+`src/hooks/CLAUDE.md`'s network-hooks section for `use-version-check.ts`,
+the hook behind it.
 
 `ThemeProvider` is *almost* a pass-through over `next-themes`: the one thing it
 adds is reading the CSP nonce Tauri stamps onto `index.html`'s inline `<style>`

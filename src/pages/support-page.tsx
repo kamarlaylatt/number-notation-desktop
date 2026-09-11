@@ -4,6 +4,8 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { useDonation } from "@/hooks/use-donation";
+import type { DonationMethod } from "@/lib/api";
 import { EDITOR_SHELL } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
@@ -13,12 +15,17 @@ interface SupportOption {
    *  real photo at this path once it's provided. Falls back to a placeholder
    *  tile (see `QrCard`) until the file exists, rather than a broken-image icon. */
   src: string;
+  /** The slug `POST /api/donations`'s `method` field expects — see
+   *  `DonationMethod` in `lib/api.ts`. Kept alongside the display `label`
+   *  (`"KPay"`/`"CB Pay"`/`"K+"`) rather than derived from it, so retitling a
+   *  label can't silently change the wire value. */
+  method: DonationMethod;
 }
 
 const SUPPORT_OPTIONS: SupportOption[] = [
-  { label: "KPay", src: "/qr/kpay.png" },
-  { label: "CB Pay", src: "/qr/cbpay.png" },
-  { label: "K+", src: "/qr/kplus.png" },
+  { label: "KPay", src: "/qr/kpay.png", method: "kpay" },
+  { label: "CB Pay", src: "/qr/cbpay.png", method: "cbpay" },
+  { label: "K+", src: "/qr/kplus.png", method: "kplus" },
 ];
 
 function QrCard({ label, src }: SupportOption) {
@@ -58,22 +65,14 @@ function QrCard({ label, src }: SupportOption) {
  *
  *  The "I've sent it" form below is local `useState`, same as
  *  `FeedbackPage`'s message/email fields — scratch UI state, not song-draft
- *  data, so it stays outside `useSongActions`/undo-redo. `handleSubmit` is
- *  still a stub for the same reason as `FeedbackPage`'s: `number-notation-api`
- *  has no donation-confirmation endpoint yet. Wiring it up needs one more
- *  step than `FeedbackPage` did — the screenshot means the request body has
- *  to be `multipart/form-data` (name, amount, email?, description, method,
- *  and the file), not the plain JSON `apiRequest()` sends today — so either extend
- *  `apiRequest` with a multipart mode or post via a separate `fetch` call
- *  directly. Otherwise the same three steps apply: add
- *  `POST /api/donations` (unauthenticated, rate-limited) to the backend,
- *  add that host to `connect-src` in both CSP strings in
- *  `src-tauri/tauri.conf.json`, and call it from a hook in `src/hooks/` that
- *  toasts via `apiErrorToMessage`. The stub has no `catch`, only `finally` —
- *  a real call needs one. Whoever wires up real delivery should update this
- *  comment. */
+ *  data, so it stays outside `useSongActions`/undo-redo. Submits via
+ *  `useDonation()` (`src/hooks/use-donation.ts`), same boolean-return/
+ *  toast-on-failure contract as `useFeedback()` — the one difference being
+ *  the request body, which needs `multipart/form-data` because of the
+ *  screenshot (see that hook's doc comment). */
 export function SupportPage() {
   const navigate = useNavigate();
+  const submitDonation = useDonation();
   const onClose = () => navigate("/");
 
   const [selected, setSelected] = useState<SupportOption>(SUPPORT_OPTIONS[0]);
@@ -100,8 +99,15 @@ export function SupportPage() {
     if (!description.trim() || !screenshot) return;
     setSubmitting(true);
     try {
-      // TODO: replace with the real delivery mechanism (see doc comment above).
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      const ok = await submitDonation({
+        name: name.trim(),
+        amount: amount.trim(),
+        email: email.trim() || undefined,
+        description: description.trim(),
+        method: selected.method,
+        screenshot,
+      });
+      if (!ok) return;
       toast.success("Thanks! We'll confirm your donation shortly.");
       setName("");
       setAmount("");

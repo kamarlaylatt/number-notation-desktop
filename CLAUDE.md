@@ -119,7 +119,10 @@ code path all three share (it also needs no capability and no Rust dependency).
 Everything decidable without a network — URL building, the `ApiError` type, the
 error-to-toast-text mapping — lives beside it in the pure, tested `src/lib/api.ts`;
 `api-client.ts` itself is untested on purpose, exactly like `song-file.ts`'s
-`invoke` wrappers. Nothing calls the backend yet: this is the layer, not a feature.
+`invoke` wrappers. All five endpoints in `docs/backend-api-endpoints.md` are now
+wired up, each through its own hook in `src/hooks/` — see that directory's
+CLAUDE.md for the two hook contracts (user-initiated submission vs. silent
+background housekeeping) they split into.
 
 **Two things must change together for a network call to work:**
 `VITE_API_BASE_URL` (repo-root `.env`, baked into the JS bundle by Vite — a
@@ -127,9 +130,10 @@ error-to-toast-text mapping — lives beside it in the pure, tested `src/lib/api
 a place for a secret) and the `connect-src` list in **both** `csp` and `devCsp`
 in `tauri.conf.json`. The CSP is static JSON and the base URL is an env var, so
 neither can be derived from the other. Today only `devCsp` allows a host
-(`http://localhost:3001`); no production host is decided, so a production build
-cannot reach the backend until one is added to `csp`. See `docs/ARCHITECTURE.md`'s
-Backend API section for the CORS/auth constraints on the server side.
+(`http://localhost`, the backend's Laravel Sail dev port); no production host is
+decided, so a production build cannot reach the backend until one is added to
+`csp`. See `docs/ARCHITECTURE.md`'s Backend API section for the CORS/auth
+constraints on the server side.
 
 **Responsive layout is JS-driven above `lg`, CSS-driven below it.** `EDITOR_SHELL`
 (`src/lib/constants.ts`) is the one column-width string shared by `SiteHeader`,

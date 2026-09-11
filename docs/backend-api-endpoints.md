@@ -1,15 +1,18 @@
-# Backend API endpoints — proposal
+# Backend API endpoints
 
-This is a spec to hand to the `number-notation-api` backend dev, not
-documentation of something that exists yet. As of this writing the backend
-(Express 5 + Prisma + better-auth on Postgres, per `docs/ARCHITECTURE.md`'s
-"Backend API" section) only has `/api/mysongs` and `/api/collections`; none of
-the five endpoints below exist. The frontend transport (`apiRequest()` in
-`src/lib/api-client.ts`) already exists and needs no changes to call any of
-these — only the endpoints themselves, plus two things on the frontend side
-per endpoint once it's live: add the host to `connect-src` in **both** CSP
-strings in `src-tauri/tauri.conf.json` (today only `devCsp` has one), and wire
-the call into a hook in `src/hooks/`.
+All five endpoints below are implemented and wired up. They live in
+`simple-notation-api` (a separate repo, Laravel — run locally via Laravel
+Sail — with a Filament admin dashboard over the data they write), not the
+Express/Prisma/better-auth backend `docs/ARCHITECTURE.md` originally
+described this spec as targeting; that plan changed after this doc was
+written, and the shape below is what actually shipped. Each endpoint is
+called from its own hook in `src/hooks/` (see that directory's CLAUDE.md),
+and `http://localhost` (the Sail dev port) is in `devCsp`'s `connect-src` in
+`src-tauri/tauri.conf.json` — the production `csp` still carries no host,
+since no production backend URL is decided yet.
+
+This file remains the reference for each endpoint's exact request/response
+shape — that part didn't change.
 
 ## Conventions shared by every endpoint below
 
@@ -23,11 +26,10 @@ the call into a hook in `src/hooks/`.
   the frontend degrades that to a generic "Request failed (500)" — fine as a
   fallback, but a real `{ message }` on expected failure modes (validation,
   rate limit) gives the user a much better message.
-- **CORS.** The backend's CORS today is a single `FRONTEND_URL` origin. This
-  app calls it from three different origins depending on platform
-  (`tauri://localhost`, `http://tauri.localhost`, plus `http://localhost:1420`
-  in dev) — all three need to be allowed before *any* of these endpoints are
-  reachable, not something to solve per-endpoint.
+- **CORS.** This app calls the backend from three different origins depending
+  on platform (`tauri://localhost`, `http://tauri.localhost`, plus
+  `http://localhost:1420` in dev), plus `FRONTEND_URL` for a deployed website —
+  `simple-notation-api`'s `config/cors.php` allows all four.
 - **Base URL.** The frontend calls `${VITE_API_BASE_URL}${path}` — see
   `.env.example` at the repo root.
 
@@ -83,12 +85,13 @@ in one place for the backend handoff.
 ## 3. Support / donation confirmation
 
 A user who donated via one of the QR codes on `src/pages/support-page.tsx`
-can submit proof so it can be manually confirmed. The screenshot is
-**required** on the frontend (Send stays disabled without one), so unlike the
-other four endpoints here, this request body must be `multipart/form-data`,
-not JSON — `apiRequest()` sends JSON today and doesn't yet support multipart,
-so this is the one endpoint that needs a frontend transport change (not just
-a hook) before it can be wired up.
+can submit proof so it can be manually confirmed (in the Filament admin
+dashboard, via a "Confirm donation" action). The screenshot is **required**
+on the frontend (Send stays disabled without one), so unlike the other four
+endpoints here, this request body is `multipart/form-data`, not JSON —
+`apiRequest()` (`src/lib/api-client.ts`) sends a `FormData` body as-is rather
+than JSON-encoding it, and `buildDonationFormData()` (`src/lib/api.ts`) is
+what builds one from the payload.
 
 **`POST /api/donations`** — `multipart/form-data`
 
@@ -130,9 +133,9 @@ Query params identify what's asking, so the server can decide per-platform
 | `updateUrl` | `string`, optional | Where "Update" should send the user (store listing / direct download). |
 | `message` | `string`, optional | Optional human-readable note (e.g. "This version is no longer supported"). |
 
-Nothing in the frontend calls this yet — there's no update-check hook or UI
-today, so whoever wires this up also needs to build that (a check on launch,
-a dialog gated on `forceUpdate`, etc.), not just the API call itself.
+Wired up via `use-version-check.ts` (`src/hooks/`), called once on launch from
+`App.tsx`; a blocking `VersionCheckDialog` (`src/components/`) shows only when
+`forceUpdate` is true.
 
 ---
 
@@ -153,6 +156,6 @@ more than one; return an empty array rather than omitting the field if none
 are configured, so the frontend doesn't need an `undefined` check on top of
 an empty-array check.
 
-Like version check, nothing calls this yet — it needs a small "Contact us"
-UI surface added (its own page, or a section of `AboutPage`) once the
-endpoint exists.
+Wired up via `use-contact.ts` (`src/hooks/`), consumed by the "Contact Us"
+section on `AboutPage` — falls back to placeholder text if the fetch hasn't
+resolved, isn't configured, or the backend hasn't set real values yet.

@@ -15,7 +15,7 @@ plain text.
 | PDF | jsPDF |
 | Shell | Tauri 2 (Rust) with plugins: `dialog`, `fs`, `clipboard-manager`; native window menu on desktop, `tauri android` for Android |
 | Song file compression | `flate2` (Rust) — raw deflate, no npm equivalent needed since it never runs in the frontend |
-| Backend | `number-notation-api` (separate repo) over plain `fetch` — no HTTP plugin; base URL from `VITE_API_BASE_URL` |
+| Backend | `simple-notation-api` (separate repo, Laravel) over plain `fetch` — no HTTP plugin; base URL from `VITE_API_BASE_URL` |
 | Build | Vite 7; Vitest for tests (frontend) + `cargo test` (Rust); ESLint (flat config) |
 
 ## Directory layout
@@ -31,7 +31,7 @@ src/
     api.ts          Pure HTTP helpers: URL building, the ApiError type,
                      error-to-toast-text mapping. Unit-tested.
     api-client.ts   apiRequest() — the `fetch` transport for
-                     number-notation-api (see Backend API below)
+                     simple-notation-api (see Backend API below)
     constants.ts    Shared limits and UI timing constants
   hooks/        Glue between the store, Tauri APIs and components
     use-song-actions.ts         Structure CRUD (sections/bars/beats/key/arrangement)
@@ -256,13 +256,14 @@ things only matter on mobile:
 
 ## Backend API
 
-The app talks to `number-notation-api` (a separate repo: Express 5 + Prisma +
-better-auth on Postgres, deployed on Vercel). Nothing calls it yet — what
-exists today is the transport layer, so the first endpoint is a five-line
-call rather than a fresh set of decisions. `docs/backend-api-endpoints.md`
-has the proposed request/response shape for the five endpoints the frontend
-is ready to wire up (export log, feedback, donation confirmation, version
-check, contact us) once they exist on the backend.
+The app talks to `simple-notation-api` (a separate repo: Laravel, run locally
+via Laravel Sail, with a Filament admin dashboard over the data these
+endpoints write). `docs/backend-api-endpoints.md` has the request/response
+shape for all five endpoints — export log, feedback, donation confirmation,
+version check, contact us — and all five are now wired up, each behind its
+own hook in `src/hooks/` (see that directory's CLAUDE.md for the two hook
+contracts they split into: a user-initiated submission that toasts on
+failure, vs. silent background housekeeping that doesn't).
 
 - **`src/lib/api.ts`** is pure: `normalizeBaseUrl`, `joinApiUrl`,
   `describeErrorBody`, `apiErrorToMessage`, the `ApiError` class and its
@@ -284,16 +285,17 @@ check, contact us) once they exist on the backend.
   binary. It is visible in the shipped bundle, so it must never hold a secret.
   Unset ⇒ every request fails as `ApiError("not-configured")` rather than
   hitting a path relative to the webview's own origin.
-- **The backend cannot serve this app as configured today.** Its CORS is
-  `cors({ origin: FRONTEND_URL, credentials: true })` — a *single* origin —
-  while the app's origins are `tauri://localhost` (macOS/Linux),
-  `http://tauri.localhost` (Windows/Android) and `http://localhost:1420` under
-  `npm run dev`. The backend has to accept a list of origins (and add the same
-  list to better-auth's `trustedOrigins`) before the first real request works.
-- **Auth, when it arrives, should be bearer tokens, not cookies.** better-auth
-  is currently set up for session cookies with `SameSite=None; Secure`, which
-  are unreliable-to-blocked from a `tauri://` origin. `apiRequest` sends no
-  credentials and exposes a `headers` option; that is the only seam auth needs.
+- **The backend's CORS allows every origin this app runs from.** The app's
+  origins are `tauri://localhost` (macOS/Linux), `http://tauri.localhost`
+  (Windows/Android) and `http://localhost:1420` under `npm run dev`, plus
+  `FRONTEND_URL` for a deployed website — `simple-notation-api`'s
+  `config/cors.php` lists all four.
+- **None of the five endpoints need auth** — they're deliberately
+  unauthenticated (each rate-limited instead; see `docs/backend-api-endpoints.md`'s
+  shared conventions). `apiRequest` sends no credentials and exposes a
+  `headers` option for whenever an authenticated endpoint does arrive; bearer
+  tokens, not cookies, would be the seam to use — a `tauri://` origin can't
+  reliably rely on cross-site cookies.
 
 ## Security
 
@@ -301,7 +303,7 @@ check, contact us) once they exist on the backend.
   with `style-src 'unsafe-inline'` (required by dnd-kit/Base UI inline style
   *attributes*) and `connect-src ipc: http://ipc.localhost` for Tauri IPC.
   `devCsp` additionally allows the Vite dev server for HMR and the local backend
-  on `http://localhost:3001`. Tauri auto-nonces its injected init scripts —
+  on `http://localhost` (the Laravel Sail default). Tauri auto-nonces its injected init scripts —
   don't set `dangerousDisableAssetCspModification`.
   - **`connect-src` is the *only* thing bounding outbound requests**, since the
     app calls the backend with plain `fetch` rather than an HTTP plugin (see

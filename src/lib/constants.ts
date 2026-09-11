@@ -1,3 +1,11 @@
+/** Kept in sync with `package.json`'s `version` and `tauri.conf.json`'s
+ *  `version` by hand — there's no build-time injection of it into the
+ *  frontend today (unlike `SN_XOR_KEY`/`APP_MODE`), so bump all three
+ *  together on a version change. Shown on `AboutPage` and sent as the
+ *  `version` query param to `GET /api/version-check` (`use-version-check.ts`),
+ *  so the two share this one constant rather than each hardcoding it. */
+export const APP_VERSION = "0.1.0";
+
 /** Duration of the bottom-sheet close animation; keep in sync with the
  *  `duration-[…]` classes on the chord picker sheet. */
 export const PANEL_CLOSE_ANIMATION_MS = 180;

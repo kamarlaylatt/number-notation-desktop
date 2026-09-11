@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { useFeedback } from "@/hooks/use-feedback";
 import { EDITOR_SHELL } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
@@ -13,17 +14,13 @@ import { cn } from "@/lib/utils";
  *  song-draft data, so it doesn't go through `useSongActions`/undo-redo the
  *  way a song field would.
  *
- *  The submit handler is still a stub: `number-notation-api` has no feedback
- *  endpoint yet. The transport it will use already exists — `apiRequest` in
- *  `lib/api-client.ts` — so wiring this up is three steps and touches nothing
- *  else on this page: add `POST /api/feedback` to the backend (unauthenticated
- *  and rate-limited, `{ message, email? }` → `201 { id }`), add that host to
- *  `connect-src` in both CSP strings in `src-tauri/tauri.conf.json`, and call
- *  it from a hook in `src/hooks/` that toasts via `apiErrorToMessage`. Note
- *  the stub below has no `catch`, only `finally` — a real call needs one.
+ *  Submits via `useFeedback()` (`src/hooks/use-feedback.ts`), which already
+ *  toasts the error on failure — this component only has to branch on the
+ *  boolean it returns to decide whether to reset the form.
  */
 export function FeedbackPage() {
   const navigate = useNavigate();
+  const submitFeedback = useFeedback();
   const [message, setMessage] = useState("");
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -34,8 +31,11 @@ export function FeedbackPage() {
     if (!message.trim()) return;
     setSubmitting(true);
     try {
-      // TODO: replace with the real delivery mechanism (see doc comment above).
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      const ok = await submitFeedback({
+        email: email.trim() || undefined,
+        description: message.trim(),
+      });
+      if (!ok) return;
       toast.success("Thanks for the feedback!");
       setMessage("");
       setEmail("");

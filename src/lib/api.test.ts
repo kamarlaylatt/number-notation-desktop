@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   ApiError,
   apiErrorToMessage,
+  buildDonationFormData,
   describeErrorBody,
   joinApiUrl,
   normalizeBaseUrl,
@@ -106,5 +107,52 @@ describe("apiErrorToMessage", () => {
   it("falls back to String() for anything that isn't an ApiError", () => {
     expect(apiErrorToMessage(new Error("boom"))).toBe("Error: boom");
     expect(apiErrorToMessage("boom")).toBe("boom");
+  });
+});
+
+describe("buildDonationFormData", () => {
+  const screenshot = new File(["fake-bytes"], "proof.png", { type: "image/png" });
+
+  it("sets every required field, keyed exactly as the backend expects", () => {
+    const formData = buildDonationFormData({
+      name: "Kamar",
+      amount: "5000 MMK",
+      description: "Thanks!",
+      method: "kpay",
+      screenshot,
+    });
+
+    expect(formData.get("name")).toBe("Kamar");
+    expect(formData.get("amount")).toBe("5000 MMK");
+    expect(formData.get("description")).toBe("Thanks!");
+    expect(formData.get("method")).toBe("kpay");
+    expect(formData.get("screenshot")).toBe(screenshot);
+    expect(formData.has("email")).toBe(false);
+  });
+
+  it("omits email entirely rather than sending an empty string when not given", () => {
+    const formData = buildDonationFormData({
+      name: "Kamar",
+      amount: "5000 MMK",
+      email: "",
+      description: "Thanks!",
+      method: "cbpay",
+      screenshot,
+    });
+
+    expect(formData.has("email")).toBe(false);
+  });
+
+  it("includes email when given", () => {
+    const formData = buildDonationFormData({
+      name: "Kamar",
+      amount: "5000 MMK",
+      email: "kamar@gmail.com",
+      description: "Thanks!",
+      method: "kplus",
+      screenshot,
+    });
+
+    expect(formData.get("email")).toBe("kamar@gmail.com");
   });
 });
