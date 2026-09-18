@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextIdFor, parseSongFile, serializeSongFile } from "@/lib/song-file";
+import { decodeSongFile, encodeSongFile, nextIdFor, parseSongFile, serializeSongFile } from "@/lib/song-file";
 import { emptyStructure, type MusicStructure, type Section } from "@/lib/music";
 import {
   DEFAULT_TEMPO,
@@ -249,10 +249,50 @@ describe("parseSongFile", () => {
   });
 });
 
-// encodeSongFile/decodeSongFile now call into Rust (src-tauri/src/lib.rs,
-// see the `sn_format_tests` module there) since the .sn obfuscation key must
-// not appear in the frontend bundle. Round-trip/magic-byte/legacy-fallback
-// coverage lives in the Rust unit tests, run via `cargo test`.
+describe(".sn container (encodeSongFile / decodeSongFile)", () => {
+  it("round-trips through encode/decode", async () => {
+    const structure = sampleStructure();
+    const bytes = await encodeSongFile("My Song", 90, "Rock", structure);
+    const parsed = await decodeSongFile(bytes);
+    expect(parsed.title).toBe("My Song");
+    expect(parsed.tempo).toBe(90);
+    expect(parsed.style).toBe("Rock");
+    expect(parsed.structure).toEqual(structure);
+  });
+
+  it("starts with the custom magic and hides the plaintext", async () => {
+    const bytes = await encodeSongFile("My Song", 90, "Rock", sampleStructure());
+    expect(Array.from(bytes.subarray(0, 4))).toEqual([0x53, 0x4e, 0x31, 0x00]);
+    // Not gzip/zip's own magic — a generic archive tool won't recognize it.
+    expect(Array.from(bytes.subarray(0, 2))).not.toEqual([0x1f, 0x8b]);
+    expect(new TextDecoder().decode(bytes.subarray(0, 2))).not.toBe("PK");
+    // The compressed bytes must not contain the plaintext title.
+    const asLatin1 = Array.from(bytes, (b) => String.fromCharCode(b)).join("");
+    expect(asLatin1).not.toContain("My Song");
+  });
+
+  it("reads the earlier plain-gzip .sn format", async () => {
+    const json = wrapped({ title: "Old Song" });
+    const gzBytes = new Uint8Array(
+      await new Response(
+        new Blob([new TextEncoder().encode(json)]).stream().pipeThrough(new CompressionStream("gzip"))
+      ).arrayBuffer()
+    );
+    const parsed = await decodeSongFile(gzBytes);
+    expect(parsed.title).toBe("Old Song");
+  });
+
+  it("reads legacy plain-text .json", async () => {
+    const json = wrapped({ title: "Legacy" });
+    const parsed = await decodeSongFile(new TextEncoder().encode(json));
+    expect(parsed.title).toBe("Legacy");
+  });
+
+  it("rejects oversized input before decompressing", async () => {
+    const tooBig = new Uint8Array(MAX_SONG_FILE_BYTES + 1);
+    await expect(decodeSongFile(tooBig)).rejects.toThrow("Song file is too large.");
+  });
+});
 
 describe("nextIdFor", () => {
   it("returns 1 for an empty structure", () => {

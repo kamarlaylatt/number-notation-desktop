@@ -1,4 +1,3 @@
-import { invoke } from "@tauri-apps/api/core";
 import {
   DEGREES,
   KEY_OPTIONS,
@@ -258,13 +257,35 @@ export function nextIdFor(structure: MusicStructure): number {
   return ids.length ? Math.max(...ids) + 1 : 1;
 }
 
+// ── .sn on-disk container ───────────────────────────────────────────────
+//
+// Not a recognized archive signature (unlike gzip/zip), so generic archive
+// tools can't auto-detect or extract it. This is obfuscation against casual
+// inspection (Notepad, "open with archive manager"), not encryption against
+// a determined attacker — there is no key. Pure Web Streams API (no Tauri),
+// so it works identically on desktop, Android, and a plain website.
+
+/** Own magic header ("SN1\0") — deliberately not gzip's `1f 8b` or zip's
+ *  `PK`, so nothing auto-recognizes this as an archive. */
+const MAGIC = new Uint8Array([0x53, 0x4e, 0x31, 0x00]);
+
+function hasMagic(bytes: Uint8Array): boolean {
+  return MAGIC.every((b, i) => bytes[i] === b);
+}
+
+async function pipeThrough(
+  bytes: Uint8Array,
+  transform: CompressionStream | DecompressionStream
+): Promise<Uint8Array> {
+  const stream = new Blob([bytes]).stream().pipeThrough(transform);
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
 /**
- * Encode a song into the on-disk `.sn` format. The actual compression +
- * obfuscation (custom magic header, XOR scramble, raw deflate) happens in
- * Rust — see `encode_song_bytes` in src-tauri/src/lib.rs — so the key never
- * appears in the frontend bundle. The result is binary and doesn't match any
- * standard archive format, so it's not readable in a text editor and won't
- * auto-extract in a generic archive tool (obfuscation, not encryption).
+ * Encode a song into the on-disk `.sn` format: JSON -> raw DEFLATE -> custom
+ * magic-prefixed bytes. The result is binary and doesn't match any standard
+ * archive format, so it's not readable in a text editor and won't
+ * auto-extract in a generic archive tool.
  */
 export async function encodeSongFile(
   title: string,
@@ -273,16 +294,23 @@ export async function encodeSongFile(
   structure: MusicStructure
 ): Promise<Uint8Array> {
   const json = serializeSongFile(title, tempo, style, structure);
-  const bytes = await invoke<number[]>("encode_song_bytes", { json });
-  return new Uint8Array(bytes);
+  const compressed = await pipeThrough(
+    new TextEncoder().encode(json),
+    new CompressionStream("deflate-raw")
+  );
+  const out = new Uint8Array(MAGIC.length + compressed.length);
+  out.set(MAGIC, 0);
+  out.set(compressed, MAGIC.length);
+  return out;
 }
 
 /**
- * Decode on-disk song bytes back into a validated song (see
- * `decode_song_bytes` in src-tauri/src/lib.rs). Handles the current `.sn`
- * format, the earlier plain-gzip `.sn` format, and legacy uncompressed
+ * Decode on-disk song bytes back into a validated song. Handles the current
+ * `.sn` format, the earlier plain-gzip `.sn` format, and legacy uncompressed
  * `.json` files — detected by magic bytes rather than the file extension, so
- * a file with any name round-trips correctly.
+ * a file with any name round-trips correctly. Does not read the pre-existing
+ * XOR-obfuscated `.sn` format (removed along with the build-time key it
+ * depended on) — a file saved by that earlier build will fail to decode.
  */
 export async function decodeSongFile(bytes: Uint8Array): Promise<{
   title: string;
@@ -290,6 +318,25 @@ export async function decodeSongFile(bytes: Uint8Array): Promise<{
   style: string;
   structure: MusicStructure;
 }> {
-  const text = await invoke<string>("decode_song_bytes", { bytes: Array.from(bytes) });
+  if (bytes.length > MAX_SONG_FILE_BYTES) {
+    throw new Error("Song file is too large.");
+  }
+
+  let text: string;
+  if (hasMagic(bytes)) {
+    const inflated = await pipeThrough(
+      bytes.subarray(MAGIC.length),
+      new DecompressionStream("deflate-raw")
+    );
+    text = new TextDecoder().decode(inflated);
+  } else if (bytes.length > 1 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
+    // Earlier plain-gzip .sn format.
+    const inflated = await pipeThrough(bytes, new DecompressionStream("gzip"));
+    text = new TextDecoder().decode(inflated);
+  } else {
+    // Legacy plain-text .json.
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  }
+
   return parseSongFile(text);
 }

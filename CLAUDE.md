@@ -29,7 +29,6 @@ npm run typecheck        # tsc --noEmit, strict
 npm run lint             # ESLint flat config
 npm run build            # tsc && vite build
 
-cd src-tauri && cargo test    # .sn encode/decode round-trip + legacy-format fallbacks
 cd src-tauri && cargo clippy
 ```
 
@@ -38,13 +37,14 @@ Single test / single case:
 ```bash
 npx vitest run src/lib/music.test.ts
 npx vitest run -t 'renders slash chords'
-cd src-tauri && cargo test sn_format_tests
+npx vitest run src/lib/song-file.test.ts   # .sn encode/decode round-trip + legacy-format fallbacks
 ```
 
 Prefer the `preview_*` MCP tools (`.claude/launch.json` defines `dev` on :1420 and
 `dev-preview` on :5184) over `npm run dev` in Bash for browser verification. Note that
-in a plain browser all Tauri `invoke`/plugin calls fail, so save/open/export and the
-`.sn` codec can only be exercised under `tauri dev`.
+in a plain browser all Tauri `invoke`/plugin calls fail, so save/open/export dialogs
+can only be exercised under `tauri dev` — the `.sn` codec itself (`song-file.ts`) has
+no Tauri dependency and works the same in a plain browser.
 
 ## Architecture essentials
 
@@ -61,7 +61,7 @@ in a plain browser all Tauri `invoke`/plugin calls fail, so save/open/export and
   hooks directly, the role `chord-builder-editor.tsx` used to play for the whole
   app. See `src/pages/CLAUDE.md` for the page-vs-overlay test and how pages
   coordinate with each other.
-- `src-tauri/src/lib.rs` — Rust commands (`encode_song_bytes`, `decode_song_bytes`,
+- `src-tauri/src/lib.rs` — Rust commands (`read_song_file`, `write_song_file`,
   `add_recent_file`) + the desktop-only native menu, gated behind `#[cfg(desktop)]`.
 
 **Single sources of truth.** Two functions fan out to multiple consumers; change them
@@ -91,12 +91,20 @@ stacks are in-memory only (`partialize` keeps them out of localStorage; `loadSon
 and `resetDraft` clear them), and `nextSectionId` is deliberately not part of a
 snapshot so section ids stay monotonic across an undo.
 
-**The `.sn` codec lives in Rust, not TypeScript** (`SN1\0` magic + raw deflate + XOR
-with a build-time-baked `SN_XOR_KEY` from the gitignored `src-tauri/.env`). This is
-deliberate: the key must not appear in the frontend bundle. `encodeSongFile`/
-`decodeSongFile` in `song-file.ts` are just async `invoke()` wrappers — they are
-**async**, unlike the synchronous `serializeSongFile`/`parseSongFile` beside them.
-Consequently `.sn` round-trip coverage is in `cargo test`, not Vitest.
+**The `.sn` codec is plain TypeScript, not Rust** (`SN1\0` magic + raw deflate via
+the Web Streams `CompressionStream`/`DecompressionStream` APIs, in `song-file.ts`).
+There is no key — this is obfuscation against casual inspection (Notepad, "open
+with archive manager"), not encryption against a determined attacker, so a build
+key would add complexity without adding real protection. Because it has no Tauri
+dependency, it works identically on desktop, Android, and a plain website.
+`encodeSongFile`/`decodeSongFile` are still **async** (the stream APIs are
+inherently async), unlike the synchronous `serializeSongFile`/`parseSongFile`
+beside them. `.sn` round-trip and legacy-fallback coverage is in `song-file.test.ts`
+(Vitest), not `cargo test` — there's no Rust half of this format left to test.
+An earlier version of this format XORed the deflated bytes with a build-time key
+baked into the compiled binary (`SN_XOR_KEY`); that step added no real protection
+(the key shipped in every binary) so it was removed, and `.sn` files saved by that
+earlier build no longer decode — a deliberate breaking change, not an oversight.
 
 **Parsing is forgiving by design.** `parseSongFile` clamps/coerces/drops bad scalar
 fields rather than rejecting; only an unrecognizable payload throws. Preserve that

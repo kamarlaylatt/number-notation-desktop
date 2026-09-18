@@ -22,6 +22,15 @@ interface ImportMetaEnv {
    *  comment) since a missing version shouldn't disable version-check the way
    *  a missing API URL disables networking. */
   readonly VITE_APP_VERSION?: string;
+
+  /** The pre-migration `.sn` format's build-time XOR key (formerly
+   *  `src-tauri/.env`'s `SN_XOR_KEY`, baked into the Rust binary — see
+   *  `docs/song-file-format.md`). Read only by
+   *  `src/lib/legacy-sn-migration.ts`'s dev-mode "Migrate Legacy Songs"
+   *  action, to recover `.sn` files saved before the key was removed. Not a
+   *  real secret (every old compiled binary shipped it), but keep it out of
+   *  git regardless — it's still the value that unlocks real old song files. */
+  readonly VITE_LEGACY_SN_XOR_KEY?: string;
 }
 
 interface ImportMeta {

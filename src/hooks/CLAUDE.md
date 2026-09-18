@@ -76,7 +76,11 @@ comment) — that selection logic isn't part of the hook itself.
   (reads a path's bytes via the shared internal `readSongBytes` helper — the
   same `isAndroid()`-branching read `loadSongFromPath` uses — then decodes
   just the title, without touching the editor draft) for the Recent Songs
-  page.
+  page. `migrateLegacySongs` (dev-mode only, see below) is the other
+  batch/multi-file operation here: a multi-select `open()` picker, then for
+  each path a decode-via-`legacy-sn-migration.ts`/re-encode-via-`encodeSongFile`/
+  write-back-to-the-same-path loop — it never touches the editor store, since
+  it's a standalone file-system operation, not a "load this song" one.
 - `use-open-external.ts` — `useOpenExternal()` returns one async function,
   `openExternal(url)`, that opens a URL (`https://…`, `mailto:`, `tel:`) in
   the OS's default handler via `@tauri-apps/plugin-opener`'s `openUrl`, or
@@ -278,10 +282,13 @@ not extension.
 `savePdf()`/`exportJson()` whether they can use the native `save()` dialog +
 `writeFile()`, or must fall back to a plain browser download (`Blob` +
 `URL.createObjectURL` + a synthetic `<a download>` click, see `downloadBytes()`
-in this file). `saveSong`/`saveSongAs`/`openFile` still require Tauri, since
-`.sn` encode/decode is Rust-only (see root `CLAUDE.md`). If you add another
-browser-safe export, branch on `isTauri()` the same way rather than introducing
-a different detection method.
+in this file). `saveSong`/`saveSongAs`/`openFile` still require Tauri today, but
+only because they drive the native `save()`/`open()` dialogs (`@tauri-apps/plugin-dialog`)
+and, for reads, `read_song_file`/`write_song_file` — **not** because of the `.sn`
+codec, which is plain JS with no Tauri dependency (see root `CLAUDE.md`) and
+would work fine in a browser given a file-picker/download equivalent for those
+three. If you add another browser-safe export, branch on `isTauri()` the same
+way rather than introducing a different detection method.
 
 ## Developer-only actions are gated by `isDevMode`, fetched async
 
@@ -293,6 +300,18 @@ see `editor-toolbar.tsx`) is unreachable outside `tauri dev`/a build with
 `APP_MODE=development` baked in via `src-tauri/.env` — see root `CLAUDE.md`.
 Don't assume `isDevMode` is known on first render; a feature gated on it should
 tolerate the brief `false` before the invoke resolves.
+
+`migrateLegacySongs` is the other `isDevMode`-gated action (`editor-toolbar.tsx`
+gates its dropdown item the same way `exportJson`'s is gated). It's a one-time
+recovery tool, not a permanent feature: `decodeSongFile` deliberately no longer
+reads `.sn` files saved by the pre-migration XOR'd format (see root `CLAUDE.md`),
+so this is how a file saved before that change gets moved forward — `src/lib/
+legacy-sn-migration.ts`'s `decodeLegacyXorSongFile` tries every key a real build
+could have had baked in (`VITE_LEGACY_SN_XOR_KEY` plus the historical hardcoded
+fallback), and on success this hook re-encodes with the current codec and
+overwrites the original file in place. Meant to be run directly on Android,
+where a device's own old song files live and the desktop migration a developer
+can do by hand can't reach.
 
 ## Guarded vs. unguarded actions
 
@@ -310,7 +329,7 @@ directory alone.
 ## Menu event wiring
 
 `useMenuEvents` stores handlers in a ref and subscribes exactly once (empty
-effect deps), so the eleven `listen(...)` calls aren't re-registered on every
+effect deps), so the twelve `listen(...)` calls aren't re-registered on every
 render — dispatch always goes through `handlersRef.current`, so handlers can
 close over fresh state without the subscription itself needing to change. Follow
 this pattern for any new `menu-*` event rather than adding a `useEffect` with

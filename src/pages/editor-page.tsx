@@ -117,6 +117,7 @@ export function EditorPage() {
     onOpen: guardedOpen,
     onExportPdf: requestExportPdf,
     onExportJson: fileIo.exportJson,
+    onMigrateLegacySongs: fileIo.migrateLegacySongs,
     onOpenRecent: guardedLoadRecent,
     onOpenRecentSongs: () => navigate("/recent-songs"),
     onUndo: history.undo,
@@ -158,6 +159,7 @@ export function EditorPage() {
         onOpenRecentSongs={() => navigate("/recent-songs")}
         onExportPdf={requestExportPdf}
         onExportJson={fileIo.exportJson}
+        onMigrateLegacySongs={fileIo.migrateLegacySongs}
         onCopyText={requestCopyText}
         onUndo={history.undo}
         onRedo={history.redo}

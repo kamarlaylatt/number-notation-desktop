@@ -86,9 +86,8 @@ in `editor-page.tsx`. `AboutPage` reuses `AppMark` (exported from
 second copy of the icon's path data — the same single-source-of-truth
 instinct as `EDITOR_SHELL`. Its `APP_VERSION` constant is kept in sync with
 `package.json`'s and `tauri.conf.json`'s `version` fields by hand; there's no
-build-time injection of it into the frontend today (unlike
-`SN_XOR_KEY`/`APP_MODE`, which are baked in via `build.rs`), so bump all three
-together on a version change. Below the app summary, a second `rack-panel`
+build-time injection of it into the frontend today (unlike `APP_MODE`, which is
+baked in via `build.rs`), so bump all three together on a version change. Below the app summary, a second `rack-panel`
 lists contact methods (Facebook page, email, phone) as `rack-inset` link
 rows, sourced from `useContact()` (`src/hooks/use-contact.ts`, `GET
 /api/contact`) via `contactMethodsFrom()` — falling back to

@@ -44,10 +44,10 @@ src/
     chord-builder/  Editor UI (toolbar, section list/cards, picker sheet, preview)
     ui/             Generic primitives (button, dialogs, dropdown)
   styles/       Vendored shadcn Tailwind variants (the CLI is not a dependency)
-src-tauri/      Rust shell: recents state, native menu (desktop-only), .sn
-                encode/decode commands, config, capabilities
-  build.rs      Also loads src-tauri/.env (gitignored) and bakes SN_XOR_KEY
-                into the binary via `cargo:rustc-env` — see On-disk format
+src-tauri/      Rust shell: recents state, native menu (desktop-only), raw
+                song-file read/write commands, config, capabilities
+  build.rs      Also loads src-tauri/.env (gitignored) and bakes APP_MODE
+                into the binary via `cargo:rustc-env`
   gen/android/  Generated Android project (committed; contains manual tweaks —
                 see Android platform support)
 ```
@@ -93,33 +93,37 @@ auto-extract in a generic archive tool (gzip/zip have well-known magic bytes
 that tools auto-detect; this format deliberately doesn't):
 
 ```
-["SN1\0" magic] + [XOR-scrambled raw-deflate-compressed JSON]
+["SN1\0" magic] + [raw-deflate-compressed JSON]
 ```
 
 This is **obfuscation, not encryption** — casual/generic-tool inspection is
-the threat model, not a motivated reverse-engineer. The transform (and the
-XOR key) live entirely in Rust —
-[`encode_song_bytes`/`decode_song_bytes`](src-tauri/src/lib.rs) — so the key
-never appears in the frontend bundle, which is otherwise trivially readable.
-`src/lib/song-file.ts`'s `encodeSongFile`/`decodeSongFile` are just async
-`invoke()` wrappers around these; `serializeSongFile`/`parseSongFile` (the
-JSON shape/validation layer) are unchanged and still run in TypeScript.
+the threat model, not a motivated reverse-engineer; there is no key. The whole
+transform lives in plain TypeScript —
+[`encodeSongFile`/`decodeSongFile`](src/lib/song-file.ts), built on the Web
+Streams `CompressionStream`/`DecompressionStream` APIs (`"deflate-raw"`
+format) — with no Tauri or Rust dependency, so it works identically on
+desktop, Android, and a plain website. `serializeSongFile`/`parseSongFile`
+(the JSON shape/validation layer) sit beside them in the same file, plain sync
+functions.
 
-The key itself is set via `src-tauri/.env` (gitignored — see
-[build.rs](src-tauri/build.rs)) as `SN_XOR_KEY`, baked into the compiled
-binary at build time via `option_env!("SN_XOR_KEY")` with a fallback default
-if `.env` is missing. Changing it only requires updating `.env` and
-rebuilding — no code change.
+An earlier version of this format XORed the deflated bytes with a key
+(`SN_XOR_KEY`) baked into the compiled Rust binary at build time via
+`src-tauri/.env`/`build.rs`. That step was removed: the key shipped in every
+compiled binary (extractable with `strings`), so it added no real protection
+over the magic-header + DEFLATE obfuscation alone, while costing a Rust
+dependency that a future web build couldn't share. `.sn` files saved by that
+earlier XOR'd format no longer decode — a deliberate breaking change made
+when nothing depended on reading old files; see `src/lib/CLAUDE.md` if that
+constraint ever needs revisiting.
 
-`decode_song_bytes` falls back through three formats, detected by magic bytes
+`decodeSongFile` falls back through three formats, detected by magic bytes
 rather than file extension, so any file opens regardless of its name:
-1. Current format (`SN1\0` magic).
+1. Current format (`SN1\0` magic, raw DEFLATE).
 2. An earlier plain-gzip `.sn` (shipped briefly before the custom format).
 3. Legacy plain-text `.json` (pre-`.sn`).
 
-Round-trip, magic-byte, and fallback coverage is in Rust (`cargo test`, see
-the `sn_format_tests` module in `lib.rs`) rather than the frontend Vitest
-suite, since the logic itself now lives in Rust.
+Round-trip, magic-byte, and fallback coverage is in `song-file.test.ts`
+(Vitest) — there's no Rust half of this format left to test.
 
 ## State management
 
@@ -271,7 +275,8 @@ fetch with no local fallback that surfaces loading/error state instead).
   `ApiErrorKind` union (`not-configured` | `network` | `timeout` | `http` |
   `malformed`). All of it is unit-tested in `api.test.ts`.
 - **`src/lib/api-client.ts`** is the transport: `apiRequest<T>(path, options)`.
-  Like `song-file.ts`'s `invoke` wrappers it is deliberately untested —
+  It is deliberately untested, same reasoning as `song-file.ts`'s old Rust
+  `invoke` wrappers before the `.sn` codec moved to plain TypeScript —
   everything decidable without a network was pushed into `api.ts`.
 - **Plain `fetch`, not `@tauri-apps/plugin-http`.** The app ships as a desktop
   webview, an Android webview *and* a plain website; `fetch` is the one code
@@ -279,11 +284,11 @@ fetch with no local fallback that surfaces loading/error state instead).
   is that both the backend's CORS policy and the CSP `connect-src` have to allow
   the app's origin.
 - **The base URL is `VITE_API_BASE_URL`**, read once at module load. It follows
-  the same build-time-config idea as `SN_XOR_KEY`/`APP_MODE` but through a
-  *different* mechanism: it lives in the **repo-root** `.env` (see
-  `.env.example`) and Vite bakes it into the JS bundle, whereas `SN_XOR_KEY` and
-  `APP_MODE` live in `src-tauri/.env` and `build.rs` bakes them into the Rust
-  binary. It is visible in the shipped bundle, so it must never hold a secret.
+  the same build-time-config idea as `APP_MODE` but through a *different*
+  mechanism: it lives in the **repo-root** `.env` (see `.env.example`) and
+  Vite bakes it into the JS bundle, whereas `APP_MODE` lives in
+  `src-tauri/.env` and `build.rs` bakes it into the Rust binary. It is visible
+  in the shipped bundle, so it must never hold a secret.
   Unset ⇒ every request fails as `ApiError("not-configured")` rather than
   hitting a path relative to the webview's own origin.
 - **The backend's CORS allows every origin this app runs from.** The app's
@@ -336,28 +341,31 @@ fetch with no local fallback that surfaces loading/error state instead).
   re-validates its argument in Rust (it is callable by any frontend code).
 - **Signing secrets** (`keystore.properties`, `*.jks`) are gitignored at the
   repo root and in `gen/android/`.
-- **`.sn` obfuscation is not encryption.** The XOR key (`SN_XOR_KEY`, set via
-  `src-tauri/.env`, gitignored) is baked into the compiled binary at build
-  time and ships with every install — a motivated reverse-engineer can
-  extract it from the binary. The threat model is casual inspection (a text
-  editor, "open with archive manager") and preventing generic tools from
-  auto-recognizing the file, not defending against a determined attacker. If
-  genuine secrecy is ever needed, that requires user-supplied password-based
-  encryption instead (a deliberate, discussed-and-deferred tradeoff — real
-  encryption means a forgotten password permanently loses the file, which
-  doesn't fit a casual song-notation format).
+- **`.sn` obfuscation is not encryption.** There is no key at all — the
+  custom magic header plus raw DEFLATE already defeats generic-tool
+  auto-recognition and keeps the bytes unreadable in a text editor, which was
+  the entire threat model. (An earlier version XORed the deflated bytes with
+  a key baked into the compiled binary; it was removed because the key
+  shipped with every install and so added no real protection a determined
+  reverse-engineer couldn't strip in seconds, while adding a Rust dependency
+  the codec no longer needs.) If genuine secrecy is ever needed, that
+  requires user-supplied password-based encryption instead (a deliberate,
+  discussed-and-deferred tradeoff — real encryption means a forgotten
+  password permanently loses the file, which doesn't fit a casual
+  song-notation format).
 
 ## Testing & tooling
 
-- `npm test` — Vitest over `src/lib` (music rendering, file parsing). The
-  `buildPreviewText` golden test locks the exact preview format; extend it
-  when the format intentionally changes.
+- `npm test` — Vitest over `src/lib` (music rendering, file parsing, and the
+  `.sn` codec's encode/decode round-trip + legacy-format fallbacks, in
+  `song-file.test.ts`). The `buildPreviewText` golden test locks the exact
+  preview format; extend it when the format intentionally changes.
 - `npm run lint` — ESLint flat config (ts-eslint + react-hooks).
 - `npm run typecheck` / `npm run build` — strict TS.
-- Rust: `cargo check` / `cargo clippy` in `src-tauri/`; `cargo test` covers
-  the `.sn` encode/decode round-trip and legacy-format fallbacks
-  (`sn_format_tests` module in `lib.rs`) — this logic isn't reachable from the
-  frontend Vitest suite since it now lives entirely in Rust.
+- Rust: `cargo check` / `cargo clippy` in `src-tauri/`. No Rust unit tests
+  remain — `read_song_file`/`write_song_file`/`add_recent_file` are thin
+  enough not to warrant them, and the `.sn` codec they used to cover moved to
+  TypeScript.
 
 ## Conventions & future work
 

@@ -7,31 +7,40 @@ on-disk `.sn` encoding.
 
 ## On-disk container (`.sn`)
 
-`.sn` bytes are produced by `encode_song_bytes` and reversed by
-`decode_song_bytes` (Rust, [src-tauri/src/lib.rs](../src-tauri/src/lib.rs)):
+`.sn` bytes are produced by `encodeSongFile` and reversed by `decodeSongFile`
+(plain TypeScript, [src/lib/song-file.ts](../src/lib/song-file.ts) — no Rust,
+no Tauri dependency, so this works identically on desktop, Android, and a
+plain website):
 
 ```
-JSON string --DEFLATE--> compressed --XOR(key)--> scrambled --prefix "SN1\0"--> .sn bytes
+JSON string --DEFLATE--> compressed --prefix "SN1\0"--> .sn bytes
 ```
 
 - **Magic header**: 4 bytes, `53 4e 31 00` ("SN1\0") — deliberately not
   gzip's `1f 8b` or zip's `PK`, so generic archive tools don't recognize or
   auto-extract it.
-- **Compression**: raw DEFLATE (no gzip/zlib wrapper), via the `flate2` crate.
-- **Obfuscation**: the deflated bytes are XORed with a key baked into the
-  compiled binary at build time (`SN_XOR_KEY` in `src-tauri/.env`, falling
-  back to a default string if absent). This is obfuscation against casual
-  inspection (opening in Notepad or an archive manager), **not encryption**
-  — the key ships in the binary, so it doesn't resist a determined attacker.
+- **Compression**: raw DEFLATE (no gzip/zlib wrapper), via the Web Streams
+  `CompressionStream`/`DecompressionStream` APIs (`"deflate-raw"` format).
+- **No encryption, no key.** DEFLATE output is already unreadable in a text
+  editor, and the custom magic header already defeats generic archive-tool
+  auto-detection — the same casual-inspection protection an XOR step would
+  add, without the complexity of managing a key. This is deliberately *not*
+  a defense against a determined attacker. (An earlier version of this
+  format XORed the deflated bytes with a key baked into the compiled Rust
+  binary; that key shipped in every binary and added no real protection, so
+  it was removed — `.sn` files saved by that earlier build no longer
+  decode.)
 - **Size limit**: rejected above 1,000,000 bytes (`MAX_SN_FILE_BYTES` /
-  `MAX_SONG_FILE_BYTES`, kept in sync between Rust and TypeScript).
+  `MAX_SONG_FILE_BYTES`, kept in sync between Rust and TypeScript — the Rust
+  constant now only bounds `read_song_file`/`write_song_file`'s raw byte
+  transfer, since the codec itself moved to TypeScript).
 
-`decode_song_bytes` detects format by magic bytes, not file extension, so it
+`decodeSongFile` detects format by magic bytes, not file extension, so it
 also transparently reads:
 - the earlier plain-gzip `.sn` format (`1f 8b` header), and
 - legacy plain-text `.json` files (no recognized header — read as raw UTF-8).
 
-This means any of the three formats round-trips correctly regardless of the
+This means any of these formats round-trips correctly regardless of the
 file's actual name/extension.
 
 ## JSON shape (`SongFile`)

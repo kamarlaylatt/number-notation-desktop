@@ -1,16 +1,18 @@
 # CLAUDE.md — src/lib
 
-Pure domain logic. No React, no Tauri imports (`song-file.ts` is the one
-exception — see below). **This is the only directory with automated tests**
-(`music.test.ts`, `song-file.test.ts`, `pdf-export.test.ts`, `history.test.ts`,
-`api.test.ts`, run by `npm test`); anything here should stay unit-testable in a
-plain Node environment.
+Pure domain logic. No React, no Tauri imports. **This is the only directory
+with automated tests** (`music.test.ts`, `song-file.test.ts`, `pdf-export.test.ts`,
+`history.test.ts`, `api.test.ts`, run by `npm test`); anything here should stay
+unit-testable in a plain Node environment.
 
-Two files here are transport wrappers rather than pure logic — `song-file.ts`
-(Tauri `invoke`) and `api-client.ts` (`fetch`). The pattern in both cases is the
-same: push everything decidable *without* the transport into a pure, tested
-neighbour, and leave the wrapper itself untested. Follow it rather than adding
-mocking infrastructure — there is none, deliberately.
+One file here is a transport wrapper rather than pure logic — `api-client.ts`
+(`fetch`). The pattern: push everything decidable *without* the transport into a
+pure, tested neighbour (`api.ts`), and leave the wrapper itself untested. Follow
+it rather than adding mocking infrastructure — there is none, deliberately.
+`song-file.ts` used to fall in this bucket too (its `.sn` codec called into Rust
+via `invoke`), but the codec is now plain JS (Web Streams
+`CompressionStream`/`DecompressionStream`, no native dependency), so the whole
+file — `encodeSongFile`/`decodeSongFile` included — is pure and tested.
 
 > **When adding new modules or invariants here, update this file** — it's the
 > reference for understanding what each file does and how they coordinate.
@@ -20,8 +22,9 @@ mocking infrastructure — there is none, deliberately.
 - `music.ts` — the data model (`Chord`, `Bar`, `Section`, `MusicStructure`),
   key/degree math, and `renderArrangement()`.
 - `song-file.ts` — the on-disk JSON shape (`SongFile`), its
-  parser/normalizer/serializer, and thin async wrappers around the Rust `.sn`
-  codec.
+  parser/normalizer/serializer, and the `.sn` binary container codec (custom
+  magic header + raw DEFLATE via the Web Streams `CompressionStream`/
+  `DecompressionStream` APIs — no native/Tauri dependency).
 - `pdf-export.ts` — jsPDF layout built on top of `renderArrangement()`. The
   "chords"/"cl" modes draw bars as colored per-token `doc.text()` calls (amber
   for a chord, gray for a rest, mirroring `ChordTokens` on screen) plus
@@ -96,6 +99,12 @@ mocking infrastructure — there is none, deliberately.
   `fetch` and not `@tauri-apps/plugin-http`. `body` accepts a `FormData`
   (sent as-is, no JSON encoding, no `Content-Type` override — the donation
   endpoint's screenshot upload needs this) alongside the default JSON case.
+- `legacy-sn-migration.ts` — dev-only: `decodeLegacyXorSongFile(bytes)`, which
+  recovers a `.sn` file saved by the pre-migration XOR'd format (tries every
+  key a real build could have had baked in, see its own doc comment) so
+  `use-song-file-io.ts`'s `migrateLegacySongs` can re-save it in the current
+  key-less format. Not part of the regular decode path — `decodeSongFile`
+  itself never reads this old format (see root `CLAUDE.md`).
 - `recent-files.ts` — `recentFileDisplayName(path)`, a one-function best-effort
   basename extractor for the Recent Songs page, mirroring the same
   last-path-segment logic `build_menu` uses in `src-tauri/src/lib.rs` for the
@@ -252,16 +261,32 @@ it directly on rehydration — the persisted localStorage draft bypasses
 `parseSongFile` entirely but needs the same defensive coercion (e.g. backfilling
 `lyrics: []` and bar ids for a draft persisted before those fields existed).
 
-## The Rust boundary in `song-file.ts`
+## The `.sn` codec: plain JS, async, no key
 
-`encodeSongFile`/`decodeSongFile` are **async** — they `invoke()` the Rust
-`encode_song_bytes`/`decode_song_bytes` commands that do the actual
-compress+XOR/decompress+un-XOR — while `serializeSongFile`/`parseSongFile`
-beside them are plain synchronous JSON work. Don't assume the four functions in
-this file share a sync/async shape. Rust owns the codec so the XOR key never
-ships in the frontend bundle; round-trip and legacy-format-fallback coverage for
-that logic lives in `cargo test` (`sn_format_tests` in `src-tauri/src/lib.rs`),
-not in `song-file.test.ts`.
+`encodeSongFile`/`decodeSongFile` are **async** — not because of Tauri (there's
+no native call left in this file at all), but because the Web Streams
+`CompressionStream`/`DecompressionStream` APIs they pipe bytes through are
+inherently async. `serializeSongFile`/`parseSongFile` beside them are plain
+synchronous JSON work. Don't assume the four functions in this file share a
+sync/async shape.
+
+There is no obfuscation key. An earlier version XORed the deflated bytes with a
+build-time key baked into the Rust binary; that added no real protection (the
+key shipped in every compiled binary, extractable with `strings`) so it was
+dropped along with the Rust half of the codec — the container is now just
+`"SN1\0"` magic + raw DEFLATE, which is enough to defeat a generic archive tool
+and keep the bytes unreadable in a text editor (obfuscation against casual
+inspection, never intended as real security). One consequence: `decodeSongFile`
+does **not** read `.sn` files saved by the pre-migration XOR'd format — that's a
+deliberate breaking change, not a bug, made when nothing depended on reading old
+files. `decodeSongFile` still transparently reads the earlier plain-gzip `.sn`
+format and legacy plain-text `.json`, unaffected by any of this.
+
+Round-trip, magic-byte, and legacy-format-fallback coverage all live in
+`song-file.test.ts` now (previously `cargo test`'s `sn_format_tests`, which no
+longer exists since there's no Rust codec left to test).
 
 `MAX_SONG_FILE_BYTES` here must stay equal to `MAX_SN_FILE_BYTES` in
-`src-tauri/src/lib.rs` — nothing enforces this automatically.
+`src-tauri/src/lib.rs` — nothing enforces this automatically. The Rust constant
+now only bounds `read_song_file`/`write_song_file`'s raw byte transfer, not any
+codec logic.

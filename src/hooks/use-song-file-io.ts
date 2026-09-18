@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { buildPreviewText, type PreviewMode } from "@/lib/music";
 import { buildSongPdf } from "@/lib/pdf-export";
 import { isAndroid, isTauri } from "@/lib/platform";
+import { decodeLegacyXorSongFile } from "@/lib/legacy-sn-migration";
+import { recentFileDisplayName } from "@/lib/recent-files";
 import {
   decodeSongFile,
   encodeSongFile,
@@ -207,6 +209,66 @@ export function useSongFileIo() {
     }
   }
 
+  /** Dev-only: batch-recovers `.sn` files saved by the pre-migration
+   *  XOR'd format (see `legacy-sn-migration.ts`), re-saving each in the
+   *  current key-less format so `decodeSongFile` can read it going forward.
+   *  Lets the picker select multiple files so a whole song library can be
+   *  migrated in one pass — the intended use is on Android, where this is
+   *  the only way to reach files the desktop migration can't touch. Each
+   *  file is decoded, re-encoded, and written straight back to its own
+   *  path (no separate destination to pick) — this overwrites the
+   *  original bytes, which is the point, but is worth knowing if you
+   *  haven't backed the files up elsewhere first. */
+  async function migrateLegacySongs() {
+    const extensions = isAndroid() ? ["json", "application/octet-stream"] : ["sn", "json"];
+    const selected = await open({ multiple: true, filters: [{ name: "Song", extensions }] });
+    if (!selected) return; // user cancelled
+    const paths = Array.isArray(selected) ? selected : [selected];
+
+    let migrated = 0;
+    let skipped = 0;
+    const failed: string[] = [];
+
+    for (const path of paths) {
+      try {
+        const bytes = await readSongBytes(path);
+        const legacy = await decodeLegacyXorSongFile(bytes);
+        if (!legacy) {
+          // Not the old XOR'd format — already readable as-is (current
+          // format, or one of decodeSongFile's other legacy fallbacks).
+          // Confirm it's genuinely readable rather than silently skipping
+          // a file nothing can open.
+          await decodeSongFile(bytes);
+          skipped++;
+          continue;
+        }
+        const newBytes = await encodeSongFile(
+          legacy.title,
+          legacy.tempo,
+          legacy.style,
+          legacy.structure
+        );
+        if (isAndroid()) {
+          await writeFile(path, newBytes);
+        } else {
+          await invoke("write_song_file", { path, bytes: Array.from(newBytes) });
+        }
+        migrated++;
+      } catch {
+        failed.push(path);
+      }
+    }
+
+    if (migrated) toast.success(`Migrated ${migrated} song${migrated === 1 ? "" : "s"}`);
+    if (skipped) toast.info(`${skipped} file${skipped === 1 ? "" : "s"} already up to date`);
+    if (failed.length) {
+      toast.error(`Could not migrate: ${failed.map(recentFileDisplayName).join(", ")}`);
+    }
+    if (!migrated && !skipped && !failed.length) {
+      toast.info("No files selected");
+    }
+  }
+
   async function copyPreviewText(mode: PreviewMode) {
     const text = buildPreviewText(structure, mode, notationStyle);
     if (!text) {
@@ -289,6 +351,7 @@ export function useSongFileIo() {
     saveSongAs,
     savePdf,
     exportJson,
+    migrateLegacySongs,
     copyPreviewText,
     loadSongFromPath,
     getRecentFiles,

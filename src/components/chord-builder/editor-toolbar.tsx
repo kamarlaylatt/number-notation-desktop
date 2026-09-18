@@ -11,6 +11,7 @@ import {
   InfoIcon,
   MessageSquareIcon,
   Redo2Icon,
+  RefreshCwIcon,
   SaveIcon,
   Undo2Icon,
 } from "lucide-react";
@@ -92,6 +93,7 @@ interface Props {
   onOpenRecentSongs: () => void;
   onExportPdf: () => void;
   onExportJson: () => void;
+  onMigrateLegacySongs: () => void;
   onCopyText: () => void;
   onUndo: () => void;
   onRedo: () => void;
@@ -154,6 +156,7 @@ export default function EditorToolbar({
   onOpenRecentSongs,
   onExportPdf,
   onExportJson,
+  onMigrateLegacySongs,
   onCopyText,
   onUndo,
   onRedo,
@@ -260,6 +263,12 @@ export default function EditorToolbar({
                   <DropdownMenuItem onClick={onExportJson}>
                     <FileJsonIcon className="size-3.5" />
                     Export JSON
+                  </DropdownMenuItem>
+                )}
+                {isDevMode && (
+                  <DropdownMenuItem onClick={onMigrateLegacySongs}>
+                    <RefreshCwIcon className="size-3.5" />
+                    Migrate Legacy Songs…
                   </DropdownMenuItem>
                 )}
                 {isTauri() && (

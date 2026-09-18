@@ -8,6 +8,7 @@ export interface MenuEventHandlers {
   onOpen: () => void;
   onExportPdf: () => void;
   onExportJson: () => void;
+  onMigrateLegacySongs: () => void;
   onOpenRecent: (path: string) => void;
   onOpenRecentSongs: () => void;
   onUndo: () => void;
@@ -34,6 +35,7 @@ export function useMenuEvents(handlers: MenuEventHandlers) {
       listen("menu-open", () => handlersRef.current.onOpen()),
       listen("menu-export-pdf", () => handlersRef.current.onExportPdf()),
       listen("menu-export-json", () => handlersRef.current.onExportJson()),
+      listen("menu-migrate-legacy-songs", () => handlersRef.current.onMigrateLegacySongs()),
       listen<string>("menu-open-recent", (event) =>
         handlersRef.current.onOpenRecent(event.payload)
       ),

@@ -436,20 +436,25 @@ state, and `EditorPage`'s own guard resolves the load from there — see
 isn't invoked from the Recent Songs screen itself.
 
 Both `onSave` entry points (`editor-toolbar.tsx`) are wrapped in `isTauri()`
-(`lib/platform.ts`) and hidden entirely in a plain browser — `.sn` save is
-Rust-only (see root `CLAUDE.md`), so there's nothing for the button to do there.
-`Export PDF` has a browser-safe fallback instead (see `hooks/CLAUDE.md`), so it
-stays visible everywhere. `Open song` is still shown in both places even though
-it also requires Tauri — untouched pending a browser-side open flow.
+(`lib/platform.ts`) and hidden entirely in a plain browser — not because `.sn`
+encode/decode needs Tauri (it doesn't any more, see root `CLAUDE.md`), but
+because `saveSong`/`saveSongAs` drive the native `save()` file-picker dialog,
+which has no browser equivalent wired up yet. `Export PDF` has a browser-safe
+fallback instead (see `hooks/CLAUDE.md`), so it stays visible everywhere.
+`Open song` is still shown in both places even though it also requires Tauri
+(same dialog dependency) — untouched pending a browser-side open flow.
 
-`Export JSON` is the one exception to strict parity: it's wired the same way as
-the other actions (native `export-json` menu item on desktop, `onExportJson`
-dropdown item here, both feeding `fileIo.exportJson`), but the dropdown item is
-additionally gated on `isDevMode` (`EditorToolbar`'s `isDevMode` prop, from
-`fileIo.isDevMode`) — a build-time `APP_MODE=development` flag, not a platform
-check (see root `CLAUDE.md`). So unlike every other row here, this one is
-intentionally invisible in ordinary desktop/Android builds, not just in a plain
-browser.
+`Export JSON` and `Migrate Legacy Songs…` are the two exceptions to strict
+parity: both are wired the same way as the other actions (a native menu item
+on desktop, a dropdown item here), but additionally gated on `isDevMode`
+(`EditorToolbar`'s `isDevMode` prop, from `fileIo.isDevMode`) — a build-time
+`APP_MODE=development` flag, not a platform check (see root `CLAUDE.md`). So
+unlike every other row here, these two are intentionally invisible in
+ordinary desktop/Android builds, not just in a plain browser. `Migrate Legacy
+Songs…` opens a multi-file picker and re-saves each selected `.sn` file that
+was still in the pre-migration XOR'd format, in place — see
+`hooks/CLAUDE.md`'s `use-song-file-io.ts` entry and
+`src/lib/legacy-sn-migration.ts`.
 
 Guarded vs unguarded matters: `New`, `Open`, and open-recent go through
 `guard.withGuard(...)`; plain `Save`/`Save As` do not. Wire new destructive
