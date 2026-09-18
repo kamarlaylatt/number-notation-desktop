@@ -250,6 +250,8 @@ shape** (`lib/song-file.ts`), or edits to it will never mark the draft dirty and
 
 ## Smart save has a fallback path, not just a happy path
 
+This section describes `saveSong()`'s Tauri branch only — in a browser it
+returns via `downloadSongFile()` before any of this runs (see above).
 `saveSong()` in `use-song-file-io.ts` tries a silent write to `currentFilePath`
 first; if that throws, it clears `currentFilePath` and falls through to a
 `save()` file-picker dialog instead of surfacing the error. This exists because
@@ -280,7 +282,7 @@ and `application/octet-stream` used instead). `decodeSongFile` still works
 regardless of what the user picks, since format detection is by magic bytes,
 not extension.
 
-## Browser fallback for PDF/JSON export, and now Open
+## Browser fallback for PDF/JSON export, and now Open and Save
 
 `isTauri()` (`lib/platform.ts`, checks `window.__TAURI_INTERNALS__`) tells
 `savePdf()`/`exportJson()` whether they can use the native `save()` dialog +
@@ -296,29 +298,36 @@ Tauri path uses — no size check needed here since `decodeSongFile`/
 a real path) and still calls `rememberRecent()`, whose `invoke("add_recent_file",
 …)` silently no-ops without a Tauri backend — harmless, since nothing in a
 browser session reads that list back (see `use-recent-songs.ts` below).
-`saveSong`/`saveSongAs` are the two still Tauri-only: they drive the native
-`save()` dialog with no browser equivalent, which is also why
-`editor-toolbar.tsx` keeps both Save entry points, and now `Recent Songs`
-too, behind `isTauri()`; `Open song` is the one shown unconditionally. None
-of this is about the `.sn` codec itself, which is plain JS with no Tauri
-dependency (see root `CLAUDE.md`). If you add another browser-safe file
+
+`saveSong`/`saveSongAs` now share one browser fallback, `downloadSongFile()`:
+rather than trying to distinguish "save" from "save as" without a real
+writable path (no File System Access API in use here — same
+no-extra-permissions posture as the rest of the app), both just trigger a
+fresh `.sn` download every time in a browser. It still updates
+`currentFilePath` (to `${baseName}.sn`, a label, not a path) and
+`savedSnapshot`, so `isDirty` and the unsaved-changes guard treat a download
+as a real save exactly like `writeSongTo` does on the Tauri path — this is
+what makes the unsaved-changes guard's "Save" choice
+(`use-unsaved-changes-guard.ts` → `fileIo.saveSong`) work correctly in a
+browser now too, not just avoid crashing. `editor-toolbar.tsx` no longer
+gates either Save entry point on `isTauri()`, matching `Open song`; `Recent
+Songs` is the one dropdown item still hidden in a browser (see below). None
+of this was ever about the `.sn` codec itself, which is plain JS with no
+Tauri dependency (see root `CLAUDE.md`) — only about wiring a browser-side
+equivalent for each native dialog. If you add another browser-safe file
 action, branch on `isTauri()` the same way rather than introducing a
 different detection method.
 
-**`Recent Songs` is hidden, not adapted, in a browser** — unlike `Open song`,
-there's no browser-equivalent "recent files" concept to fall back to: a
-browser `File` picked via `pickBrowserFile()` carries no reopenable path, so
-even a perfect port of `get_recent_files`/`add_recent_file` would have
-nothing real to list. `use-recent-songs.ts`'s mount effect still has no
-`try/catch` around `getRecentFiles()`, but that's moot now that
-`editor-toolbar.tsx` never renders the menu item that would navigate there in
-a browser — the gap would only resurface if `RecentSongsPage` became
-reachable some other way (e.g. a direct URL). The unsaved-changes guard's
-"Save" choice (`use-unsaved-changes-guard.ts` → `fileIo.saveSong`) has a
-similar remaining gap — it still assumes Tauri unconditionally — but is
-caught by `saveSong`'s own top-level `try/catch` and surfaces as a
-`toast.error` rather than a crash, so it's lower priority than the two above
-were.
+**`Recent Songs` is hidden, not adapted, in a browser** — unlike `Open song`
+and `Save`, there's no browser-equivalent "recent files" concept to fall
+back to: a browser `File` picked via `pickBrowserFile()`, or downloaded via
+`downloadSongFile()`, carries no reopenable path, so even a perfect port of
+`get_recent_files`/`add_recent_file` would have nothing real to list.
+`use-recent-songs.ts`'s mount effect still has no `try/catch` around
+`getRecentFiles()`, but that's moot as long as `editor-toolbar.tsx` never
+renders the menu item that would navigate there in a browser — the gap would
+only resurface if `RecentSongsPage` became reachable some other way (e.g. a
+direct URL).
 
 ## Developer-only actions are gated by `isDevMode`, fetched async
 

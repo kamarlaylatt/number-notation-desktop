@@ -421,12 +421,12 @@ frontend keydown listener needed. Desktop-only, like the rest of the native
 menu; Android reaches Save through the toolbar button alone.
 
 `Recent Songs` is wrapped in `isTauri()` and hidden entirely in a plain
-browser, same as both `Save` entry points below — unlike `Open song`, it has
-no browser-safe equivalent to fall back to: `use-recent-songs.ts`'s
-`getRecentFiles()` is backed by the `get_recent_files` Rust command, and a
-per-session file the browser fallback just read (see `hooks/CLAUDE.md`) isn't
-a real path a future session could reopen the way desktop/Android recents
-are. It's the one item with no per-file quick-open counterpart in the
+browser — unlike `Open song` and `Save` below, it has no browser-safe
+equivalent to fall back to: `use-recent-songs.ts`'s `getRecentFiles()` is
+backed by the `get_recent_files` Rust command, and a per-session file the
+browser fallback just read (see `hooks/CLAUDE.md`) isn't a real path a future
+session could reopen the way desktop/Android recents are. It's the one item
+with no per-file quick-open counterpart in the
 dropdown — it navigates to `RecentSongsPage` (`src/pages/recent-songs-page.tsx`)
 rather than opening a path directly, mirroring the desktop File menu's separate
 `"recent-songs"` item (distinct from the existing `Recents` submenu, which still
@@ -442,16 +442,16 @@ state, and `EditorPage`'s own guard resolves the load from there — see
 `src/pages/CLAUDE.md`'s "Guard coordination across pages" for why the guard
 isn't invoked from the Recent Songs screen itself.
 
-Both `onSave` entry points (`editor-toolbar.tsx`) are wrapped in `isTauri()`
-(`lib/platform.ts`) and hidden entirely in a plain browser — not because `.sn`
-encode/decode needs Tauri (it doesn't any more, see root `CLAUDE.md`), but
-because `saveSong`/`saveSongAs` drive the native `save()` file-picker dialog,
-which has no browser equivalent wired up yet. `Export PDF` has a browser-safe
-fallback instead (see `hooks/CLAUDE.md`), so it stays visible everywhere.
-`Open song` is shown unconditionally too, and now actually works in a
-browser: `useSongFileIo`'s `openFile()` falls back to a hidden
-`<input type="file">` there instead of the dialog plugin — see
-`hooks/CLAUDE.md`'s "Browser fallback for PDF/JSON export, and now Open".
+Both `onSave` entry points (`editor-toolbar.tsx`), and `Open song`, are shown
+unconditionally now — none of the three is gated on `isTauri()` any more.
+`saveSong`/`saveSongAs` fall back to a plain browser download of the `.sn`
+bytes (`downloadSongFile()`, same shape as `Export PDF`'s fallback) instead
+of the native `save()` dialog, and `openFile()` falls back to a hidden
+`<input type="file">` instead of the dialog plugin — see `hooks/CLAUDE.md`'s
+"Browser fallback for PDF/JSON export, and now Open (and Save)". None of
+this was ever blocked on the `.sn` codec itself, which has had no Tauri
+dependency since it moved to plain JS (see root `CLAUDE.md`) — only on
+wiring a browser-side equivalent for each dialog.
 
 `Export JSON` and `Migrate Legacy Songs…` are the two exceptions to strict
 parity: both are wired the same way as the other actions (a native menu item

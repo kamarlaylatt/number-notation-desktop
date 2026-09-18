@@ -133,9 +133,27 @@ export function useSongFileIo() {
     toast.success("Song saved");
   }
 
+  /** Browser fallback for both saveSong/saveSongAs: there's no writable path
+   *  to remember (no File System Access API in use here, matching the rest
+   *  of the app's plain-`fetch`/no-extra-permissions posture), so this always
+   *  triggers a fresh download rather than distinguishing "save" from "save
+   *  as" the way the native dialog flow does. Still updates `currentFilePath`/
+   *  `savedSnapshot` so `isDirty` and the unsaved-changes guard treat the
+   *  download as a real save, same as `writeSongTo` does for the Tauri path. */
+  async function downloadSongFile(): Promise<boolean> {
+    const snapshot = serializeSongFile(title, tempo, style, structure);
+    const bytes = await encodeSongFile(title, tempo, style, structure);
+    downloadBytes(bytes, `${baseName}.sn`, "application/octet-stream");
+    setCurrentFilePath(`${baseName}.sn`);
+    setSavedSnapshot(snapshot);
+    toast.success("Song downloaded");
+    return true;
+  }
+
   /** Smart save: writes silently once a path is known. Returns whether it's
    *  now safe to proceed with a destructive action (false = cancelled/failed). */
   async function saveSong(): Promise<boolean> {
+    if (!isTauri()) return downloadSongFile();
     try {
       if (currentFilePath) {
         try {
@@ -163,6 +181,7 @@ export function useSongFileIo() {
   }
 
   async function saveSongAs(): Promise<boolean> {
+    if (!isTauri()) return downloadSongFile();
     try {
       const path = await save({
         defaultPath: `${baseName}.sn`,

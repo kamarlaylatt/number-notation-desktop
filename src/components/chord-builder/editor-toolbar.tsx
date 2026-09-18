@@ -221,15 +221,13 @@ export default function EditorToolbar({
             >
               <Redo2Icon className="size-3.5" />
             </button>
-            {isTauri() && (
-              <button
-                onClick={onSave}
-                title="Save"
-                className="rack-key text-sm p-1.5 shrink-0"
-              >
-                <SaveIcon className="size-3.5" />
-              </button>
-            )}
+            <button
+              onClick={onSave}
+              title="Save"
+              className="rack-key text-sm p-1.5 shrink-0"
+            >
+              <SaveIcon className="size-3.5" />
+            </button>
             <DropdownMenu>
               <DropdownMenuTrigger
                 title="Menu"
@@ -273,12 +271,10 @@ export default function EditorToolbar({
                     Migrate Legacy Songs…
                   </DropdownMenuItem>
                 )}
-                {isTauri() && (
-                  <DropdownMenuItem onClick={onSave}>
-                    <DownloadIcon className="size-3.5" />
-                    Save
-                  </DropdownMenuItem>
-                )}
+                <DropdownMenuItem onClick={onSave}>
+                  <DownloadIcon className="size-3.5" />
+                  Save
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={onFeedback}>
                   <MessageSquareIcon className="size-3.5" />
