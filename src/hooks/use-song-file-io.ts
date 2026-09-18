@@ -292,7 +292,11 @@ export function useSongFileIo() {
       return;
     }
     try {
-      await writeText(text);
+      if (isTauri()) {
+        await writeText(text);
+      } else {
+        await navigator.clipboard.writeText(text);
+      }
       toast.success("Preview copied");
     } catch (err) {
       toast.error(`Could not copy: ${String(err)}`);

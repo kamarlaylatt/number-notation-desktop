@@ -102,11 +102,15 @@ comment) — that selection logic isn't part of the hook itself.
   error on failure. Same `isTauri()` split as `use-open-external.ts` right
   above — `@tauri-apps/plugin-clipboard-manager`'s `writeText` when
   `isTauri()`, else `navigator.clipboard.writeText` — and carved out as its
-  own hook for the same "one hook per job" reason: `use-song-file-io.ts`
-  already calls the same plugin's `writeText` for the "Copy Text" preview
-  export, but that hook is song-draft-focused, so unrelated UI (currently
-  `AboutPage`'s per-contact-method copy buttons) gets its own hook instead
-  of pulling in that one's file-I/O surface.
+  own hook for the same "one hook per job" reason: `use-song-file-io.ts`'s
+  `copyPreviewText` (the "Copy text" preview export) calls the same plugin's
+  `writeText` behind the identical split, but that hook is song-draft-focused,
+  so unrelated UI (currently `AboutPage`'s per-contact-method copy buttons)
+  gets its own hook instead of pulling in that one's file-I/O surface. Keep
+  the two splits in sync if either changes — `copyPreviewText` used to call
+  `writeText` unconditionally (no browser fallback, so "Copy text" silently
+  failed with a raw Tauri error outside the webview) before it was brought in
+  line with this hook.
 - `use-menu-events.ts` — subscribes to the eleven `menu-*` events emitted from
   Rust, once, for the lifetime of the app.
 - `use-unsaved-changes-guard.ts` / `use-export-format-prompt.ts` — promise-based
