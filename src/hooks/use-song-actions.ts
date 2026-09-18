@@ -79,7 +79,10 @@ export function useSongActions() {
   function addSection() {
     const id = nextSectionId;
     setNextSectionId(nextSectionId + 1);
-    updateData({ sections: [...sections, emptySection(id, defaultTimeSig)] });
+    updateData({
+      sections: [...sections, emptySection(id, defaultTimeSig)],
+      arrangement: [...arrangement, id],
+    });
   }
 
   function removeSection(id: number) {
@@ -98,7 +101,7 @@ export function useSongActions() {
     const index = sections.findIndex((s) => s.id === id);
     const next = [...sections];
     next.splice(index + 1, 0, copy);
-    updateData({ sections: next });
+    updateData({ sections: next, arrangement: [...arrangement, newId] });
   }
 
   function renameSection(id: number, name: string) {
