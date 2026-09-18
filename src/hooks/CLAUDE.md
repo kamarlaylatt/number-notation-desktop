@@ -58,7 +58,7 @@ app session vs. graceful-degradation fallback to placeholder content).
 picking a default selection once the list arrives (see that page's doc
 comment) — that selection logic isn't part of the hook itself.
 
-## Eighteen hooks — don't blur their jobs
+## Nineteen hooks — don't blur their jobs
 
 - `use-song-actions.ts` — structure CRUD (sections/bars/beats/key/arrangement/lyrics).
   Pure store glue, zero Tauri. Contains **no** undo/redo code: every mutation here
@@ -92,6 +92,17 @@ comment) — that selection logic isn't part of the hook itself.
   this hook existed — see `src/pages/CLAUDE.md`). Any future external link
   (a changelog URL, a store listing, etc.) should route through this hook
   rather than a bare `<a href>`, in Tauri or not.
+- `use-copy-to-clipboard.ts` — `useCopyToClipboard()` returns one async
+  function, `copyToClipboard(text, label?)`, that writes `text` to the
+  system clipboard and toasts `label` (default `"Copied"`) on success or the
+  error on failure. Same `isTauri()` split as `use-open-external.ts` right
+  above — `@tauri-apps/plugin-clipboard-manager`'s `writeText` when
+  `isTauri()`, else `navigator.clipboard.writeText` — and carved out as its
+  own hook for the same "one hook per job" reason: `use-song-file-io.ts`
+  already calls the same plugin's `writeText` for the "Copy Text" preview
+  export, but that hook is song-draft-focused, so unrelated UI (currently
+  `AboutPage`'s per-contact-method copy buttons) gets its own hook instead
+  of pulling in that one's file-I/O surface.
 - `use-menu-events.ts` — subscribes to the eleven `menu-*` events emitted from
   Rust, once, for the lifetime of the app.
 - `use-unsaved-changes-guard.ts` / `use-export-format-prompt.ts` — promise-based

@@ -109,7 +109,15 @@ webview is allowed to render), which is exactly what happened here before
 this hook existed — clicking any of the three contact links dead-ended on a
 blank screen. `mailto:`/`tel:` links need the same treatment, not just
 `https://` ones, since the webview intercepts navigation by scheme, not just
-by "is this a website."
+by "is this a website." Each row also carries its own copy button (a
+`Button` with `variant="ghost" size="icon-sm"`, matching the header's Close
+button) wired to `useCopyToClipboard()` (`src/hooks/use-copy-to-clipboard.ts`)
+— `ContactMethod` splits `label` (what's shown, e.g. "Facebook Page") from
+`copyValue` (what's actually copied, e.g. the URL) since for the Facebook
+row those two differ, while for email/phone rows they're the same string.
+The `<a>` and the copy `Button` are siblings inside one `rack-inset` row
+rather than the whole row being the link, so a copy click doesn't also
+trigger `openExternal`.
 
 `SupportPage` shows one donation QR code at a time, picked via a native
 `<select>` over `useDonationMethods()`'s list (`GET /api/donation-methods`,

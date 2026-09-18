@@ -1,10 +1,11 @@
-import { Link2Icon, MailIcon, PhoneIcon, XIcon } from "lucide-react";
+import { CopyIcon, Link2Icon, MailIcon, PhoneIcon, XIcon } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { AppMark } from "@/components/site-header";
 import { useContact } from "@/hooks/use-contact";
+import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { useOpenExternal } from "@/hooks/use-open-external";
 import type { ContactInfo } from "@/lib/api";
 import { APP_VERSION, EDITOR_SHELL } from "@/lib/constants";
@@ -13,6 +14,10 @@ import { cn } from "@/lib/utils";
 interface ContactMethod {
   label: string;
   href: string;
+  /** The raw value to put on the clipboard — the label minus any icon-only
+   *  framing (e.g. "Facebook Page" isn't itself copyable, so this carries
+   *  the URL separately). */
+  copyValue: string;
   icon: LucideIcon;
 }
 
@@ -22,9 +27,24 @@ interface ContactMethod {
  *  it's a missing image falling back to a generic icon; here it's placeholder
  *  text until `GET /api/contact` returns something better). */
 const PLACEHOLDER_CONTACT_METHODS: ContactMethod[] = [
-  { label: "Facebook Page", href: "https://facebook.com/", icon: Link2Icon },
-  { label: "info@example.com", href: "mailto:info@example.com", icon: MailIcon },
-  { label: "+95 9 xxx xxx xxx", href: "tel:+959xxxxxxxxx", icon: PhoneIcon },
+  {
+    label: "Facebook Page",
+    href: "https://facebook.com/",
+    copyValue: "https://facebook.com/",
+    icon: Link2Icon,
+  },
+  {
+    label: "info@example.com",
+    href: "mailto:info@example.com",
+    copyValue: "info@example.com",
+    icon: MailIcon,
+  },
+  {
+    label: "+95 9 xxx xxx xxx",
+    href: "tel:+959xxxxxxxxx",
+    copyValue: "+95 9 xxx xxx xxx",
+    icon: PhoneIcon,
+  },
 ];
 
 /** Turns a fetched `ContactInfo` into the same row shape the placeholder list
@@ -34,11 +54,22 @@ const PLACEHOLDER_CONTACT_METHODS: ContactMethod[] = [
  *  partially-configured response. */
 function contactMethodsFrom(contact: ContactInfo): ContactMethod[] {
   return [
-    contact.facebookPage && { label: "Facebook Page", href: contact.facebookPage, icon: Link2Icon },
-    contact.email && { label: contact.email, href: `mailto:${contact.email}`, icon: MailIcon },
+    contact.facebookPage && {
+      label: "Facebook Page",
+      href: contact.facebookPage,
+      copyValue: contact.facebookPage,
+      icon: Link2Icon,
+    },
+    contact.email && {
+      label: contact.email,
+      href: `mailto:${contact.email}`,
+      copyValue: contact.email,
+      icon: MailIcon,
+    },
     ...contact.phoneNumbers.map((number) => ({
       label: number,
       href: `tel:${number.replace(/[^\d+]/g, "")}`,
+      copyValue: number,
       icon: PhoneIcon,
     })),
   ].filter((method): method is ContactMethod => Boolean(method));
@@ -53,6 +84,7 @@ function contactMethodsFrom(contact: ContactInfo): ContactMethod[] {
 export function AboutPage() {
   const navigate = useNavigate();
   const openExternal = useOpenExternal();
+  const copyToClipboard = useCopyToClipboard();
   const contact = useContact();
   const onClose = () => navigate("/");
 
@@ -90,19 +122,32 @@ export function AboutPage() {
           <div className="rack-panel mt-4 flex flex-col gap-3 p-4">
             <div className="rack-label text-sm">Contact Us</div>
             <div className="flex flex-col gap-2">
-              {contactMethods.map(({ label, href, icon: Icon }) => (
-                <a
+              {contactMethods.map(({ label, href, copyValue, icon: Icon }) => (
+                <div
                   key={label}
-                  href={href}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    void openExternal(href);
-                  }}
-                  className="rack-inset flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:text-primary"
+                  className="rack-inset flex items-center gap-2 px-3 py-2 text-sm text-foreground"
                 >
-                  <Icon className="size-4 shrink-0 text-muted-foreground" />
-                  {label}
-                </a>
+                  <a
+                    href={href}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      void openExternal(href);
+                    }}
+                    className="flex min-w-0 flex-1 items-center gap-2 hover:text-primary"
+                  >
+                    <Icon className="size-4 shrink-0 text-muted-foreground" />
+                    <span className="truncate">{label}</span>
+                  </a>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="shrink-0"
+                    title={`Copy ${label}`}
+                    onClick={() => void copyToClipboard(copyValue, `${label} copied`)}
+                  >
+                    <CopyIcon className="size-3.5" />
+                  </Button>
+                </div>
               ))}
             </div>
           </div>
