@@ -276,19 +276,39 @@ and `application/octet-stream` used instead). `decodeSongFile` still works
 regardless of what the user picks, since format detection is by magic bytes,
 not extension.
 
-## Browser fallback for PDF/JSON export
+## Browser fallback for PDF/JSON export, and now Open
 
 `isTauri()` (`lib/platform.ts`, checks `window.__TAURI_INTERNALS__`) tells
 `savePdf()`/`exportJson()` whether they can use the native `save()` dialog +
 `writeFile()`, or must fall back to a plain browser download (`Blob` +
 `URL.createObjectURL` + a synthetic `<a download>` click, see `downloadBytes()`
-in this file). `saveSong`/`saveSongAs`/`openFile` still require Tauri today, but
-only because they drive the native `save()`/`open()` dialogs (`@tauri-apps/plugin-dialog`)
-and, for reads, `read_song_file`/`write_song_file` — **not** because of the `.sn`
-codec, which is plain JS with no Tauri dependency (see root `CLAUDE.md`) and
-would work fine in a browser given a file-picker/download equivalent for those
-three. If you add another browser-safe export, branch on `isTauri()` the same
-way rather than introducing a different detection method.
+in this file). `openFile()` follows the same split: in a browser it opens a
+hidden `<input type="file" accept=".sn,.json">` (`pickBrowserFile()`, same
+file) instead of the dialog plugin, reads the chosen `File` via
+`arrayBuffer()`, and hands the bytes to the same `applyLoadedSong()` the
+Tauri path uses — no size check needed here since `decodeSongFile`/
+`parseSongFile` already enforce `MAX_SONG_FILE_BYTES` (`lib/song-file.ts`).
+`applyLoadedSong` sets `currentFilePath` to the browser `File`'s `name` (not
+a real path) and still calls `rememberRecent()`, whose `invoke("add_recent_file",
+…)` silently no-ops without a Tauri backend — harmless, since nothing in a
+browser session reads that list back (see `use-recent-songs.ts` below).
+`saveSong`/`saveSongAs` are the two still Tauri-only: they drive the native
+`save()` dialog with no browser equivalent, which is also why
+`editor-toolbar.tsx` keeps both Save entry points behind `isTauri()` while
+`Open song` is shown unconditionally. None of this is about the `.sn` codec
+itself, which is plain JS with no Tauri dependency (see root `CLAUDE.md`). If
+you add another browser-safe file action, branch on `isTauri()` the same way
+rather than introducing a different detection method.
+
+**Known related gap:** `use-recent-songs.ts`'s mount effect and the unsaved-
+changes guard's "Save" choice (`use-unsaved-changes-guard.ts` → `fileIo.saveSong`)
+both still assume Tauri unconditionally — the former has no `try/catch` around
+`getRecentFiles()` (harmless today since nothing surfaces the rejection, but
+leaves the Recent Songs page permanently empty in a browser instead of
+showing an empty-state message), the latter is caught by `saveSong`'s own
+top-level `try/catch` and surfaces as a `toast.error` rather than a crash.
+Neither is fixed by the `openFile()` browser fallback above; flagged here so
+they aren't mistaken for part of it.
 
 ## Developer-only actions are gated by `isDevMode`, fetched async
 

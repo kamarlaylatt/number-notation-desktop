@@ -29,6 +29,22 @@ function downloadBytes(bytes: Uint8Array, filename: string, mimeType: string) {
   URL.revokeObjectURL(url);
 }
 
+/** Browser fallback for native open: prompts via a hidden file input and
+ *  resolves with the chosen file, or null if the user cancelled. `oncancel`
+ *  covers the no-selection case on current browsers; older ones that don't
+ *  fire it just leave this promise unresolved, same as a native dialog the
+ *  user never answers. */
+function pickBrowserFile(accept: string): Promise<File | null> {
+  return new Promise((resolve) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = accept;
+    input.onchange = () => resolve(input.files?.[0] ?? null);
+    input.oncancel = () => resolve(null);
+    input.click();
+  });
+}
+
 /**
  * Native save/open/export for the current draft. All Tauri file APIs live
  * here; paths come from the dialog plugin or the recents menu. Desktop reads
@@ -323,6 +339,18 @@ export function useSongFileIo() {
   }
 
   async function openFile() {
+    if (!isTauri()) {
+      const file = await pickBrowserFile(".sn,.json");
+      if (!file) return; // user cancelled
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        await applyLoadedSong(file.name, bytes);
+      } catch (err) {
+        toast.error(`Could not open song: ${String(err)}`);
+      }
+      return;
+    }
+
     // Android resolves each "extension" to a MIME type via MimeTypeMap and
     // drops any it can't map — "sn" isn't a registered extension, so it
     // silently disappears from the filter, leaving only .json selectable.

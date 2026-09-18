@@ -441,8 +441,10 @@ encode/decode needs Tauri (it doesn't any more, see root `CLAUDE.md`), but
 because `saveSong`/`saveSongAs` drive the native `save()` file-picker dialog,
 which has no browser equivalent wired up yet. `Export PDF` has a browser-safe
 fallback instead (see `hooks/CLAUDE.md`), so it stays visible everywhere.
-`Open song` is still shown in both places even though it also requires Tauri
-(same dialog dependency) — untouched pending a browser-side open flow.
+`Open song` is shown unconditionally too, and now actually works in a
+browser: `useSongFileIo`'s `openFile()` falls back to a hidden
+`<input type="file">` there instead of the dialog plugin — see
+`hooks/CLAUDE.md`'s "Browser fallback for PDF/JSON export, and now Open".
 
 `Export JSON` and `Migrate Legacy Songs…` are the two exceptions to strict
 parity: both are wired the same way as the other actions (a native menu item
