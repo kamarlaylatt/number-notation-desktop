@@ -246,10 +246,12 @@ export default function EditorToolbar({
                   <FolderOpenIcon className="size-3.5" />
                   Open song
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={onOpenRecentSongs}>
-                  <HistoryIcon className="size-3.5" />
-                  Recent Songs
-                </DropdownMenuItem>
+                {isTauri() && (
+                  <DropdownMenuItem onClick={onOpenRecentSongs}>
+                    <HistoryIcon className="size-3.5" />
+                    Recent Songs
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={onExportPdf}>
                   <FileTextIcon className="size-3.5" />

@@ -294,21 +294,27 @@ a real path) and still calls `rememberRecent()`, whose `invoke("add_recent_file"
 browser session reads that list back (see `use-recent-songs.ts` below).
 `saveSong`/`saveSongAs` are the two still Tauri-only: they drive the native
 `save()` dialog with no browser equivalent, which is also why
-`editor-toolbar.tsx` keeps both Save entry points behind `isTauri()` while
-`Open song` is shown unconditionally. None of this is about the `.sn` codec
-itself, which is plain JS with no Tauri dependency (see root `CLAUDE.md`). If
-you add another browser-safe file action, branch on `isTauri()` the same way
-rather than introducing a different detection method.
+`editor-toolbar.tsx` keeps both Save entry points, and now `Recent Songs`
+too, behind `isTauri()`; `Open song` is the one shown unconditionally. None
+of this is about the `.sn` codec itself, which is plain JS with no Tauri
+dependency (see root `CLAUDE.md`). If you add another browser-safe file
+action, branch on `isTauri()` the same way rather than introducing a
+different detection method.
 
-**Known related gap:** `use-recent-songs.ts`'s mount effect and the unsaved-
-changes guard's "Save" choice (`use-unsaved-changes-guard.ts` → `fileIo.saveSong`)
-both still assume Tauri unconditionally — the former has no `try/catch` around
-`getRecentFiles()` (harmless today since nothing surfaces the rejection, but
-leaves the Recent Songs page permanently empty in a browser instead of
-showing an empty-state message), the latter is caught by `saveSong`'s own
-top-level `try/catch` and surfaces as a `toast.error` rather than a crash.
-Neither is fixed by the `openFile()` browser fallback above; flagged here so
-they aren't mistaken for part of it.
+**`Recent Songs` is hidden, not adapted, in a browser** — unlike `Open song`,
+there's no browser-equivalent "recent files" concept to fall back to: a
+browser `File` picked via `pickBrowserFile()` carries no reopenable path, so
+even a perfect port of `get_recent_files`/`add_recent_file` would have
+nothing real to list. `use-recent-songs.ts`'s mount effect still has no
+`try/catch` around `getRecentFiles()`, but that's moot now that
+`editor-toolbar.tsx` never renders the menu item that would navigate there in
+a browser — the gap would only resurface if `RecentSongsPage` became
+reachable some other way (e.g. a direct URL). The unsaved-changes guard's
+"Save" choice (`use-unsaved-changes-guard.ts` → `fileIo.saveSong`) has a
+similar remaining gap — it still assumes Tauri unconditionally — but is
+caught by `saveSong`'s own top-level `try/catch` and surfaces as a
+`toast.error` rather than a crash, so it's lower priority than the two above
+were.
 
 ## Developer-only actions are gated by `isDevMode`, fetched async
 

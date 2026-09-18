@@ -369,9 +369,10 @@ file-level comment and `use-scroll-collapse.ts` for the mechanics.
 
 Android has no native menu bar, so every File **and Edit** action must be
 reachable from `editor-toolbar.tsx` too. `onSave` is currently wired to both the
-standalone save button and a dropdown item; `New`, `Open`, `Recent Songs`,
-`Export PDF`, `Copy text`, and `Export JSON` (dev-gated, see below) live in the
-dropdown. Anything new added to the Rust menu needs a toolbar counterpart here.
+standalone save button and a dropdown item; `New`, `Open`, `Recent Songs`
+(`isTauri()`-gated, see below), `Export PDF`, `Copy text`, and `Export JSON`
+(dev-gated, see below) live in the dropdown. Anything new added to the Rust
+menu needs a toolbar counterpart here.
 
 The dropdown is visually grouped by `DropdownMenuSeparator`s into: (1) `New
 song`/`Open song`/`Recent Songs` — ways to change which song is loaded; (2)
@@ -419,7 +420,13 @@ just fires the same `menu-save` event `onSave` already handles, with no
 frontend keydown listener needed. Desktop-only, like the rest of the native
 menu; Android reaches Save through the toolbar button alone.
 
-`Recent Songs` is the one item with no per-file quick-open counterpart in the
+`Recent Songs` is wrapped in `isTauri()` and hidden entirely in a plain
+browser, same as both `Save` entry points below — unlike `Open song`, it has
+no browser-safe equivalent to fall back to: `use-recent-songs.ts`'s
+`getRecentFiles()` is backed by the `get_recent_files` Rust command, and a
+per-session file the browser fallback just read (see `hooks/CLAUDE.md`) isn't
+a real path a future session could reopen the way desktop/Android recents
+are. It's the one item with no per-file quick-open counterpart in the
 dropdown — it navigates to `RecentSongsPage` (`src/pages/recent-songs-page.tsx`)
 rather than opening a path directly, mirroring the desktop File menu's separate
 `"recent-songs"` item (distinct from the existing `Recents` submenu, which still
