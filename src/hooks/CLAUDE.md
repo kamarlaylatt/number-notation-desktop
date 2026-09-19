@@ -15,9 +15,9 @@ native calls belong in `use-song-file-io.ts`" is about `invoke` and
 covered by that rule. Each endpoint gets its own hook here (one hook per job,
 as below), never bolted onto `use-song-file-io.ts`.
 
-## The six network hooks: three contracts, not one
+## The five network hooks: three contracts, not one
 
-All six wrap `apiRequest()`/`apiErrorToMessage()` and none of them ever throw
+All five wrap `apiRequest()`/`apiErrorToMessage()` and none of them ever throw
 to their caller, but they split into three shapes depending on whether the
 caller *asked* for the request and whether there's fallback content to lean on:
 
@@ -30,15 +30,15 @@ caller *asked* for the request and whether there's fallback content to lean on:
   which `apiRequest` sends as-is rather than JSON-encoding (see that
   function's doc comment in `lib/api-client.ts`).
 - **Invisible background housekeeping the user never asked for**
-  (`use-export-log.ts`, `use-version-check.ts`, `use-contact.ts`) does the
-  opposite on failure: swallow it silently, no toast. A dropped analytics
-  ping, an offline version check, or a contact-info fetch that never loads
-  are not failures the user should be interrupted about — `use-export-log.ts`
-  fires and forgets entirely; `use-version-check.ts`/`use-contact.ts` fetch
-  once on mount and return `null` until (if ever) something arrives, same
-  as `use-song-file-io.ts`'s `isDevMode` tolerating a brief `false` before
-  its own mount-effect `invoke` resolves. Don't copy the toast-on-failure
-  half of the submission contract onto a hook in this group.
+  (`use-version-check.ts`, `use-contact.ts`) does the opposite on failure:
+  swallow it silently, no toast. An offline version check or a contact-info
+  fetch that never loads are not failures the user should be interrupted
+  about — both fetch once on mount and return `null` until (if ever)
+  something arrives, same as `use-song-file-io.ts`'s `isDevMode` tolerating a
+  brief `false` before its own mount-effect `invoke` resolves. Don't copy the
+  toast-on-failure half of the submission contract onto a hook in this group.
+  `use-export-tracking.ts` (below) follows this same silent-failure
+  *philosophy* but isn't one of the five — it doesn't call `apiRequest` at all.
 - **A fetch the page has no fallback for** (`use-donation-methods.ts`) is
   the third shape: unlike `use-contact.ts`, there's no hardcoded content left
   to degrade to (the whole point of the endpoint is that the method list no
@@ -47,18 +47,50 @@ caller *asked* for the request and whether there's fallback content to lean on:
   needs to tell "still loading" apart from "nothing to show" apart from
   "couldn't reach the server" to render the right one of three states.
 
-`use-export-log.ts` is called from `editor-page.tsx`'s `requestExportPdf`/
-`requestCopyText` right after the format-prompt dialog resolves (an
-`ExportAction`/`PreviewMode` pair) — not from inside `use-song-file-io.ts`,
-which stays Tauri-file-focused. `use-version-check.ts` and `use-contact.ts`
-are consumed from `App.tsx`/`AboutPage` respectively, not from a page in the
-`use-song-file-io.ts` sense — see their own doc comments for why (once per
-app session vs. graceful-degradation fallback to placeholder content).
-`use-donation-methods.ts` is consumed by `SupportPage`, which also owns
-picking a default selection once the list arrives (see that page's doc
-comment) — that selection logic isn't part of the hook itself.
+`use-version-check.ts` and `use-contact.ts` are consumed from `App.tsx`/
+`AboutPage` respectively, not from a page in the `use-song-file-io.ts`
+sense — see their own doc comments for why (once per app session vs.
+graceful-degradation fallback to placeholder content). `use-donation-methods.ts`
+is consumed by `SupportPage`, which also owns picking a default selection
+once the list arrives (see that page's doc comment) — that selection logic
+isn't part of the hook itself.
 
-## Nineteen hooks — don't blur their jobs
+## `use-export-tracking.ts`: analytics, but not one of the network hooks
+
+Fires a GA4 `gtag('event', 'export', …)` via `trackExport()` (`src/lib/
+analytics.ts`) — it replaced an earlier sixth network hook, `use-export-log.ts`,
+which posted the same event shape to `POST /api/export-log` on the backend
+(see root `CLAUDE.md` and `docs/backend-api-endpoints.md` for why the switch).
+It's still called from the exact same spot, `editor-page.tsx`'s
+`requestExportPdf`/`requestCopyText` right after the format-prompt dialog
+resolves (an `ExportAction`/`PreviewMode` pair), not from inside
+`use-song-file-io.ts`, which stays Tauri-file-focused. It's kept as its own
+hook — same "not pure, not Tauri either" justification as `use-media-query.ts`
+— purely so the component layer never reaches into `lib/` directly; the hook
+itself is a one-line pass-through, since `trackExport` already swallows every
+failure silently (GA blocked, no measurement id configured, non-browser
+environment). `src/lib/analytics.ts` owns the `gtag.js` bootstrap and the
+`VITE_GA_MEASUREMENT_ID` env var; the CSP allowances it needs are in root
+`CLAUDE.md`.
+
+## `use-editor-view-tracking.ts`: GA4 for the two toggles Enhanced Measurement can't see
+
+Exposes `{ trackTabView, trackPreviewModeView }`, thin pass-throughs over
+`trackTabView`/`trackPreviewModeView` (`src/lib/analytics.ts`) — same
+one-line-wrapper shape and "not pure, not Tauri either" justification as
+`use-export-tracking.ts` above. `editor-page.tsx` calls these from two local
+wrapper functions, `changeStructureTab`/`changePreviewMode`, which pair the
+tracking call with the actual `setStructureTab`/`setPreviewMode` state update
+at every call site that changes either one (the Chord/Lyrics segmented
+control, `LyricsList`'s `onGoToEdit`, and `PreviewPanel`'s `onModeChange`) —
+see `src/components/chord-builder/CLAUDE.md`'s `structureTab`/`previewMode`
+section. Unlike `use-export-tracking.ts`, this exists specifically because
+GA4's automatic tracking (Enhanced Measurement, see `analytics.ts`'s doc
+comment) only sees route changes — both of these are local component state
+inside `EditorPage`, never touching the URL, so GA has no way to observe them
+on its own.
+
+## Twenty hooks — don't blur their jobs
 
 - `use-song-actions.ts` — structure CRUD (sections/bars/beats/key/arrangement/lyrics).
   Pure store glue, zero Tauri. Contains **no** undo/redo code: every mutation here
@@ -167,11 +199,16 @@ comment) — that selection logic isn't part of the hook itself.
   There's no `open` parameter — `src/pages/recent-songs-page.tsx` mounting
   this hook at all *is* "the page is open," per `src/pages/CLAUDE.md`.
 - `use-feedback.ts` / `use-donation.ts` / `use-donation-methods.ts` /
-  `use-export-log.ts` / `use-version-check.ts` / `use-contact.ts` — the six
-  network hooks. See "The six network hooks: three contracts, not one" above
-  rather than duplicating their contracts here; consumed by `FeedbackPage`,
-  `SupportPage` (both `use-donation.ts` and `use-donation-methods.ts`),
-  `editor-page.tsx`, `App.tsx`, and `AboutPage` respectively.
+  `use-version-check.ts` / `use-contact.ts` — the five network hooks. See
+  "The five network hooks: three contracts, not one" above rather than
+  duplicating their contracts here; consumed by `FeedbackPage`, `SupportPage`
+  (both `use-donation.ts` and `use-donation-methods.ts`), `App.tsx`, and
+  `AboutPage` respectively.
+- `use-export-tracking.ts` — GA4 export-event tracking, not a network hook
+  (see its own section above). Consumed by `editor-page.tsx`.
+- `use-editor-view-tracking.ts` — GA4 tracking for the Chord/Lyrics tab and
+  Preview mode toggles (see its own section above). Consumed by
+  `editor-page.tsx`.
 
 ## Collapsing on scroll: `#app-scroll-root`, not `window`
 

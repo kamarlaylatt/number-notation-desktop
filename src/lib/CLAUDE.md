@@ -99,6 +99,39 @@ file — `encodeSongFile`/`decodeSongFile` included — is pure and tested.
   `fetch` and not `@tauri-apps/plugin-http`. `body` accepts a `FormData`
   (sent as-is, no JSON encoding, no `Content-Type` override — the donation
   endpoint's screenshot upload needs this) alongside the default JSON case.
+- `analytics.ts` — client-side GA4 tracking: `trackExport()` (called from
+  `src/hooks/use-export-tracking.ts`) plus `trackTabView()`/
+  `trackPreviewModeView()` (called from `src/hooks/use-editor-view-tracking.ts`)
+  for `EditorPage`'s Chord/Lyrics structure tab and Preview-mode toggles —
+  neither a route change, so neither shows up in GA4 on its own (see this
+  file's doc comment). All three share one `sendEvent()` helper (load
+  gtag.js, then fire `event`) for the "GA blocked / not configured /
+  non-browser ⇒ silent no-op" contract, `GA_MEASUREMENT_ID`, and
+  `isGaConfigured()`. Like `api-client.ts`, a transport wrapper rather than
+  pure logic, and untested by design — script injection and `window.gtag`
+  need a real browser. Reads `VITE_GA_MEASUREMENT_ID` once;
+  `ensureGtagLoaded()` lazily injects the `gtag.js` `<script>` tag the first
+  time any tracking function is called, not at module load, so a build with
+  no measurement id configured never touches the DOM at all. `trackExport()`
+  replaces the earlier backend-side `/api/export-log` endpoint (see root
+  `CLAUDE.md` and `docs/backend-api-endpoints.md`). None of the three are
+  called directly from a component, per the root layering rule.
+  **Per-page view tracking is deliberately not implemented here** — see this
+  file's own doc comment: GA4's Enhanced Measurement already fires a correct
+  `page_view` per `react-router-dom` navigation via its own
+  `history.pushState` listener, and a manual one was tried and reverted for
+  double-counting every route change (`gtm.historyChange-v2` confirmed the
+  cause) — `send_page_view: false` only suppresses the *initial* automatic
+  hit, not Enhanced Measurement's history-based one.
+  **The `gtag` shim must push the `arguments` object, never a spread array**
+  (see the inline comment on it): gtag.js distinguishes a *command*
+  (`js`/`config`/`event`) from an ordinary data push by testing for an
+  Arguments object, so the tidier-looking `(...args) => dataLayer.push(args)`
+  silently demotes every command to inert data — `config` never registers, no
+  `/g/collect` request is ever sent, and GA reports zero events with no error
+  anywhere to point at it. This shipped once and cost a debugging session;
+  verify a change here by confirming an actual `en=…` request leaves the
+  browser, not just that `dataLayer` grew.
 - `legacy-sn-migration.ts` — dev-only: `decodeLegacyXorSongFile(bytes)`, which
   recovers a `.sn` file saved by the pre-migration XOR'd format (tries every
   key a real build could have had baked in, see its own doc comment) so

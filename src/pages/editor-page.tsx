@@ -6,7 +6,8 @@ import { useSongActions } from "@/hooks/use-song-actions";
 import { useSongFileIo } from "@/hooks/use-song-file-io";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { useExportFormatPrompt } from "@/hooks/use-export-format-prompt";
-import { useExportLog } from "@/hooks/use-export-log";
+import { useExportTracking } from "@/hooks/use-export-tracking";
+import { useEditorViewTracking } from "@/hooks/use-editor-view-tracking";
 import { useMenuEvents } from "@/hooks/use-menu-events";
 import { useEditorHistory } from "@/hooks/use-editor-history";
 import { useNotationStyle } from "@/hooks/use-notation-style";
@@ -57,7 +58,21 @@ export function EditorPage() {
   );
   const guard = useUnsavedChangesGuard({ isDirty: fileIo.isDirty, save: fileIo.saveSong });
   const formatPrompt = useExportFormatPrompt();
-  const logExport = useExportLog();
+  const trackExport = useExportTracking();
+  const { trackTabView, trackPreviewModeView } = useEditorViewTracking();
+
+  // GA4 can't see either of these on its own — they're local state, not a
+  // route change (see src/lib/analytics.ts's doc comment) — so every setter
+  // call site below is paired with the matching tracking call.
+  function changeStructureTab(next: StructureTab) {
+    setStructureTab(next);
+    trackTabView(next === "edit" ? "chord" : "lyrics");
+  }
+
+  function changePreviewMode(next: PreviewMode) {
+    setPreviewMode(next);
+    trackPreviewModeView(next);
+  }
 
   // Recent Songs hands back a path to open via router state instead of
   // calling the guard directly — there's exactly one guard instance (this
@@ -91,22 +106,22 @@ export function EditorPage() {
   const guardedLoadRecent = (path: string) =>
     guard.withGuard(() => fileIo.loadSongFromPath(path));
 
-  // Logged as soon as the format is picked, not gated on the subsequent
+  // Tracked as soon as the format is picked, not gated on the subsequent
   // save/copy actually succeeding — the event is "which format did the user
   // choose," and a cancelled save dialog or an offline clipboard doesn't
-  // change that answer. See use-export-log.ts for why this never surfaces an
-  // error to the user.
+  // change that answer. See use-export-tracking.ts for why this never
+  // surfaces an error to the user.
   async function requestExportPdf() {
     const mode = await formatPrompt.promptFormat("pdf");
     if (!mode) return;
-    logExport({ exportType: "pdf", previewType: mode });
+    trackExport({ exportType: "pdf", previewType: mode });
     await fileIo.savePdf(mode);
   }
 
   async function requestCopyText() {
     const mode = await formatPrompt.promptFormat("copy");
     if (!mode) return;
-    logExport({ exportType: "copy", previewType: mode });
+    trackExport({ exportType: "copy", previewType: mode });
     await fileIo.copyPreviewText(mode);
   }
 
@@ -202,14 +217,14 @@ export function EditorPage() {
             {(isSplit || tab === "edit") && (
               <div className="rack-segment text-xs">
                 <button
-                  onClick={() => setStructureTab("edit")}
+                  onClick={() => changeStructureTab("edit")}
                   aria-pressed={structureTab === "edit"}
                   className="py-1.5"
                 >
                   Chord
                 </button>
                 <button
-                  onClick={() => setStructureTab("lyrics")}
+                  onClick={() => changeStructureTab("lyrics")}
                   aria-pressed={structureTab === "lyrics"}
                   className="py-1.5"
                 >
@@ -238,7 +253,7 @@ export function EditorPage() {
                 actions={song.sectionActions}
                 onAddSection={song.addSection}
                 onReorderSections={song.reorderSections}
-                onGoToEdit={() => setStructureTab("edit")}
+                onGoToEdit={() => changeStructureTab("edit")}
               />
             </div>
           </div>
@@ -266,7 +281,7 @@ export function EditorPage() {
               <PreviewPanel
                 structure={structure}
                 mode={previewMode}
-                onModeChange={setPreviewMode}
+                onModeChange={changePreviewMode}
                 notationStyle={notationStyle}
                 fontSize={fontSize}
               />

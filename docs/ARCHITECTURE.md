@@ -263,12 +263,17 @@ things only matter on mobile:
 The app talks to `simple-notation-api` (a separate repo: Laravel, run locally
 via Laravel Sail, with a Filament admin dashboard over the data these
 endpoints write). `docs/backend-api-endpoints.md` has the request/response
-shape for all six endpoints — export log, feedback, donation methods,
-donation confirmation, version check, contact us — and all six are now wired
-up, each behind its own hook in `src/hooks/` (see that directory's CLAUDE.md
-for the three hook contracts they split into: a user-initiated submission
-that toasts on failure, silent background housekeeping that doesn't, and a
-fetch with no local fallback that surfaces loading/error state instead).
+shape for all five endpoints — feedback, donation methods, donation
+confirmation, version check, contact us — and all five are now wired up, each
+behind its own hook in `src/hooks/` (see that directory's CLAUDE.md for the
+three hook contracts they split into: a user-initiated submission that toasts
+on failure, silent background housekeeping that doesn't, and a fetch with no
+local fallback that surfaces loading/error state instead).
+
+A sixth endpoint, `POST /api/export-log`, used to record export events this
+same way; it's been replaced by client-side GA4 tracking (`src/lib/
+analytics.ts`, `use-export-tracking.ts`) — see "Google Analytics (export
+tracking)" below and root `CLAUDE.md`.
 
 - **`src/lib/api.ts`** is pure: `normalizeBaseUrl`, `joinApiUrl`,
   `describeErrorBody`, `apiErrorToMessage`, the `ApiError` class and its
@@ -296,12 +301,42 @@ fetch with no local fallback that surfaces loading/error state instead).
   (Windows/Android) and `http://localhost:1420` under `npm run dev`, plus
   `FRONTEND_URL` for a deployed website — `simple-notation-api`'s
   `config/cors.php` lists all four.
-- **None of the six endpoints need auth** — they're deliberately
+- **None of the five endpoints need auth** — they're deliberately
   unauthenticated (each rate-limited instead; see `docs/backend-api-endpoints.md`'s
   shared conventions). `apiRequest` sends no credentials and exposes a
   `headers` option for whenever an authenticated endpoint does arrive; bearer
   tokens, not cookies, would be the seam to use — a `tauri://` origin can't
   reliably rely on cross-site cookies.
+
+## Google Analytics (export tracking)
+
+Which export format and preview mode a user picks in the export-format dialog
+is tracked with a client-side GA4 event, `gtag('event', 'export', {export_type,
+preview_type})`, instead of a backend endpoint — this is the one piece of
+analytics that talks to a third party rather than `simple-notation-api`.
+
+- **`src/lib/analytics.ts`** owns the whole mechanism: `GA_MEASUREMENT_ID`/
+  `isGaConfigured()` (read from `VITE_GA_MEASUREMENT_ID`, empty ⇒ disabled),
+  `ensureGtagLoaded()` (lazily injects the `gtag.js` `<script>` tag and defines
+  `window.dataLayer`/`window.gtag` the first time it's needed, not on every
+  app load), and `trackExport()`. Like `api-client.ts`, it's a transport
+  wrapper rather than pure logic and is deliberately untested — script
+  injection and `window.gtag` need a real browser.
+- **`use-export-tracking.ts`** (`src/hooks/`) is the thin hook wrapper
+  `editor-page.tsx` actually calls, right after `useExportFormatPrompt`'s
+  dialog resolves — same call site the old `useExportLog`/`/api/export-log`
+  call used, just swapped for `trackExport`.
+- **Failures are silent**, matching the "invisible background housekeeping"
+  contract other analytics-style hooks follow (`src/hooks/CLAUDE.md`): GA
+  blocked by an ad blocker, no measurement id configured, or a non-browser
+  environment all just no-op rather than surfacing anything to the user.
+- **CSP.** `gtag.js` is loaded from `https://www.googletagmanager.com`
+  (`script-src`) and reports to `https://www.google-analytics.com`/
+  `https://*.google-analytics.com` (`connect-src`) — both hosts are added to
+  **both** `csp` and `devCsp` in `tauri.conf.json`, the same "changing one
+  means changing the other" relationship `VITE_API_BASE_URL`/`connect-src`
+  already has (see Security below), just for `VITE_GA_MEASUREMENT_ID`
+  instead.
 
 ## Security
 

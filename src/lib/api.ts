@@ -1,5 +1,3 @@
-import type { PreviewMode } from "@/lib/music";
-
 /** Pure helpers for talking to `simple-notation-api` — URL building, the typed
  *  error shape, the per-endpoint request/response shapes, and the "what do we
  *  show the user?" mapping. Deliberately free of `fetch`, React and Tauri so
@@ -135,16 +133,6 @@ export interface Paginated<T> {
 // The five endpoints in docs/backend-api-endpoints.md. Request/response shapes
 // live here (not in the hook that calls them) so the wire format is defined
 // once and typo'd field names fail typecheck rather than a silent 422.
-
-/** `POST /api/export-log` — fire-and-forget, no response body consumed.
- *  `exportType` is deliberately narrower than the general `PreviewMode`-style
- *  union: it's the exact set `ExportAction` (`use-export-format-prompt.ts`)
- *  can produce today, not redeclared here since `lib` may not import from
- *  `hooks` — see the root CLAUDE.md's layering rule. */
-export interface ExportLogPayload {
-  exportType: "pdf" | "copy";
-  previewType: PreviewMode;
-}
 
 /** `POST /api/feedback` → `201 { id }`. */
 export interface FeedbackPayload {

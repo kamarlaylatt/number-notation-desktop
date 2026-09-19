@@ -1,6 +1,6 @@
 # Backend API endpoints
 
-All six endpoints below are implemented and wired up. They live in
+All five endpoints below are implemented and wired up. They live in
 `simple-notation-api` (a separate repo, Laravel — run locally via Laravel
 Sail — with a Filament admin dashboard over the data they write), not the
 Express/Prisma/better-auth backend `docs/ARCHITECTURE.md` originally
@@ -13,6 +13,14 @@ since no production backend URL is decided yet.
 
 This file remains the reference for each endpoint's exact request/response
 shape — that part didn't change.
+
+There used to be a sixth endpoint, `POST /api/export-log`, that recorded
+which export format and preview mode a user picked. It has been **removed**
+from the frontend: export tracking now goes straight to Google Analytics
+(GA4) via `gtag`, client-side, instead of round-tripping through this
+backend — see `src/lib/analytics.ts` and root `CLAUDE.md`'s Google Analytics
+section. If `simple-notation-api` still exposes `/api/export-log`, nothing
+in this app calls it anymore.
 
 ## Conventions shared by every endpoint below
 
@@ -35,30 +43,7 @@ shape — that part didn't change.
 
 ---
 
-## 1. Export log
-
-Fire-and-forget analytics: record which export format and preview mode a user
-picked. No response body is consumed by the frontend, so any 2xx is fine.
-
-**`POST /api/export-log`**
-
-```json
-{
-  "exportType": "pdf",
-  "previewType": "chords"
-}
-```
-
-| Field | Type | Notes |
-|---|---|---|
-| `exportType` | `"pdf" \| "copy"` | These are the *only* two values the app currently produces — see `ExportAction` in `src/hooks/use-export-format-prompt.ts`. There's no in-app action today that would send a third `"save"` value: the toolbar's `Save` writes the `.sn` file directly and never goes through the export-format dialog this log would hook into. If product wants `.sn` saves logged too, that's a separate event this endpoint should still be able to take (e.g. a third `exportType`), but confirm the enum before backend commits to a fixed 2- vs 3-value type. |
-| `previewType` | `"chords" \| "cl" \| "clean" \| "lyrics"` | Exact values from `PreviewMode` in `src/lib/music.ts` (`PREVIEW_MODES`) — `"chords"` = Chords, `"cl"` = C & L, `"clean"` = Clean L, `"lyrics"` = Lyrics. Recommend the backend accept these exact strings rather than friendlier names like `chord_lyric`/`clean_l`, so the frontend doesn't need a translation layer between its own enum and the wire format. |
-
-**Response:** `201` (or `204`), empty body.
-
----
-
-## 2. Feedback
+## 1. Feedback
 
 **`POST /api/feedback`**
 
@@ -82,7 +67,7 @@ in one place for the backend handoff.
 
 ---
 
-## 3. Donation methods
+## 2. Donation methods
 
 The list of payment methods `SupportPage` lets a user pick from — no more
 hardcoded `"kpay"`/`"cbpay"`/`"kplus"` frontend enum. Fully admin-managed in
@@ -106,7 +91,7 @@ message for that case rather than an empty picker.
 
 ---
 
-## 4. Support / donation confirmation
+## 3. Support / donation confirmation
 
 A user who donated via one of the methods from `GET /api/donation-methods`
 can submit proof so it can be manually confirmed (in the Filament admin
@@ -132,7 +117,7 @@ what builds one from the payload.
 
 ---
 
-## 5. Version check
+## 4. Version check
 
 **`GET /api/version-check?platform=desktop|android&version=0.3.0`**
 
@@ -163,7 +148,7 @@ Wired up via `use-version-check.ts` (`src/hooks/`), called once on launch from
 
 ---
 
-## 6. Contact us
+## 5. Contact us
 
 **`GET /api/contact`**
 

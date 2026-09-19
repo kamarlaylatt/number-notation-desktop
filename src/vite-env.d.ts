@@ -23,6 +23,17 @@ interface ImportMetaEnv {
    *  a missing API URL disables networking. */
   readonly VITE_APP_VERSION?: string;
 
+  /** GA4 measurement id (e.g. `G-XXXXXXXXXX`), read by `src/lib/analytics.ts`
+   *  to fire a client-side `export` event when the user picks a format in the
+   *  export dialog — replaces the earlier `POST /api/export-log` call to
+   *  `simple-notation-api` (see `docs/backend-api-endpoints.md`). Baked into
+   *  the bundle by Vite at build time, same mechanism as `VITE_API_BASE_URL`
+   *  above. Unset ⇒ `isGaConfigured()` is false and tracking is a silent
+   *  no-op — changing this also requires adding `googletagmanager.com`/
+   *  `google-analytics.com` to `script-src`/`connect-src` in both CSP strings
+   *  in `src-tauri/tauri.conf.json`. */
+  readonly VITE_GA_MEASUREMENT_ID?: string;
+
   /** The pre-migration `.sn` format's build-time XOR key (formerly
    *  `src-tauri/.env`'s `SN_XOR_KEY`, baked into the Rust binary — see
    *  `docs/song-file-format.md`). Read only by

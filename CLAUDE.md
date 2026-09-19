@@ -127,10 +127,33 @@ code path all three share (it also needs no capability and no Rust dependency).
 Everything decidable without a network — URL building, the `ApiError` type, the
 error-to-toast-text mapping — lives beside it in the pure, tested `src/lib/api.ts`;
 `api-client.ts` itself is untested on purpose, exactly like `song-file.ts`'s
-`invoke` wrappers. All six endpoints in `docs/backend-api-endpoints.md` are now
+`invoke` wrappers. All five endpoints in `docs/backend-api-endpoints.md` are now
 wired up, each through its own hook in `src/hooks/` — see that directory's
 CLAUDE.md for the three hook contracts (user-initiated submission, silent
 background housekeeping, and a fetch with no local fallback) they split into.
+
+**Export tracking goes to Google Analytics, not the backend.** A sixth
+endpoint, `POST /api/export-log`, used to record which export format and
+preview mode a user picked; it's been removed from the frontend in favor of a
+client-side GA4 `gtag('event', 'export', …)` call, fired from the same spot
+in `editor-page.tsx` right after the export-format dialog resolves. The
+mechanism lives in `src/lib/analytics.ts` (a transport wrapper, untested by
+design, same posture as `api-client.ts`) and is invoked through
+`use-export-tracking.ts` (`src/hooks/`) — see that hook's own doc comment and
+`src/hooks/CLAUDE.md`. Per-page view counts need no equivalent code: GA4's
+Enhanced Measurement already tracks `react-router-dom` navigation
+automatically (see `analytics.ts`'s doc comment for why a manual `page_view`
+call was tried and reverted). The editor's two local, non-routed toggles —
+the Chord/Lyrics structure tab and the Preview panel's chord-notation mode —
+get the same manual treatment as export tracking, via `trackTabView()`/
+`trackPreviewModeView()` and `use-editor-view-tracking.ts`, precisely because
+Enhanced Measurement can't see a state change that never touches the URL.
+Loading gtag.js needs its own env var,
+`VITE_GA_MEASUREMENT_ID` (repo-root `.env`, empty ⇒ tracking is a silent
+no-op), and its own CSP allowances — `https://www.googletagmanager.com` in
+`script-src`, `https://www.google-analytics.com`/`https://*.google-analytics.com`/
+`https://www.googletagmanager.com` in `connect-src`, added to **both** `csp`
+and `devCsp` in `tauri.conf.json` alongside the existing backend-API entries.
 
 **Two things must change together for a network call to work:**
 `VITE_API_BASE_URL` (repo-root `.env`, baked into the JS bundle by Vite — a

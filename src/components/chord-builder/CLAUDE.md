@@ -65,12 +65,21 @@ because it isn't needed there: Preview is always visible in the right column.
 
 Because the two states are fully independent, callers only ever set the one
 that's actually changing — `setTab` for the toolbar's Edit/Preview buttons and
-the empty-preview "Go to Edit" button, `setStructureTab` for the segmented
-control and `LyricsList`'s `onGoToEdit`. `EditorToolbar` only takes `tab` (for
+the empty-preview "Go to Edit" button, `structureTab`'s own `changeStructureTab`
+wrapper (not the bare `setStructureTab`) for the segmented control and
+`LyricsList`'s `onGoToEdit`. `EditorToolbar` only takes `tab` (for
 its own two buttons) — it doesn't need `structureTab` at all: the time-signature
 selector is shown unconditionally, on both the Chord and Lyrics structure tabs,
 per user feedback that hiding it while editing lyrics was unwanted (a song's
 time signature is a property of the whole song, not just the chord view).
+
+`changeStructureTab`/`changePreviewMode` (both local to `editor-page.tsx`) pair
+the state setter with a GA4 view-tracking call (`useEditorViewTracking()`,
+`src/hooks/CLAUDE.md`) — `setTab` (Edit/Preview) has no such pairing since it's
+purely a narrow-layout affordance with no reporting value, but every
+`structureTab`/`previewMode` call site goes through the wrapper rather than the
+raw setter, so a new one (e.g. a future second "Go to Lyrics" entry point)
+should too, or that switch silently won't be counted.
 
 **`ArrangementStrip` renders exactly once**, above the local Chord/Lyrics
 segmented control, rather than once per pane — it holds no local component
