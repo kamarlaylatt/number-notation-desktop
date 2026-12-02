@@ -23,8 +23,9 @@ const START_DELAY_S = 0.06;
 
 const DOWNBEAT_FREQ_HZ = 1000;
 const BEAT_FREQ_HZ = 700;
-const DOWNBEAT_LEVEL = 0.5;
-const BEAT_LEVEL = 0.28;
+/** One peak level for every beat: the downbeat differs in pitch ("tik") but
+ *  not in loudness. */
+const CLICK_LEVEL = 0.5;
 const CLICK_ATTACK_S = 0.002;
 const CLICK_DECAY_S = 0.06;
 const CLICK_STOP_S = 0.07;
@@ -39,7 +40,9 @@ interface VisualBeat {
   beat: number;
 }
 
-/** Schedule one short oscillator click on the audio clock. */
+/** Schedule one short oscillator click on the audio clock. The downbeat uses a
+ *  higher pitch ("tik") than the other beats ("tok"), but every beat has the
+ *  same peak level. */
 function scheduleClick(engine: AudioEngine, time: number, accent: boolean): OscillatorNode {
   const osc = engine.ctx.createOscillator();
   const envelope = engine.ctx.createGain();
@@ -47,13 +50,10 @@ function scheduleClick(engine: AudioEngine, time: number, accent: boolean): Osci
   osc.type = "sine";
   osc.frequency.setValueAtTime(accent ? DOWNBEAT_FREQ_HZ : BEAT_FREQ_HZ, time);
 
-  // Short attack and exponential decay: a clean "tik" (downbeat) / "tok" with
-  // no hard start transient.
+  // Short attack and exponential decay: a clean click with no hard start
+  // transient.
   envelope.gain.setValueAtTime(0.0001, time);
-  envelope.gain.exponentialRampToValueAtTime(
-    accent ? DOWNBEAT_LEVEL : BEAT_LEVEL,
-    time + CLICK_ATTACK_S
-  );
+  envelope.gain.exponentialRampToValueAtTime(CLICK_LEVEL, time + CLICK_ATTACK_S);
   envelope.gain.exponentialRampToValueAtTime(0.0001, time + CLICK_DECAY_S);
 
   osc.connect(envelope);
@@ -117,10 +117,11 @@ export function useMetronome({ bpm, beatsPerBar, volume, muted }: Options): Resu
 
     // If the interval was stalled long enough that the next beat is already in
     // the past (background throttle, a long main-thread block), Web Audio would
-    // fire every overdue click at once. Re-anchor to a fresh downbeat instead.
+    // fire every overdue click at once. Re-anchor the clock, but keep the beat
+    // index: forcing 0 here would turn an arbitrary beat into the accented
+    // downbeat after any stall, which sounds like a random loud tick.
     if (nextBeatTimeRef.current < now) {
       nextBeatTimeRef.current = now + START_DELAY_S;
-      nextBeatIndexRef.current = 0;
       visualQueueRef.current = [];
     }
 

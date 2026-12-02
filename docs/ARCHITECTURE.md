@@ -189,9 +189,11 @@ click is playing even when the toolbar collapses.
   re-render on every beat.
 - `src/hooks/use-metronome-settings.ts` — volume/mute in localStorage, not song
   data (no undo, dirty tracking or `resetDraft` participation).
-- The downbeat is accented ("tik", higher/louder); other beats are "tok". Beats
-  per bar follow `defaultTimeSig[0]`; per-bar signatures are not walked — this is
-  a practice metronome, not arrangement playback.
+- The downbeat uses a higher pitch ("tik", 1000 Hz) than the other beats
+  ("tok", 700 Hz), but every beat has the same peak level — the accent is
+  pitch-only, not loudness. The amber LED also marks the downbeat visually.
+  Beats per bar follow `defaultTimeSig[0]`; per-bar signatures are not walked —
+  this is a practice metronome, not arrangement playback.
 - Tap tempo ends on a 2 s quiet gap and commits once, so a tap gesture is one
   undo step rather than one per tap. BPM text entry uses `DraftInput` for the same
   reason.
