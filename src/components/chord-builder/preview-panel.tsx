@@ -16,6 +16,7 @@ import { useMediaQuery } from '@/hooks/use-media-query'
 import { type PreviewFontSize } from '@/hooks/use-preview-font-size'
 import { Button } from '@/components/ui/button'
 import BarSeparator from './bar-separator'
+import PreviewScrollControls from './preview-scroll-controls'
 import { EDITOR_SHELL } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 
@@ -110,13 +111,18 @@ export default function PreviewPanel({ structure, mode, onModeChange, notationSt
               </button>
             ))}
           </div>
+          {/* `mr-4` keeps the key clear of the split layout's preview-column
+              scrollbar, which overlays the last ~15px of the column and would
+              otherwise eat part of this button's hit area. `icon-lg` gives it
+              a bigger target than the surrounding 28px icon keys. */}
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="icon-lg"
             title="Full screen"
             onClick={() => setFullscreen(true)}
+            className="mr-4"
           >
-            <Maximize2Icon className="size-4" />
+            <Maximize2Icon className="size-5" />
           </Button>
         </div>
 
@@ -131,6 +137,8 @@ export default function PreviewPanel({ structure, mode, onModeChange, notationSt
             fontSize={fontSize}
           />
         </div>
+
+        <PreviewScrollControls />
       </div>
 
       {fullscreen &&
@@ -168,6 +176,8 @@ export default function PreviewPanel({ structure, mode, onModeChange, notationSt
                     fontSize={fontSize}
                   />
                 </div>
+
+                <PreviewScrollControls />
               </div>
             </div>
           </div>,

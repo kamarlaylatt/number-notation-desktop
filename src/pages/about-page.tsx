@@ -29,22 +29,22 @@ interface ContactMethod {
 const PLACEHOLDER_CONTACT_METHODS: ContactMethod[] = [
   {
     label: "Facebook Page",
-    href: "https://facebook.com/",
-    copyValue: "https://facebook.com/",
+    href: "https://www.facebook.com/profile.php?id=61572290254806",
+    copyValue: "https://www.facebook.com/profile.php?id=61572290254806",
     icon: Link2Icon,
   },
   {
-    label: "info@example.com",
-    href: "mailto:info@example.com",
-    copyValue: "info@example.com",
+    label: "kamarehtha96@gmail.com",
+    href: "kamarehtha96@gmail.com",
+    copyValue: "kamarehtha96@gmail.com",
     icon: MailIcon,
   },
-  {
-    label: "+95 9 xxx xxx xxx",
-    href: "tel:+959xxxxxxxxx",
-    copyValue: "+95 9 xxx xxx xxx",
-    icon: PhoneIcon,
-  },
+  // {
+  //   label: "+95 9 xxx xxx xxx",
+  //   href: "tel:+959xxxxxxxxx",
+  //   copyValue: "+95 9 xxx xxx xxx",
+  //   icon: PhoneIcon,
+  // },
 ];
 
 /** Turns a fetched `ContactInfo` into the same row shape the placeholder list

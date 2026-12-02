@@ -299,6 +299,45 @@ to that ancestor in Chromium even though `getBoundingClientRect` still reports
 full-viewport size — the overlay would render invisibly/unclickable behind the
 column's own content without the portal.
 
+**`PreviewScrollControls` (`preview-scroll-controls.tsx`) adds the nearly
+invisible up/down keys that scroll the preview surface itself.** They sit at
+`opacity-10` while idle (a visible circle would sit on top of the chart and
+hide lyrics/chords), rise to 60% on hover and 100% while pressed or
+keyboard-focused, and are `size-22` (88px) specifically so the large touch
+target stays easy to find and hit despite the faint paint. It is rendered
+twice —
+at the end of the inline `PreviewPanel` root, and inside the fullscreen
+overlay's content — and each instance discovers its own scroll surface by
+walking up to the nearest ancestor whose computed `overflow-y` is `auto`/
+`scroll`, instead of taking a ref. That's deliberate: the same component lives
+in three different scrollers (the `#app-scroll-root` page in the narrow layout,
+the sticky preview column in the split layout, and the fullscreen overlay's own
+body), so a ref would have to be plumbed through every context — don't hoist it
+above `PreviewPanel`.
+
+The wrapper is `sticky bottom-[calc(1rem+var(--safe-bottom))] h-0`, with the
+buttons absolutely positioned inside it. Sticky rather than fixed is
+load-bearing: a `position: fixed` descendant of the split layout's
+sticky+`overflow-y-auto` preview column is clipped to that column in Chromium
+(the same clipping that forces the fullscreen overlay through a portal, above),
+and `fixed` would also pin to the viewport instead of the panel in narrow mode.
+The zero height keeps the control out of layout, so showing or hiding it can't
+change `scrollHeight` and feed back into its own scrollability test — don't
+give the wrapper a real height or conditionally unmount it; the hidden keys are
+`display: none` while the measured wrapper stays mounted.
+
+Interaction: a quick tap steps 60% of the visible scrollport over two full
+seconds, using a smoothstep curve so the glide starts and ends gently — a
+player mid-song can afford one tap, and the movement must stay followable
+rather than reading as a fast jump. Holding past 240ms switches to a slow
+(~24 px/s) continuous creep for hands-free read-ahead, stopping on release or
+at an edge. It is pointer-based
+(`pointerdown`/`pointerup` plus pointer capture) so a tap doesn't become a
+`click` double-step; keyboard/assistive activation arrives as a `click` with
+`detail === 0` and takes the same step. The keys hide entirely when the
+discovered surface has no vertical overflow, disable at their respective edge,
+and respect `prefers-reduced-motion` by stepping instantly.
+
 **Bars/chords/rests are per-token spans, not a joined string — colored via
 `ChordTokens`, separated via `BarSeparator`.** `ChordsView` and
 `ChordsAndLyricsView` (`preview-panel.tsx`) each render a bar as a flex row:
