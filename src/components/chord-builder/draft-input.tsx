@@ -3,10 +3,16 @@ import { useEffect, useRef, useState } from "react";
 interface Props {
   /** The committed value (from the store). */
   value: string;
-  /** Called on blur or Enter, only when the draft actually differs. */
+  /** Called on blur or Enter, only when the normalized draft differs. */
   onCommit: (value: string) => void;
   placeholder?: string;
   className?: string;
+  /** Hint for mobile keyboards; the element stays `type="text"`. */
+  inputMode?: "numeric" | "decimal" | "text";
+  /** Normalize/validate before committing. Return `null` to reject the draft
+   *  and snap the field back to `value` (e.g. a non-numeric BPM). Omit for
+   *  free-text fields, where the raw draft is the value. */
+  normalize?: (raw: string) => string | null;
   "aria-label"?: string;
 }
 
@@ -25,12 +31,18 @@ interface Props {
  * the store sees one write per editing session (which is also the undo
  * granularity the user wants). Any new free-text field that writes to the store
  * should use this rather than a raw controlled `<input>`.
+ *
+ * `normalize` is the optional numeric/format hook: it runs on blur, may coerce
+ * the draft (e.g. clamp "999" to "400"), and returns `null` to reject it and
+ * restore the committed value. Free-text fields omit it.
  */
 export default function DraftInput({
   value,
   onCommit,
   placeholder,
   className,
+  inputMode,
+  normalize,
   "aria-label": ariaLabel,
 }: Props) {
   const [draft, setDraft] = useState(value);
@@ -52,6 +64,7 @@ export default function DraftInput({
     <input
       ref={inputRef}
       type="text"
+      inputMode={inputMode}
       value={draft}
       aria-label={ariaLabel}
       placeholder={placeholder}
@@ -65,10 +78,19 @@ export default function DraftInput({
           setDraft(value);
           return;
         }
-        // No-op when unchanged, so merely focusing and blurring the field can't
-        // write to the store — a redundant write would otherwise register as an
-        // undo step that appears to do nothing.
-        if (draft !== value) onCommit(draft);
+        // Normalize first: a null result rejects the draft and restores the
+        // committed value (e.g. "abc" in the BPM field). A no-op when the
+        // normalized draft still equals `value`, so merely focusing and
+        // blurring the field can't write to the store and leave an empty undo
+        // step. `setDraft` also snaps the visible text to the normalized form
+        // (" 120 " -> "120").
+        const next = normalize ? normalize(draft) : draft;
+        if (next === null) {
+          setDraft(value);
+          return;
+        }
+        if (next !== value) onCommit(next);
+        setDraft(next);
       }}
       onKeyDown={(e) => {
         // Both keys just blur; the blur handler above is the single commit

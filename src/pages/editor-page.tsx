@@ -14,6 +14,7 @@ import { useNotationStyle } from "@/hooks/use-notation-style";
 import { usePreviewFontSize } from "@/hooks/use-preview-font-size";
 import { useScrollCollapse } from "@/hooks/use-scroll-collapse";
 import { useIsSplitLayout } from "@/hooks/use-media-query";
+import { useMetronomeSettings } from "@/hooks/use-metronome-settings";
 
 import ArrangementStrip from "@/components/chord-builder/arrangement-strip";
 import EditorToolbar, {
@@ -34,6 +35,8 @@ export function EditorPage() {
   const setTitle = useEditorStore((s) => s.setTitle);
   const style = useEditorStore((s) => s.style);
   const setStyle = useEditorStore((s) => s.setStyle);
+  const tempo = useEditorStore((s) => s.tempo);
+  const setTempo = useEditorStore((s) => s.setTempo);
   const structure = useEditorStore((s) => s.structure);
 
   const [tab, setTab] = useState<EditorTab>("preview");
@@ -48,6 +51,7 @@ export function EditorPage() {
   const fileIo = useSongFileIo();
   const { notationStyle } = useNotationStyle();
   const { fontSize } = usePreviewFontSize();
+  const { volume, muted, toggleMuted } = useMetronomeSettings();
 
   // Which sections are actually played. Feeds the status LED on each section
   // card, so a section that was written but never placed reads as unlit rather
@@ -168,6 +172,14 @@ export function EditorPage() {
         onDefaultTimeSigChange={song.setDefaultTimeSig}
         style={style}
         onStyleChange={setStyle}
+        metronome={{
+          bpm: tempo,
+          beatsPerBar: song.defaultTimeSig[0],
+          volume,
+          muted,
+          onBpmChange: setTempo,
+          onToggleMute: toggleMuted,
+        }}
         onSave={fileIo.saveSong}
         onNew={guardedNew}
         onOpen={guardedOpen}

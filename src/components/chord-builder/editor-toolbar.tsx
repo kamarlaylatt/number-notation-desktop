@@ -27,6 +27,7 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import DraftInput from "@/components/chord-builder/draft-input";
+import MetronomeBar, { type MetronomeBarProps } from "@/components/chord-builder/metronome-bar";
 
 export type EditorTab = "edit" | "preview";
 export type StructureTab = "edit" | "lyrics";
@@ -87,6 +88,10 @@ interface Props {
   onDefaultTimeSigChange: (ts: [number, number]) => void;
   style: string;
   onStyleChange: (style: string) => void;
+  /** Tempo/metronome transport row. The bar owns its own playback state; these
+   *  are the song tempo, persisted volume/mute preferences, and callbacks.
+   *  `collapsed` comes from this toolbar's own prop, not this object. */
+  metronome: Omit<MetronomeBarProps, "collapsed">;
   onSave: () => void;
   onNew: () => void;
   onOpen: () => void;
@@ -118,17 +123,26 @@ interface Props {
 }
 
 /**
- * Sticky toolbar under the SiteHeader: title, file actions, key/time, tabs.
+ * Sticky toolbar under the SiteHeader: title, file actions, key/time, the
+ * tempo/metronome transport, and tabs.
+ *
+ * The transport (`MetronomeBar`) is the one row whose collapse rule is
+ * `collapsed && !playing`: while the click is running its stop key and beat
+ * LEDs stay reachable. It hides via CSS, never conditional rendering, because
+ * its BPM field holds an uncommitted `DraftInput` draft — same rule as the
+ * title/style fields below.
  *
  * Collapsing on scroll: while `collapsed` (narrow layout only, see
- * `use-scroll-collapse.ts`), Row 1's title and all of Row 2 hide, leaving one
- * line of Key (left) — Undo, Redo, Save, Menu (right, grouped so `ml-auto`
- * has one edge to pin rather than spreading each button individually). Row
- * 3's Edit/Preview toggle stays put regardless, since it's the only way to
- * switch panes in the narrow layout and hiding it would strand the user on
- * whichever pane they scrolled away on; the Menu dropdown stays too, since
- * losing New/Open/Export while scrolled would be a real capability gap, not
- * just a compaction. Hiding the title is a `hidden` class, not conditional
+ * `use-scroll-collapse.ts`), Row 1's title and all of Row 2 hide, leaving the
+ * compact row: Key (left) — Undo, Redo, Save, Menu (right, grouped so `ml-auto`
+ * has one edge to pin rather than spreading each button individually). The
+ * transport row hides too when the metronome is stopped, but stays visible
+ * while it is playing (its own local state), so the stop key and beat LEDs
+ * remain reachable. Row 3's Edit/Preview toggle stays put regardless, since
+ * it's the only way to switch panes in the narrow layout and hiding it would
+ * strand the user on whichever pane they scrolled away on; the Menu dropdown
+ * stays too, since losing New/Open/Export while scrolled would be a real
+ * capability gap, not just a compaction. Hiding the title is a `hidden` class, not conditional
  * rendering — it's a `DraftInput` holding an uncommitted local draft, and
  * unmounting it mid-edit (e.g. the user starts typing, then scrolls) would
  * discard that draft, since only a blur commits it and removal from the tree
@@ -150,6 +164,7 @@ export default function EditorToolbar({
   onDefaultTimeSigChange,
   style,
   onStyleChange,
+  metronome,
   onSave,
   onNew,
   onOpen,
@@ -326,6 +341,13 @@ export default function EditorToolbar({
             />
           </div>
         </div>
+
+        {/* Transport row: tempo entry, play/stop, beat LEDs, tap, mute. It is
+            hidden via CSS — never conditionally unmounted — when the narrow
+            toolbar is collapsed and the metronome is stopped, because the BPM
+            field is a `DraftInput` holding an uncommitted draft. While playing
+            it stays visible so the stop key and beat LEDs remain reachable. */}
+        <MetronomeBar {...metronome} collapsed={collapsed} />
 
         {/* Row 3: full-width Edit / Preview tab toggle. Hidden entirely in
             the split layout — Preview is always visible there alongside the

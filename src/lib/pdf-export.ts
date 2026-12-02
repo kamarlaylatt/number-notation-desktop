@@ -11,6 +11,7 @@ import {
   renderCleanLyricLine,
   withNotationStyle,
 } from "@/lib/music";
+import { clampBpm } from "@/lib/metronome";
 
 const PAGE_MARGIN = 40;
 
@@ -291,6 +292,7 @@ function drawItems(doc: jsPDF, items: DrawItem[], x0: number, y: number, sizing:
 
 export function buildSongPdf(
   title: string,
+  tempo: number,
   style: string,
   structure: MusicStructure,
   mode: PreviewMode = "chords",
@@ -330,10 +332,10 @@ export function buildSongPdf(
   }
 
   // ── header ──────────────────────────────────────────────────────────────
-  // The title/key/time/style header is deliberately NOT scaled by `fontSize`
-  // — that preference is about the body's chord/lyric content specifically
-  // (matching the on-screen preview it's named after), not the document's own
-  // fixed-size masthead.
+  // The title/key/time/tempo/style header is deliberately NOT scaled by
+  // `fontSize` — that preference is about the body's chord/lyric content
+  // specifically (matching the on-screen preview it's named after), not the
+  // document's own fixed-size masthead.
   doc.setFont("helvetica", "bold");
   doc.setFontSize(18);
   ensureSpace(sizing.lineHeight + 6);
@@ -343,7 +345,11 @@ export function buildSongPdf(
   doc.setFont("helvetica", "normal");
   doc.setFontSize(11);
   ensureSpace(sizing.lineHeight);
-  const headerParts = [`Key: ${formatKeyLabel(key)}`, `Time: ${defaultTimeSig[0]}/${defaultTimeSig[1]}`];
+  const headerParts = [
+    `Key: ${formatKeyLabel(key)}`,
+    `Time: ${defaultTimeSig[0]}/${defaultTimeSig[1]}`,
+    `Tempo: ${clampBpm(tempo)} BPM`,
+  ];
   if (style.trim()) headerParts.push(`Style: ${style.trim()}`);
   drawText(doc, headerParts.join("    "), PAGE_MARGIN, y, [0, 0, 0]);
   y += sizing.lineHeight + sizing.sectionGap;

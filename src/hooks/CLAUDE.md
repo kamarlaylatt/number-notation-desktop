@@ -90,7 +90,7 @@ comment) only sees route changes — both of these are local component state
 inside `EditorPage`, never touching the URL, so GA has no way to observe them
 on its own.
 
-## Twenty hooks — don't blur their jobs
+## Twenty-two hooks — don't blur their jobs
 
 - `use-song-actions.ts` — structure CRUD (sections/bars/beats/key/arrangement/lyrics).
   Pure store glue, zero Tauri. Contains **no** undo/redo code: every mutation here
@@ -156,6 +156,21 @@ on its own.
   one call site the editor actually needs (see
   `src/components/chord-builder/CLAUDE.md`). No Tauri involved — it lives here
   because it's not pure, not because it touches native APIs.
+- `use-metronome.ts` — the Web Audio metronome engine: lazily creates an
+  `AudioContext` inside the play click (plain-browser autoplay policy), schedules
+  oscillator clicks against `currentTime` with a 25 ms lookahead, and pumps the
+  audio clock into a `currentBeat` index for the LEDs. It is called by
+  `chord-builder/metronome-bar.tsx`, **not** `EditorPage` — `currentBeat` changes up
+  to ~7 times/s, and lifting it to the page hub would re-render every section/bar.
+  Ephemeral playback state only; the song tempo stays in `editor-store.ts`. No
+  Tauri. Like `api-client.ts`, the scheduler/AudioContext half is untested by
+  design; the deterministic math is `lib/metronome.ts`.
+- `use-metronome-settings.ts` — `{ volume, muted, setVolume, setMuted, toggleMuted }`
+  backed by two `localStorage` keys (`chord-metronome-volume`/
+  `chord-metronome-muted`). Same non-song-data reasoning as `use-notation-style.ts`;
+  it must not participate in undo, dirty tracking or `resetDraft`. Consumed by
+  `EditorPage` (passes volume/muted to the transport and wires the mute key) and
+  `SettingsPage` (volume slider).
 - `use-notation-style.ts` — `useNotationStyle()` returns `{ notationStyle,
   setNotationStyle }` for the "dash vs slash" rest-notation preference, backed
   by `localStorage` directly (not the store, not Tauri) — same non-Tauri

@@ -32,13 +32,16 @@ src/
                      error-to-toast-text mapping. Unit-tested.
     api-client.ts   apiRequest() — the `fetch` transport for
                      simple-notation-api (see Backend API below)
-    constants.ts    Shared limits and UI timing constants
+    constants.ts    Shared limits, UI timing constants and preference keys
+    metronome.ts    Pure BPM/tap-tempo math for the transport
   hooks/        Glue between the store, Tauri APIs and components
     use-song-actions.ts         Structure CRUD (sections/bars/beats/key/arrangement)
     use-song-file-io.ts         Save/open/export — most Tauri plugin calls live here
     use-open-external.ts        Opens a URL via the OS handler, not the app's webview
     use-unsaved-changes-guard.ts  Promise-based "save first?" dialog flow
     use-menu-events.ts          Native File-menu event wiring (subscribe once)
+    use-metronome.ts            Web Audio metronome engine (transport)
+    use-metronome-settings.ts   Persisted metronome volume/mute preferences
   store/        editor-store.ts — the single Zustand store
   components/
     chord-builder/  Editor UI (toolbar, section list/cards, picker sheet, preview)
@@ -167,6 +170,35 @@ Four decisions worth knowing, each with a rationale in
 - Free-text inputs must **not** write to the store per keystroke, or the browser's
   native undo inside them would push history entries instead of consuming them.
   `chord-builder/draft-input.tsx` is the shared commit-on-blur input.
+
+## Metronome transport
+
+`tempo` is the song's existing top-level BPM number (20–400, default 120); the
+editor's TEMPO bar is its first UI, so saving/opening a song already preserves it
+— no schema change. The bar sits inside the sticky `EditorToolbar` and is visible
+on both the Edit and Preview tabs; in the narrow layout it stays visible while the
+click is playing even when the toolbar collapses.
+
+- `src/lib/metronome.ts` — pure BPM parsing/clamping, seconds-per-beat,
+  beats-per-bar and tap-tempo estimation (median interval). Tested.
+- `src/hooks/use-metronome.ts` — Web Audio oscillator clicks scheduled against
+  `AudioContext.currentTime` with a 25 ms lookahead; a rAF queue lights the
+  current beat LED. The AudioContext is created/resumed inside the play click
+  (plain-browser autoplay policy) and playback stops on `visibilitychange`.
+  Playback state stays local to the transport, so the editor tree does not
+  re-render on every beat.
+- `src/hooks/use-metronome-settings.ts` — volume/mute in localStorage, not song
+  data (no undo, dirty tracking or `resetDraft` participation).
+- The downbeat is accented ("tik", higher/louder); other beats are "tok". Beats
+  per bar follow `defaultTimeSig[0]`; per-bar signatures are not walked — this is
+  a practice metronome, not arrangement playback.
+- Tap tempo ends on a 2 s quiet gap and commits once, so a tap gesture is one
+  undo step rather than one per tap. BPM text entry uses `DraftInput` for the same
+  reason.
+
+No dependency, CSP entry, Tauri capability or Rust change is needed: the clicks
+are generated in-process by `OscillatorNode`s. A future sampled click would need
+`media-src 'self' data: blob:` in both `csp` and `devCsp`.
 
 ## Rendering pipeline
 
@@ -391,10 +423,11 @@ analytics that talks to a third party rather than `simple-notation-api`.
 
 ## Testing & tooling
 
-- `npm test` — Vitest over `src/lib` (music rendering, file parsing, and the
-  `.sn` codec's encode/decode round-trip + legacy-format fallbacks, in
-  `song-file.test.ts`). The `buildPreviewText` golden test locks the exact
-  preview format; extend it when the format intentionally changes.
+- `npm test` — Vitest over `src/lib` (music rendering, file parsing, the
+  metronome's BPM/tap math in `metronome.test.ts`, and the `.sn` codec's
+  encode/decode round-trip + legacy-format fallbacks in `song-file.test.ts`).
+  The `buildPreviewText` golden test locks the exact preview format; extend it
+  when the format intentionally changes.
 - `npm run lint` — ESLint flat config (ts-eslint + react-hooks).
 - `npm run typecheck` / `npm run build` — strict TS.
 - Rust: `cargo check` / `cargo clippy` in `src-tauri/`. No Rust unit tests
@@ -409,6 +442,7 @@ analytics that talks to a third party rather than `simple-notation-api`.
   automatically.
 - Keep `PANEL_CLOSE_ANIMATION_MS` in sync with the `duration-[180ms]` classes
   in `chord-picker-sheet.tsx`.
-- `tempo` is stored and persisted but has no UI yet.
+- The metronome transport lives in the sticky `EditorToolbar`; its split-mode
+  row height is part of `--editor-chrome-h` (keep that measurement in sync).
 - Known limitation: recent-file entries can outlive their fs grant on
   Android; the save/open fallbacks handle this gracefully.

@@ -98,7 +98,10 @@ page-level horizontal scroll.
 The preview column is `sticky top-[var(--editor-chrome-h)]` in split mode, where
 `--editor-chrome-h` (`src/globals.css`) is `--safe-top` plus the combined height
 of `SiteHeader` and the sticky `EditorToolbar` **as it renders in split mode** —
-i.e. without the tab-bar row, since `showTabBar` is false there. (The
+i.e. without the tab-bar row but **with** the tempo/metronome transport row, since
+`showTabBar` is false there. The transport added ~47px to the old 138px total;
+the variable is now `calc(11.75rem + var(--safe-top))` and must be re-measured if
+the transport or any other toolbar row changes height. (The
 `--safe-top` term is the Android status-bar inset; every top-anchored offset in
 the app needs it — see `../CLAUDE.md`.) **This is a hand-maintained
 invariant, not a computed one** — if either component's row count or height
@@ -204,8 +207,10 @@ occurrences, in and out).
   instead of shrinking it (and `use-editor-history.ts` steps aside inside text
   fields precisely so native undo can work there). `draft-input.tsx` packages the
   pattern for an always-visible field — the toolbar's title and style inputs use
-  it. The three click-to-edit fields above still implement it inline; they could
-  adopt `DraftInput` but haven't been converted.
+  it, as does the transport's BPM field (with its optional `normalize` hook to
+  clamp/reject a draft before commit, and `inputMode="numeric"`). The three
+  click-to-edit fields above still implement it inline; they could adopt
+  `DraftInput` but haven't been converted.
   Its two subtleties, if you touch it: `blur()` dispatches its handler
   *synchronously*, so Escape sets a **ref** (not state) to tell the blur handler
   to discard, and Enter merely blurs rather than committing — making blur the
@@ -332,24 +337,56 @@ otherwise hides: a section can be written and never placed in the arrangement,
 so it never plays. `EditorPage` derives the set once
 (`arrangedSectionIds`, memoised on `song.arrangement`) and passes it through
 `SectionList` / `LyricsList`; the cards never read the store themselves, per the
-layering rule in `../CLAUDE.md`. Keep the LED meaningful — it is the one place
-in the app that uses this affordance, and adding decorative always-on LEDs
-elsewhere would spend that signal.
+layering rule in `../CLAUDE.md`.
+
+The metronome transport's beat LEDs are the **second** intentional use: one
+`.led` per beat, the downbeat amber (`.led-on`), beats 2..N green
+(`.led-signal.led-on`, using `--signal`), with `.led-beat` shortening the base
+`.led`'s 200 ms fade to 80 ms so the flash stays crisp at high BPM. They are
+functional, not decorative — don't add a third always-on LED use without a
+signal to carry.
+
+## The tempo/metronome transport
+
+`metronome-bar.tsx` is the TEMPO row inside `EditorToolbar`'s sticky
+`EDITOR_SHELL` div, between Row 2 and Row 3. It is presentational (props from
+`EditorPage`: `bpm`, `beatsPerBar`, `volume`, `muted`, `onBpmChange`,
+`onToggleMute`) but calls `useMetronome` itself, like `PreviewPanel` calls
+`useMediaQuery` — beat state must stay local or the whole editor would re-render
+on every beat.
+
+- BPM uses `DraftInput` with `normalize`/`inputMode`; invalid text reverts and
+  `parseBpmInput` clamps 20–400. One commit = one undo step.
+- Tap tempo collects `performance.now()` timestamps, shows a local preview, and
+  commits once after the 2 s `TAP_RESET_MS` quiet window (or when play is
+  pressed). That is what keeps a 4-tap gesture to one undo step, not four.
+- LEDs: one per `defaultTimeSig[0]` beat; downbeat amber, others green
+  (`--signal`); the current beat comes from the hook's rAF queue.
+- The bar is hidden with `collapsed && !playing` via the `hidden` class, never
+  conditional rendering, so an in-progress BPM draft survives a scroll collapse.
+- `EditorPage` owns `useMetronomeSettings` (volume/muted/toggleMuted) and passes
+  them down; the settings are localStorage, not song data.
 
 ## The toolbar collapses on scroll, in the narrow layout only
 
 `EditorPage` computes `toolbarCollapsed` via `useScrollCollapse({enabled:
-!isSplit})` and passes it to `EditorToolbar` as `collapsed`. While true, only
-the title and Row 2 (key/time/style) hide, leaving one line: Key on the left,
-Undo/Redo/Save/Menu grouped on the right (`ml-auto` on that group, rather than
-relying on the title's `flex-1` to do the pushing, since the title is exactly
-what's hidden). Scrolling back up (or returning near the top) restores the
-rest. Two things deliberately stay visible through the collapse rather than
-joining the hide list:
+!isSplit})` and passes it to `EditorToolbar` as `collapsed`. While true, the
+title and Row 2 (key/time/style) hide, as does the transport row when the
+metronome is stopped. While the metronome is playing, the transport stays
+visible (its own local `playing` state) so the stop key and beat LEDs remain
+reachable; stopping hides it again. That leaves the compact row: Key on the
+left, Undo/Redo/Save/Menu grouped on the right (`ml-auto` on that group, rather
+than relying on the title's `flex-1` to do the pushing, since the title is
+exactly what's hidden), plus the transport's own line while playing. Scrolling
+back up (or returning near the top) restores the rest. Three things
+deliberately stay visible through the collapse rather than joining the hide
+list:
 
 - **Row 3's Edit/Preview toggle** — the only way to switch panes in the narrow
   layout; hiding it would strand the user on whichever pane they scrolled
   away on.
+- **The transport row while the metronome is playing** — its stop key and beat
+  LEDs must remain reachable; it hides once playback stops.
 - **The Menu (⋮) dropdown** — losing New/Open/Recent Songs/Export while
   scrolled would be a real capability gap on a device with no menu bar
   (Android), not just a visual compaction.

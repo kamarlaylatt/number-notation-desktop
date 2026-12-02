@@ -51,6 +51,15 @@ export const NOTATION_STYLE_STORAGE_KEY = "chord-notation-style";
  *  a global UI preference, not song data. */
 export const PREVIEW_FONT_SIZE_STORAGE_KEY = "chord-preview-font-size";
 
+/** localStorage keys for the metronome volume/mute preferences (see
+ *  `use-metronome-settings.ts`) — global UI state, not song data, so they stay
+ *  out of `editor-store.ts`, undo history and dirty tracking. */
+export const METRONOME_VOLUME_STORAGE_KEY = "chord-metronome-volume";
+export const METRONOME_MUTED_STORAGE_KEY = "chord-metronome-muted";
+
+/** Initial click volume (0..1) before the user has moved the Settings slider. */
+export const DEFAULT_METRONOME_VOLUME = 0.7;
+
 /** How long `apiRequest` waits before aborting (see `lib/api-client.ts`). A
  *  webview `fetch` against an unreachable host otherwise hangs indefinitely
  *  with no user-visible failure — the spinner just never stops. */

@@ -166,13 +166,15 @@
      navigation bar on a phone and is simply never seen. */
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 
-  /* SiteHeader (--header-h) + the 2-row sticky EditorToolbar as it renders in
-     the split layout (title/actions row + key/time/style row — the tab-bar row
-     is hidden there, see `showTabBar`). The split-layout preview column
-     sticks to this offset. The toolbar part was measured via preview_inspect
-     at 138px (with a couple of px of margin) — re-measure if header/toolbar
-     row heights change. */
-  --editor-chrome-h: calc(8.75rem + var(--safe-top));
+  /* SiteHeader (--header-h) + the 3-row sticky EditorToolbar as it renders in
+     the split layout (title/actions row + key/time/style row + the tempo/
+     metronome transport row — the tab-bar row is hidden there, see
+     `showTabBar`). The split-layout preview column sticks to this offset.
+     The previous 2-row total measured 138px; the transport row adds ~47px
+     (including its space-y gap), so this rounds up to 188px with margin.
+     Re-measure with preview_inspect at ≥lg if header/toolbar row heights
+     change. */
+  --editor-chrome-h: calc(11.75rem + var(--safe-top));
 }
 
 /* --- Dark: "blackface" (the primary look) -------------------------------- */
@@ -354,8 +356,9 @@
   }
 
   /* Status LED. `.led` on its own is the unlit state; add `.led-on` to light it.
-     Used on section cards, where lit means "this section is in the
-     arrangement" — see components/chord-builder/CLAUDE.md. */
+     Two intentional uses: section cards, where lit means "this section is in
+     the arrangement", and the metronome transport's beat LEDs. Both are
+     functional signals, not decoration — see components/chord-builder/CLAUDE.md. */
   .led {
     display: inline-block;
     width: 0.4375rem;
@@ -371,6 +374,17 @@
   .led-on {
     background-color: var(--led);
     box-shadow: 0 0 6px -1px var(--led);
+  }
+  /* Beat LEDs flash on every beat, so the status LED's 200ms fade would blur
+     them above ~100 BPM. The reduced-motion rule below still sets
+     `transition: none` on `.led`, which this modifier cannot override. */
+  .led-beat {
+    transition-duration: 80ms;
+  }
+  /* Beats 2..N use the green --signal; beat 1 keeps the amber --led accent. */
+  .led-signal.led-on {
+    background-color: var(--signal);
+    box-shadow: 0 0 6px -1px var(--signal);
   }
 
   /* The instrument display. Deliberately keeps its own contrast relationship,

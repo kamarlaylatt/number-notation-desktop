@@ -61,7 +61,19 @@ Dark Mode/Chord Notation's Switch and two-button segment, this one and the
 notation-style segment above it both needed a responsive stack-below-`sm`
 layout — see `settings-page.tsx` — because a phone-width row otherwise
 squeezes the segment past its min-content width and `.rack-segment` clips
-the overflow rather than wrapping it).
+the overflow rather than wrapping it). Its fourth control is a native range
+slider reading/writing `useMetronomeSettings()` (`src/hooks/CLAUDE.md`) for the
+metronome click volume — same non-song-data, its-own-localStorage pattern. The
+mute key lives in the editor's transport bar rather than here, so this page
+only sets the level.
+
+`EditorPage` wires the transport: it reads `tempo`/`setTempo` from the store,
+calls `useMetronomeSettings()`, and passes a `metronome` prop object to
+`EditorToolbar` (which renders `MetronomeBar` inside its sticky container). The
+bar owns `useMetronome` locally, so `currentBeat` re-renders only the transport,
+not the editor tree. The metronome is editor-scoped: navigating to
+Settings/Recent Songs unmounts `EditorPage`, closes the AudioContext and stops
+the click. That is intentional — there is no app-global transport.
 
 `FeedbackPage`'s form state (`message`/`email`) is local `useState`, not the
 Zustand store — it's scratch UI state, not song-draft data, so it correctly

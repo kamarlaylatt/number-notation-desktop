@@ -6,6 +6,13 @@ the undo/redo stacks `past`/`future`. There is intentionally no second store —
 new global state goes in here, not a new `create()` call, so `hooks/` has one
 place to read from.
 
+`tempo` now has its first UI: the editor's TEMPO/metronome transport. It still
+goes through `setTempo`, so BPM edits are undoable and dirty-tracked for free.
+The transport's BPM field uses `DraftInput` (one write per editing session) and
+tap tempo commits once after its 2 s quiet window — never one `setTempo` per
+keystroke or per tap. Metronome volume/mute are **not** in this store; they are
+localStorage preferences (`use-metronome-settings.ts`).
+
 > **When adding fields to the store, also update this file and `src/lib/song-file.ts`'s
 > `normalizeStructure()` and `serializeSongFile()`** — persistence and dirty detection
 > depend on these being synchronized.

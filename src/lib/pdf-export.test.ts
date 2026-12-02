@@ -43,7 +43,7 @@ describe('buildSongPdf', () => {
     // emitting the *entire* string as raw UTF-16BE code units — recognizable
     // as an 0x00 byte before every character. Before the fix this made a whole
     // bar line render as garbage in a PDF viewer, not just the accidental.
-    const bytes = buildSongPdf('Song', '', numberModeStructureWithAccidentals(), 'chords')
+    const bytes = buildSongPdf('Song', 120, '', numberModeStructureWithAccidentals(), 'chords')
     const raw = Buffer.from(bytes).toString('latin1')
 
     const utf16beNullPrefix = /\(\x00/
@@ -99,7 +99,7 @@ describe('buildSongPdf', () => {
       },
     }
 
-    const bytes = buildSongPdf('Song', '', structure, 'chords')
+    const bytes = buildSongPdf('Song', 120, '', structure, 'chords')
     const raw = Buffer.from(bytes).toString('latin1')
     expect(raw).toContain('(C) Tj')
     expect(raw).toContain('(F) Tj')
@@ -127,7 +127,7 @@ describe('buildSongPdf', () => {
       },
     }
 
-    const bytes = buildSongPdf('Song', '', structure, 'chords')
+    const bytes = buildSongPdf('Song', 120, '', structure, 'chords')
     const raw = Buffer.from(bytes).toString('latin1')
 
     // No drawn text run contains a bar-separator character.
@@ -156,11 +156,17 @@ describe('buildSongPdf', () => {
 
     // Omitting fontSize defaults to 'base' — must match the PDF's original,
     // pre-preference 11pt body font exactly (byte-for-byte with older output).
-    const base = Buffer.from(buildSongPdf('Song', '', structure, 'chords')).toString('latin1')
+    const base = Buffer.from(buildSongPdf('Song', 120, '', structure, 'chords')).toString('latin1')
     expect(base).toContain('/F5 11 Tf')
 
-    const xxl = Buffer.from(buildSongPdf('Song', '', structure, 'chords', 'dash', '2xl')).toString('latin1')
+    const xxl = Buffer.from(buildSongPdf('Song', 120, '', structure, 'chords', 'dash', '2xl')).toString('latin1')
     expect(xxl).toContain('/F5 18 Tf')
     expect(xxl).not.toContain('/F5 11 Tf')
+  })
+
+  it('includes the tempo in the PDF header', () => {
+    const bytes = buildSongPdf('Song', 92, '', numberModeStructureWithAccidentals(), 'chords')
+    const raw = Buffer.from(bytes).toString('latin1')
+    expect(raw).toContain('Tempo: 92 BPM')
   })
 })

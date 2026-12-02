@@ -91,6 +91,19 @@ stacks are in-memory only (`partialize` keeps them out of localStorage; `loadSon
 and `resetDraft` clear them), and `nextSectionId` is deliberately not part of a
 snapshot so section ids stay monotonic across an undo.
 
+**Tempo has one song field and one transport.** `tempo` is the existing top-level
+`SongFile` number — already serialized, parsed, undo-tracked and dirty-tracked; the
+editor's TEMPO bar is its first UI. Pure BPM/tap math lives in `src/lib/metronome.ts`
+(tested), the Web Audio scheduler in `src/hooks/use-metronome.ts` (browser-only,
+untested by design like `api-client.ts`), volume/mute preferences in
+`use-metronome-settings.ts` (localStorage, not song data), and the presentational
+transport in `chord-builder/metronome-bar.tsx`, mounted inside the sticky
+`EditorToolbar`. Beats per bar come from `defaultTimeSig[0]`; per-bar signatures
+are not walked (this is a practice metronome, not arrangement playback). BPM entry
+must go through `DraftInput` and tap tempo must commit **once per session** —
+`setTempo` records one undo step per call. No Web Audio dependency, CSP entry or
+Tauri capability is involved (oscillators are in-process).
+
 **The `.sn` codec is plain TypeScript, not Rust** (`SN1\0` magic + raw deflate via
 the Web Streams `CompressionStream`/`DecompressionStream` APIs, in `song-file.ts`).
 There is no key — this is obfuscation against casual inspection (Notepad, "open

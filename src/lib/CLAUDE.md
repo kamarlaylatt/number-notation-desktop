@@ -1,9 +1,9 @@
 # CLAUDE.md — src/lib
 
 Pure domain logic. No React, no Tauri imports. **This is the only directory
-with automated tests** (`music.test.ts`, `song-file.test.ts`, `pdf-export.test.ts`,
-`history.test.ts`, `api.test.ts`, run by `npm test`); anything here should stay
-unit-testable in a plain Node environment.
+with automated tests** (`music.test.ts`, `song-file.test.ts`, `metronome.test.ts`,
+`pdf-export.test.ts`, `history.test.ts`, `api.test.ts`, run by `npm test`); anything
+here should stay unit-testable in a plain Node environment.
 
 One file here is a transport wrapper rather than pure logic — `api-client.ts`
 (`fetch`). The pattern: push everything decidable *without* the transport into a
@@ -25,6 +25,14 @@ file — `encodeSongFile`/`decodeSongFile` included — is pure and tested.
   parser/normalizer/serializer, and the `.sn` binary container codec (custom
   magic header + raw DEFLATE via the Web Streams `CompressionStream`/
   `DecompressionStream` APIs — no native/Tauri dependency).
+- `metronome.ts` — pure BPM/tap-tempo math for the editor's TEMPO transport:
+  `clampBpm`/`parseBpmInput` (20–400, shared with the `.sn` parser's range),
+  `secondsPerBeat`, `beatsPerBar`/`normalizeBeatsCount`, and
+  `bpmFromTapTimestamps` (median interval, so one badly-timed tap doesn't
+  dominate). `TAP_RESET_MS` is the 2 s quiet window that ends a tap session.
+  No React, AudioContext or `performance.now()` here — the timestamps are
+  arguments, so `metronome.test.ts` runs in the node environment. The actual
+  Web Audio scheduler is `src/hooks/use-metronome.ts`.
 - `pdf-export.ts` — jsPDF layout built on top of `renderArrangement()`. The
   "chords"/"cl" modes draw bars as colored per-token `doc.text()` calls (amber
   for a chord, gray for a rest, mirroring `ChordTokens` on screen) plus
@@ -37,7 +45,7 @@ file — `encodeSongFile`/`decodeSongFile` included — is pure and tested.
   size, line height, section gap, and every separator/token spacing constant
   — via the `PDF_SIZING` lookup table, one entry per size, mirroring
   `preview-panel.tsx`'s `FONT_SIZE_CLASSES`; add a new size by extending both
-  tables together. The document title/key/time/style header stays a fixed
+  tables together. The document title/key/time/tempo/style header stays a fixed
   18pt regardless, since the preference is specifically about the same
   content the on-screen preview's text-size setting controls, not the whole
   document. The RGB constants at the top of the file are hand-sampled from

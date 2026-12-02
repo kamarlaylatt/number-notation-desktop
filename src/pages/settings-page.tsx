@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
-import { SettingsIcon, XIcon } from "lucide-react";
+import { SettingsIcon, Volume1Icon, XIcon } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { useMetronomeSettings } from "@/hooks/use-metronome-settings";
 import { useNotationStyle } from "@/hooks/use-notation-style";
 import { usePreviewFontSize, type PreviewFontSize } from "@/hooks/use-preview-font-size";
 import { EDITOR_SHELL } from "@/lib/constants";
@@ -26,14 +27,16 @@ const FONT_SIZE_OPTIONS: { value: PreviewFontSize; label: string; className: str
  *  reached from `SiteHeader`'s gear icon: the dark-mode switch (the header's
  *  own `ThemeToggle` stays as the one-tap shortcut — both just read/write the
  *  same `next-themes` state, so there's nothing to keep in sync), the
- *  chord-notation-style segmented control (`use-notation-style.ts`), and the
- *  preview text-size segmented control (`use-preview-font-size.ts`) — both
- *  separate global preferences persisted independently of the song draft. */
+ *  chord-notation-style segmented control (`use-notation-style.ts`), the
+ *  preview text-size segmented control (`use-preview-font-size.ts`), and the
+ *  metronome volume slider (`use-metronome-settings.ts`) — all separate global
+ *  preferences persisted independently of the song draft. */
 export function SettingsPage() {
   const navigate = useNavigate();
   const { resolvedTheme, setTheme } = useTheme();
   const { notationStyle, setNotationStyle } = useNotationStyle();
   const { fontSize, setFontSize } = usePreviewFontSize();
+  const { volume, setVolume } = useMetronomeSettings();
   const [mounted, setMounted] = useState(false);
 
   // Avoid a flash — the resolved theme is only known on the client.
@@ -132,6 +135,35 @@ export function SettingsPage() {
                   {option.label}
                 </button>
               ))}
+            </div>
+          </div>
+
+          {/* Native range rather than a segmented control: volume is a
+              continuous value, and the app has no `ui/Slider` primitive. The
+              mute key lives in the transport bar; this row only sets the
+              persisted level. */}
+          <div className="rack-panel flex flex-col gap-3 p-4 mt-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+            <div>
+              <div className="font-medium">Metronome Volume</div>
+              <div className="text-sm text-muted-foreground">
+                Set how loud the tempo click is. Mute it from the transport bar.
+              </div>
+            </div>
+            <div className="flex items-center gap-2 sm:shrink-0">
+              <Volume1Icon className="size-4 text-muted-foreground" />
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={Math.round(volume * 100)}
+                onChange={(e) => setVolume(Number(e.target.value) / 100)}
+                aria-label="Metronome volume"
+                className="w-40 accent-primary"
+              />
+              <span className="w-10 text-right font-chart text-sm">
+                {Math.round(volume * 100)}%
+              </span>
             </div>
           </div>
         </div>

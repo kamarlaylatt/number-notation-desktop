@@ -197,7 +197,7 @@ export function useSongFileIo() {
   }
 
   async function savePdf(mode: PreviewMode) {
-    const bytes = buildSongPdf(title, style, structure, mode, notationStyle, fontSize);
+    const bytes = buildSongPdf(title, tempo, style, structure, mode, notationStyle, fontSize);
 
     if (!isTauri()) {
       downloadBytes(bytes, `${baseName}.pdf`, "application/pdf");
