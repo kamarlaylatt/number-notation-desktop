@@ -2,7 +2,8 @@
 
 Pure domain logic. No React, no Tauri imports. **This is the only directory
 with automated tests** (`music.test.ts`, `song-file.test.ts`, `metronome.test.ts`,
-`pdf-export.test.ts`, `history.test.ts`, `api.test.ts`, run by `npm test`); anything
+`pdf-export.test.ts`, `history.test.ts`, `api.test.ts`, `support-prompt.test.ts`,
+run by `npm test`); anything
 here should stay unit-testable in a plain Node environment.
 
 One file here is a transport wrapper rather than pure logic — `api-client.ts`
@@ -150,6 +151,22 @@ file — `encodeSongFile`/`decodeSongFile` included — is pure and tested.
   basename extractor for the Recent Songs page, mirroring the same
   last-path-segment logic `build_menu` uses in `src-tauri/src/lib.rs` for the
   native Recents submenu's labels.
+- `support-prompt.ts` — pure progression for the recurring "support Simple
+  Notation" prompt: `pickSupportPromptTrigger` (a random save index in the
+  inclusive 10–20 window), `createSupportPromptProgress`,
+  `normalizeSupportPromptProgress` (the forgiving localStorage hardening),
+  `recordSupportPromptSave` (counts a successful save and reports whether the
+  prompt is due) and `isSupportPromptPending` (the prompt stays pending from
+  the trigger onward, so a reload/remount or an ignored close can't silently
+  drop it). Dismissing/acting on it (`use-support-prompt.ts`'s
+  `dismissPrompt`) persists a fresh cycle — count 0 and a new random trigger —
+  so it recurs every 10–20 saves. Stored records carry `version: 3`; older
+  v1/v2 records keep their count/trigger but lose their old automatic `shown`
+  flag, so an already-earned prompt opens once on the next mount. Persistence
+  and the dialog's open state are `hooks/use-support-prompt.ts`;
+  `use-song-file-io.ts` calls `recordSave` only after a write actually
+  succeeds, so cancelled/failed saves don't count.
+  `SUPPORT_PROMPT_STORAGE_KEY` in `constants.ts` is the localStorage key.
 - `constants.ts` — shared numeric limits and UI timing constants, several of
   which are duplicated on the Rust side (see below) or in a component's class
   string — check both ends before changing a value here. Also holds two

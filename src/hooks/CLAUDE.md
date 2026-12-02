@@ -90,7 +90,7 @@ comment) only sees route changes — both of these are local component state
 inside `EditorPage`, never touching the URL, so GA has no way to observe them
 on its own.
 
-## Twenty-two hooks — don't blur their jobs
+## Twenty-three hooks — don't blur their jobs
 
 - `use-song-actions.ts` — structure CRUD (sections/bars/beats/key/arrangement/lyrics).
   Pure store glue, zero Tauri. Contains **no** undo/redo code: every mutation here
@@ -112,7 +112,26 @@ on its own.
   batch/multi-file operation here: a multi-select `open()` picker, then for
   each path a decode-via-`legacy-sn-migration.ts`/re-encode-via-`encodeSongFile`/
   write-back-to-the-same-path loop — it never touches the editor store, since
-  it's a standalone file-system operation, not a "load this song" one.
+  it's a standalone file-system operation, not a "load this song" one. It also
+  returns the recurring support prompt's `supportPromptOpen`/
+  `dismissSupportPrompt` (via `use-support-prompt.ts` below), and calls its
+  `recordSave` from `writeSongTo`/`downloadSongFile` — i.e. only after a real
+  write, never on a cancelled Save As.
+- `use-support-prompt.ts` — `{ promptOpen, recordSave, dismissPrompt }`
+  for the recurring "support Simple Notation" dialog, backed by one
+  `localStorage` key (`chord-support-prompt`, `{ version, saveCount, triggerAt }`)
+  and the pure progression in `lib/support-prompt.ts`. Each cycle opens the
+  prompt on a random save between 10 and 20; the cycle stays pending from that
+  save onward and reopens on mount until the user explicitly acknowledges it.
+  `dismissPrompt` is that acknowledgment and starts the next cycle (count 0,
+  fresh random trigger), so the prompt recurs every 10–20 saves. The dialog
+  deliberately ignores Escape/backdrop close, so a cycle can't be consumed
+  before it's read. Stored records are versioned (`version: 3`); older v1/v2
+  records keep their count/trigger but lose the automatic `shown` flag, so an
+  already-earned prompt opens once on the next mount. Same
+  non-song-data reasoning as `use-metronome-settings.ts` below — no undo,
+  dirty tracking or `resetDraft` participation. Consumed through
+  `useSongFileIo`; `EditorPage` renders `support-prompt-dialog.tsx` from it.
 - `use-open-external.ts` — `useOpenExternal()` returns one async function,
   `openExternal(url)`, that opens a URL (`https://…`, `mailto:`, `tel:`) in
   the OS's default handler via `@tauri-apps/plugin-opener`'s `openUrl`, or

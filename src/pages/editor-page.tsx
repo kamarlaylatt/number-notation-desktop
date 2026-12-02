@@ -26,6 +26,7 @@ import LyricsList from "@/components/chord-builder/lyrics-list";
 import PreviewPanel from "@/components/chord-builder/preview-panel";
 import SectionList from "@/components/chord-builder/section-list";
 import UnsavedChangesDialog from "@/components/chord-builder/unsaved-changes-dialog";
+import { SupportPromptDialog } from "@/components/support-prompt-dialog";
 import { EDITOR_SHELL } from "@/lib/constants";
 import { type PreviewMode } from "@/lib/music";
 import { cn } from "@/lib/utils";
@@ -96,7 +97,8 @@ export function EditorPage() {
   // here: it's a separate route, so this component (and its keydown
   // listener) is unmounted whenever Recent Songs is showing.
   const history = useEditorHistory({
-    enabled: !guard.dialogOpen && !formatPrompt.dialogOpen,
+    enabled:
+      !guard.dialogOpen && !formatPrompt.dialogOpen && !fileIo.supportPromptOpen,
   });
 
   // Only the narrow layout collapses the toolbar on scroll — the desktop
@@ -129,6 +131,13 @@ export function EditorPage() {
     await fileIo.copyPreviewText(mode);
   }
 
+  // Dismiss before navigating so the prompt can't linger over the Support
+  // page if this component remounts mid-transition.
+  function goToSupportFromPrompt() {
+    fileIo.dismissSupportPrompt();
+    navigate("/support");
+  }
+
   useMenuEvents({
     onNew: guardedNew,
     onSave: fileIo.saveSong,
@@ -157,6 +166,11 @@ export function EditorPage() {
         open={formatPrompt.dialogOpen}
         action={formatPrompt.action}
         onResolve={formatPrompt.resolveDialog}
+      />
+      <SupportPromptDialog
+        open={fileIo.supportPromptOpen}
+        onDismiss={fileIo.dismissSupportPrompt}
+        onGoToSupport={goToSupportFromPrompt}
       />
 
       <EditorToolbar

@@ -60,6 +60,13 @@ export const METRONOME_MUTED_STORAGE_KEY = "chord-metronome-muted";
 /** Initial click volume (0..1) before the user has moved the Settings slider. */
 export const DEFAULT_METRONOME_VOLUME = 0.7;
 
+/** localStorage key for the recurring "support Simple Notation" prompt's
+ *  progression (`{ version, saveCount, triggerAt }`, see
+ *  `use-support-prompt.ts` and `lib/support-prompt.ts`) — engagement state, not
+ *  song data, so it stays out of `editor-store.ts`, undo history and dirty
+ *  tracking. */
+export const SUPPORT_PROMPT_STORAGE_KEY = "chord-support-prompt";
+
 /** How long `apiRequest` waits before aborting (see `lib/api-client.ts`). A
  *  webview `fetch` against an unreachable host otherwise hangs indefinitely
  *  with no user-visible failure — the spinner just never stops. */

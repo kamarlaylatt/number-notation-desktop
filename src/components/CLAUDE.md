@@ -33,6 +33,17 @@ any screen the app cold-starts into, not just the editor. See
 `src/hooks/CLAUDE.md`'s network-hooks section for `use-version-check.ts`,
 the hook behind it.
 
+`support-prompt-dialog.tsx` is the recurring "support Simple Notation" prompt
+(note the `.rack-label` title styling shared with the other `AlertDialog`s).
+Unlike `VersionCheckDialog` it is dismissible, but only through its own
+"Not now"/"Go to Support" buttons — it deliberately omits `onOpenChange` so
+Escape can't close it before it's read; either button acknowledges the cycle
+and starts the next 10–20-save countdown via `hooks/use-support-prompt.ts`.
+Unlike the chord-builder dialogs it isn't about the draft: `EditorPage`
+renders it from `fileIo.supportPromptOpen`, and "Go to Support" dismisses it
+then calls `navigate("/support")`. The save-count trigger and persistence live
+in `hooks/use-support-prompt.ts` — don't move counting into this component.
+
 `ThemeProvider` is *almost* a pass-through over `next-themes`: the one thing it
 adds is reading the CSP nonce Tauri stamps onto `index.html`'s inline `<style>`
 and forwarding it as next-themes' `nonce` prop. Without that,

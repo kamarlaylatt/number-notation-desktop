@@ -18,6 +18,7 @@ import {
 import { useEditorStore } from "@/store/editor-store";
 import { useNotationStyle } from "@/hooks/use-notation-style";
 import { usePreviewFontSize } from "@/hooks/use-preview-font-size";
+import { useSupportPrompt } from "@/hooks/use-support-prompt";
 
 /** Browser fallback for native save: triggers a normal file download. */
 function downloadBytes(bytes: Uint8Array, filename: string, mimeType: string) {
@@ -67,6 +68,7 @@ export function useSongFileIo() {
   const resetDraft = useEditorStore((s) => s.resetDraft);
   const { notationStyle } = useNotationStyle();
   const { fontSize } = usePreviewFontSize();
+  const supportPrompt = useSupportPrompt();
 
   const baseName = title.trim() || "song";
   const isDirty = useMemo(
@@ -130,6 +132,7 @@ export function useSongFileIo() {
     setCurrentFilePath(path);
     setSavedSnapshot(snapshot);
     rememberRecent(path);
+    supportPrompt.recordSave();
     toast.success("Song saved");
   }
 
@@ -146,6 +149,7 @@ export function useSongFileIo() {
     downloadBytes(bytes, `${baseName}.sn`, "application/octet-stream");
     setCurrentFilePath(`${baseName}.sn`);
     setSavedSnapshot(snapshot);
+    supportPrompt.recordSave();
     toast.success("Song downloaded");
     return true;
   }
@@ -398,6 +402,8 @@ export function useSongFileIo() {
   return {
     isDirty,
     isDevMode,
+    supportPromptOpen: supportPrompt.promptOpen,
+    dismissSupportPrompt: supportPrompt.dismissPrompt,
     saveSong,
     saveSongAs,
     savePdf,

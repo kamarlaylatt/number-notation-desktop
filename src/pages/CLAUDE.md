@@ -179,6 +179,19 @@ refire on a later, unrelated navigation back to `/`. Don't duplicate
 to protect that the first doesn't already own, and two instances would mean two
 independent confirmation dialogs.
 
+## Recurring support prompt
+
+`EditorPage` renders `SupportPromptDialog` from `fileIo.supportPromptOpen`
+(the hook lives in `use-song-file-io.ts` → `use-support-prompt.ts`, and counts
+only saves that actually wrote). It opens every 10–20 saves and stays
+pending/reopens until explicitly acknowledged — the dialog's own buttons are
+the only exits, and `dismissSupportPrompt` both acknowledges the cycle and
+starts the next 10–20-save countdown. `EditorPage` also adds
+`!fileIo.supportPromptOpen` to `useEditorHistory`'s `enabled` flag, alongside
+the guard/format dialogs, so Ctrl+Z can't rewrite the draft behind it. Its
+"Go to Support" dismisses first and then navigates to `/support` — the same
+destination as the toolbar ⋮ / native File menu entry, not a new route.
+
 ## Menu-event-driven navigation
 
 `use-menu-events.ts` (`src/hooks/`) stays router-agnostic — it's a raw event
