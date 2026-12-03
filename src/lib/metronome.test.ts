@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_TEMPO } from "@/lib/constants";
 import {
   beatsPerBar,
   bpmFromTapTimestamps,
@@ -17,8 +18,8 @@ describe("clampBpm", () => {
   });
 
   it("falls back to the default for non-finite values", () => {
-    expect(clampBpm(Number.NaN)).toBe(120);
-    expect(clampBpm(Number.POSITIVE_INFINITY)).toBe(120);
+    expect(clampBpm(Number.NaN)).toBe(DEFAULT_TEMPO);
+    expect(clampBpm(Number.POSITIVE_INFINITY)).toBe(DEFAULT_TEMPO);
   });
 });
 

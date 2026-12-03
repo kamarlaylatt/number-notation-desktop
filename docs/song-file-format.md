@@ -63,14 +63,14 @@ interface SongFile {
   song file (version `1` is the *wrapper* version — see `structure.version`
   below for the music-structure schema version, which is separate).
 - `title`: song title, capped at 200 chars (`MAX_TITLE_LENGTH`).
-- `tempo`: BPM, integer clamped to 20–400 (`TEMPO_MIN`/`TEMPO_MAX`), default 120.
+- `tempo`: BPM, integer clamped to 20–400 (`TEMPO_MIN`/`TEMPO_MAX`), default 70.
 - `style`: free-text genre tag (e.g. "Pop", "Rock", "Country"), capped at 60
   chars (`MAX_STYLE_LENGTH`).
 - `structure`: the actual musical content — see below.
 
 A bare `MusicStructure` (no wrapper) is also accepted when opening a file,
 for backward compatibility with older exports — it's treated as
-`title: "", tempo: 120, style: ""`.
+`title: "", tempo: 70, style: ""`.
 
 ### `MusicStructure`
 
@@ -200,7 +200,7 @@ throwing:
   filtered out; the whole `link` is dropped if nothing survives.
 - `LyricLine.chordWordIndices` entries with a non-integer key or invalid
   value → dropped; the whole map is dropped if nothing survives.
-- `tempo` → clamped to 20–400, defaulting to 120 if missing/non-numeric.
+- `tempo` → clamped to 20–400, defaulting to 70 if missing/non-numeric.
 - `title`/`style`/section `name` → truncated to their max lengths.
 - Files over `MAX_SONG_FILE_BYTES` (1 MB of JSON text) are rejected outright.
 

@@ -93,7 +93,7 @@ snapshot so section ids stay monotonic across an undo.
 
 **Tempo has one song field and one transport.** `tempo` is the existing top-level
 `SongFile` number — already serialized, parsed, undo-tracked and dirty-tracked; the
-editor's TEMPO bar is its first UI. Pure BPM/tap math lives in `src/lib/metronome.ts`
+editor's tempo transport bar is its first UI. Pure BPM/tap math lives in `src/lib/metronome.ts`
 (tested), the Web Audio scheduler in `src/hooks/use-metronome.ts` (browser-only,
 untested by design like `api-client.ts`), volume/mute preferences in
 `use-metronome-settings.ts` (localStorage, not song data), and the presentational
@@ -182,11 +182,13 @@ and `devCsp` in `tauri.conf.json` alongside the existing backend-API entries.
 *different* mechanism from `src-tauri/.env`'s `SN_XOR_KEY`/`APP_MODE`, and never
 a place for a secret) and the `connect-src` list in **both** `csp` and `devCsp`
 in `tauri.conf.json`. The CSP is static JSON and the base URL is an env var, so
-neither can be derived from the other. Today only `devCsp` allows a host
-(`http://localhost`, the backend's Laravel Sail dev port); no production host is
-decided, so a production build cannot reach the backend until one is added to
-`csp`. See `docs/ARCHITECTURE.md`'s Backend API section for the CORS/auth
-constraints on the server side.
+neither can be derived from the other. `devCsp` allows the Vite dev server and
+the Laravel Sail dev host (`http://localhost`); both `csp` and `devCsp` also
+carry the Laravel Cloud dev API host that the repo-root `.env` currently points
+`VITE_API_BASE_URL` at (`https://simple-notation-api-develop-inu5mr.laravel.cloud`).
+A build aimed at any other host must add that host to `csp` by hand, or every
+request fails with a `connect-src` refusal. See `docs/ARCHITECTURE.md`'s
+Backend API section for the CORS/auth constraints on the server side.
 
 **Responsive layout is JS-driven above `lg`, CSS-driven below it.** `EDITOR_SHELL`
 (`src/lib/constants.ts`) is the one column-width string shared by `SiteHeader`,
@@ -319,6 +321,10 @@ files are the reference for future work — they decay if left behind.
 - Keep `MAX_SN_FILE_BYTES` (Rust) and `MAX_SONG_FILE_BYTES` (TS) in sync.
 - Keep `VITE_API_BASE_URL`'s host and `connect-src` in `tauri.conf.json`'s
   `csp`/`devCsp` in sync — a host that isn't in both is refused by the webview.
+  Remote donation QR images are `<img src>` loads bounded by **`img-src`**, not
+  `connect-src`: the R2 public-bucket host
+  (`https://pub-09e77772218042148d0c6c2217941b38.r2.dev`) must stay in
+  `img-src` in both CSPs, or `SupportPage` silently shows its placeholder icon.
 - `src-tauri/vendor/tauri-plugin-dialog/` is a patched fork of the upstream crate
   (wired via `[patch.crates-io]` in `src-tauri/Cargo.toml`), fixing Save-after-Open
   on Android — see docs/ARCHITECTURE.md's Android platform support section. Any

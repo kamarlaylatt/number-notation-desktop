@@ -154,7 +154,12 @@ instead of a local path, and still resets its own `failed` state on that
 prop changing, for the same reason as before: switching the picker reuses
 the same mounted `QrCard` rather than unmounting it, so without the reset a
 load failure on one method would incorrectly stick after switching to a
-method whose image loads fine.
+method whose image loads fine. The `qrUrl` is a remote Cloudflare R2 object
+(`https://pub-09e77772218042148d0c6c2217941b38.r2.dev/…`), so that host must
+stay in `img-src` in **both** `csp` and `devCsp`
+(`src-tauri/tauri.conf.json`) — otherwise the webview refuses the image and
+the placeholder icon is all that ever shows in a built app, with no other
+visible error.
 
 Below that, a donation-confirmation form (name, email, description, a
 required screenshot) is local `useState`, same as `FeedbackPage` — and

@@ -258,6 +258,11 @@ on its own.
   calls. Reads through a ref to the latest `fileIo` (same shape as
   `use-menu-events.ts`'s `handlersRef`) so the fetch effect only runs once
   per mount (`[]` deps), not on `fileIo`'s unmemoized function identities.
+  Each entry carries `fileName`/`location` from `lib/recent-files.ts`'s
+  `describeRecentFile` — on Android the stored path is a SAF `content://`
+  URI with no filesystem path behind it, so `fileName` can be null and
+  `location` is a provider label ("Downloads", "Internal storage › Download");
+  the page renders those, never the raw stored path.
   There's no `open` parameter — `src/pages/recent-songs-page.tsx` mounting
   this hook at all *is* "the page is open," per `src/pages/CLAUDE.md`.
 - `use-feedback.ts` / `use-donation.ts` / `use-donation-methods.ts` /

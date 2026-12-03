@@ -2,8 +2,8 @@
 
 Pure domain logic. No React, no Tauri imports. **This is the only directory
 with automated tests** (`music.test.ts`, `song-file.test.ts`, `metronome.test.ts`,
-`key-preview.test.ts`, `pdf-export.test.ts`, `history.test.ts`, `api.test.ts`,
-`support-prompt.test.ts`, run by `npm test`); anything
+`key-preview.test.ts`, `recent-files.test.ts`, `pdf-export.test.ts`, `history.test.ts`,
+`api.test.ts`, `support-prompt.test.ts`, run by `npm test`); anything
 here should stay unit-testable in a plain Node environment.
 
 One file here is a transport wrapper rather than pure logic — `api-client.ts`
@@ -166,10 +166,21 @@ file — `encodeSongFile`/`decodeSongFile` included — is pure and tested.
   `use-song-file-io.ts`'s `migrateLegacySongs` can re-save it in the current
   key-less format. Not part of the regular decode path — `decodeSongFile`
   itself never reads this old format (see root `CLAUDE.md`).
-- `recent-files.ts` — `recentFileDisplayName(path)`, a one-function best-effort
-  basename extractor for the Recent Songs page, mirroring the same
-  last-path-segment logic `build_menu` uses in `src-tauri/src/lib.rs` for the
-  native Recents submenu's labels.
+- `recent-files.ts` — `describeRecentFile(path)`, the Recent Songs page's
+  display metadata: `{ fileName, location }`. Desktop paths behave as before
+  (last segment + the path itself, mirroring `build_menu`'s label logic in
+  `src-tauri/src/lib.rs`, which is desktop-only). Android recents hold SAF
+  `content://` document URIs, not filesystem paths: their last segment is the
+  provider's document id, not a filename (`…/downloads.documents/document/
+  msf%3A10866` is the Downloads provider's MediaStore row), which is why
+  printing the raw stored path showed provider noise. The function
+  percent-decodes the document id, recovers a real filename/folder only from
+  the `externalstorage` provider (whose ids are `<volume>:<relative/path>`),
+  and otherwise returns `fileName: null` plus a friendly provider label
+  ("Downloads", "Google Drive", …) as `location`. The page renders `location`,
+  never the raw stored path. `recentFileDisplayName` is the one-string form
+  (name, falling back to the location label) for the `migrateLegacySongs`
+  failure toast.
 - `support-prompt.ts` — pure progression for the recurring "support Simple
   Notation" prompt: `pickSupportPromptTrigger` (a random save index in the
   inclusive 10–20 window), `createSupportPromptProgress`,

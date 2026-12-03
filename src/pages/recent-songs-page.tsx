@@ -15,7 +15,10 @@ function entryTitleLabel(entry: RecentSongEntry): string {
 
 /** Full-viewport "page" (as opposed to the bottom-sheet/AlertDialog patterns
  *  used in `components/chord-builder/`) listing every recent song with its
- *  title, filename, and full path. */
+ *  title, filename when one can be recovered, and location. The location is
+ *  the full path on desktop, but a friendly provider label on Android, where
+ *  the stored path is a SAF content:// URI with no filename in it — see
+ *  `describeRecentFile` in lib/recent-files.ts. */
 export function RecentSongsPage() {
   const navigate = useNavigate();
   const fileIo = useSongFileIo();
@@ -69,11 +72,13 @@ export function RecentSongsPage() {
                     >
                       {entryTitleLabel(entry)}
                     </div>
-                    <div className="truncate text-sm text-muted-foreground">
-                      {entry.fileName}
-                    </div>
+                    {entry.fileName && (
+                      <div className="truncate text-sm text-muted-foreground">
+                        {entry.fileName}
+                      </div>
+                    )}
                     <div className="break-all font-mono text-xs text-muted-foreground/70">
-                      {entry.path}
+                      {entry.location}
                     </div>
                   </button>
                 </li>

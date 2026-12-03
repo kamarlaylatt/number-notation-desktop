@@ -14,7 +14,7 @@ export const APP_VERSION = import.meta.env.VITE_APP_VERSION || "0.1.0";
  *  `duration-[…]` classes on the chord picker sheet. */
 export const PANEL_CLOSE_ANIMATION_MS = 180;
 
-export const DEFAULT_TEMPO = 120;
+export const DEFAULT_TEMPO = 70;
 export const TEMPO_MIN = 20;
 export const TEMPO_MAX = 400;
 

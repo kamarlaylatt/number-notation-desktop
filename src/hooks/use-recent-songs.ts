@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { recentFileDisplayName } from "@/lib/recent-files";
+import { describeRecentFile } from "@/lib/recent-files";
 import type { useSongFileIo } from "@/hooks/use-song-file-io";
 
 export type RecentSongStatus = "loading" | "ready" | "error";
 
 export interface RecentSongEntry {
   path: string;
-  fileName: string;
+  /** Null when the path carries no recoverable name — most Android
+   *  content:// providers, see `describeRecentFile` in lib/recent-files.ts. */
+  fileName: string | null;
+  /** Full path on desktop, a friendly provider label on Android. */
+  location: string;
   title: string | null;
   status: RecentSongStatus;
 }
@@ -34,12 +38,16 @@ export function useRecentSongs(fileIo: FileIo) {
       const paths = await fileIoRef.current.getRecentFiles();
       if (cancelled) return;
       setEntries(
-        paths.map((path) => ({
-          path,
-          fileName: recentFileDisplayName(path),
-          title: null,
-          status: "loading",
-        }))
+        paths.map((path) => {
+          const display = describeRecentFile(path);
+          return {
+            path,
+            fileName: display.fileName,
+            location: display.location,
+            title: null,
+            status: "loading",
+          };
+        })
       );
 
       for (const path of paths) {

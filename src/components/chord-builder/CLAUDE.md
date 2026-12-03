@@ -450,15 +450,22 @@ signal to carry.
 
 ## The tempo/metronome transport
 
-`metronome-bar.tsx` is the TEMPO row inside `EditorToolbar`'s sticky
-`EDITOR_SHELL` div, between Row 2 and Row 3. It is presentational (props from
+`metronome-bar.tsx` is the tempo transport row inside `EditorToolbar`'s sticky
+`EDITOR_SHELL` div, between Row 2 and Row 3. It carries no "Tempo" word label
+— the metronome icon anchors it — to keep the narrow toolbar compact; screen
+readers still get "Tempo in beats per minute" from the BPM field's
+`aria-label`. It is presentational (props from
 `EditorPage`: `bpm`, `beatsPerBar`, `volume`, `muted`, `onBpmChange`,
 `onToggleMute`) but calls `useMetronome` itself, like `PreviewPanel` calls
 `useMediaQuery` — beat state must stay local or the whole editor would re-render
 on every beat.
 
 - BPM uses `DraftInput` with `normalize`/`inputMode`; invalid text reverts and
-  `parseBpmInput` clamps 20–400. One commit = one undo step.
+  `parseBpmInput` clamps 20–400. One commit = one undo step. The well is
+  flanked by −/+ step keys: 1 BPM per press, `clampBpm`-ed, and `disabled` at
+  the 20/400 bounds. A step cancels any pending tap session first (so the tap
+  timer's deferred commit can't overwrite it); each press is one `setTempo` →
+  one undo step.
 - Tap tempo collects `performance.now()` timestamps, shows a local preview, and
   commits once after the 2 s `TAP_RESET_MS` quiet window (or when play is
   pressed). That is what keeps a 4-tap gesture to one undo step, not four.

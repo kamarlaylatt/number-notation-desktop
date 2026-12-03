@@ -173,8 +173,9 @@ Four decisions worth knowing, each with a rationale in
 
 ## Metronome transport
 
-`tempo` is the song's existing top-level BPM number (20–400, default 120); the
-editor's TEMPO bar is its first UI, so saving/opening a song already preserves it
+`tempo` is the song's existing top-level BPM number (20–400, default 70); the
+editor's tempo transport bar is its first UI, so saving/opening a song already
+preserves it
 — no schema change. The bar sits inside the sticky `EditorToolbar` and is visible
 on both the Edit and Preview tabs; in the narrow layout it stays visible while the
 click is playing even when the toolbar collapses.
@@ -378,17 +379,29 @@ analytics that talks to a third party rather than `simple-notation-api`.
   with `style-src 'unsafe-inline'` (required by dnd-kit/Base UI inline style
   *attributes*) and `connect-src ipc: http://ipc.localhost` for Tauri IPC.
   `devCsp` additionally allows the Vite dev server for HMR and the local backend
-  on `http://localhost` (the Laravel Sail default). Tauri auto-nonces its injected init scripts —
-  don't set `dangerousDisableAssetCspModification`.
+  on `http://localhost` (the Laravel Sail default). Both CSPs also allow the
+  Laravel Cloud dev API host (`https://simple-notation-api-develop-inu5mr.laravel.cloud`),
+  which is what the repo-root `.env` currently sets `VITE_API_BASE_URL` to —
+  a build against any other host needs that host added to `csp` (see below).
+  Tauri auto-nonces its injected init scripts — don't set
+  `dangerousDisableAssetCspModification`.
   - **`connect-src` is the *only* thing bounding outbound requests**, since the
     app calls the backend with plain `fetch` rather than an HTTP plugin (see
     Backend API below). A host reachable at runtime has to be listed here by
     hand: the CSP is static JSON and `VITE_API_BASE_URL` is a build-time env
     var, so neither can be derived from the other — **changing one means
-    changing the other**. The production `csp` deliberately carries **no** API
-    host yet (none is decided), so a production build cannot reach the backend
-    until one is added; the failure is a `connect-src` refusal in the console,
-    which is the intended loud failure rather than a silent one.
+    changing the other**. Both `csp` and `devCsp` currently carry the Laravel
+    Cloud dev API host (`https://simple-notation-api-develop-inu5mr.laravel.cloud`,
+    the host the repo-root `.env` points `VITE_API_BASE_URL` at); a build aimed
+    at any other host must add that host to `csp` or fail with a `connect-src`
+    refusal in the console — the intended loud failure rather than a silent one.
+  - **`img-src` bounds remote images.** `SupportPage` renders the
+    admin-managed donation QR codes straight from `qrUrl` as an `<img src>`,
+    and those objects live on Cloudflare R2
+    (`https://pub-09e77772218042148d0c6c2217941b38.r2.dev`) — that host is in
+    `img-src` in both `csp` and `devCsp`. A different bucket host must be
+    added there too, or the image fails silently and degrades to `QrCard`'s
+    placeholder icon (there is no toast or console-independent signal for it).
   - **`'unsafe-inline'` buys nothing for injected `<style>` elements in a
     bundled app, and the difference is invisible in dev.** `tauri build` nonces
     every `<style>` in `index.html` (the anti-flash background block) and adds

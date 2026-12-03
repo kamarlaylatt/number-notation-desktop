@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { DEFAULT_TEMPO } from "@/lib/constants";
 import {
   applyRedo,
   applyUndo,
@@ -9,7 +10,7 @@ import {
 import { type MusicStructure, emptyStructure } from "@/lib/music";
 import { normalizeStructure, serializeSongFile } from "@/lib/song-file";
 
-const BLANK_SNAPSHOT = serializeSongFile("", 120, "", emptyStructure());
+const BLANK_SNAPSHOT = serializeSongFile("", DEFAULT_TEMPO, "", emptyStructure());
 
 /** The undoable slice of the state, as `SongSnapshot` requires it. */
 function snapshotOf(state: EditorState): SongSnapshot {
@@ -56,7 +57,7 @@ export const useEditorStore = create<EditorState>()(
   persist(
     (set) => ({
       title: "",
-      tempo: 120,
+      tempo: DEFAULT_TEMPO,
       style: "",
       structure: emptyStructure(),
       nextSectionId: 1,
@@ -125,7 +126,7 @@ export const useEditorStore = create<EditorState>()(
       resetDraft: () =>
         set({
           title: "",
-          tempo: 120,
+          tempo: DEFAULT_TEMPO,
           style: "",
           structure: emptyStructure(),
           nextSectionId: 1,

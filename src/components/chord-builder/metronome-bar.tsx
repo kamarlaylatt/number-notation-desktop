@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import {
   MetronomeIcon,
+  MinusIcon,
   PlayIcon,
+  PlusIcon,
   SquareIcon,
   Volume2Icon,
   VolumeXIcon,
@@ -9,8 +11,10 @@ import {
 
 import DraftInput from "@/components/chord-builder/draft-input";
 import { useMetronome } from "@/hooks/use-metronome";
+import { TEMPO_MAX, TEMPO_MIN } from "@/lib/constants";
 import {
   bpmFromTapTimestamps,
+  clampBpm,
   normalizeBeatsCount,
   parseBpmInput,
   TAP_RESET_MS,
@@ -30,8 +34,10 @@ export interface MetronomeBarProps {
 }
 
 /**
- * The editor's TEMPO transport row: BPM entry, play/stop, per-beat LEDs, tap
- * tempo and mute.
+ * The editor's tempo transport row: BPM entry flanked by −/+ step keys,
+ * play/stop, per-beat LEDs, tap tempo and mute. The row carries no "Tempo"
+ * word label — the metronome icon anchors it — to save horizontal space in
+ * the narrow toolbar.
  *
  * It owns `useMetronome` locally rather than receiving `playing`/`currentBeat`
  * from `EditorPage`: beat state changes up to ~7 times/s, and lifting it to the
@@ -133,6 +139,14 @@ export default function MetronomeBar({
   const displayBpm = tapPreview ?? bpm;
   const litBeat = playing && currentBeat >= 0 ? currentBeat % beats : -1;
 
+  /** One BPM per press, clamped to the shared 20–400 range. Any pending tap
+   *  session is discarded first, so the tap timer's deferred commit can't
+   *  overwrite the step; each press is one `setTempo` and one undo step. */
+  function stepBpm(delta: number) {
+    cancelTapSession();
+    onBpmChange(clampBpm(displayBpm + delta));
+  }
+
   return (
     <div
       className={cn(
@@ -140,28 +154,49 @@ export default function MetronomeBar({
         collapsed && !playing && "hidden"
       )}
     >
-      <div className="flex items-center gap-1.5">
-        <MetronomeIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
-        <span className="rack-label text-[0.6875rem] text-muted-foreground">Tempo</span>
-      </div>
+      <div className="flex items-center gap-1">
+        <MetronomeIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
 
-      <div className="rack-inset flex items-center gap-1 px-2 py-1">
-        <DraftInput
-          value={String(displayBpm)}
-          onCommit={(raw) => {
-            cancelTapSession();
-            const parsed = parseBpmInput(raw);
-            if (parsed !== null) onBpmChange(parsed);
-          }}
-          normalize={(raw) => {
-            const parsed = parseBpmInput(raw);
-            return parsed === null ? null : String(parsed);
-          }}
-          inputMode="numeric"
-          aria-label="Tempo in beats per minute"
-          className="w-10 bg-transparent text-center font-chart text-sm outline-none"
-        />
-        <span className="rack-label text-[0.625rem] text-muted-foreground">BPM</span>
+        <button
+          type="button"
+          onClick={() => stepBpm(-1)}
+          disabled={displayBpm <= TEMPO_MIN}
+          className="rack-key p-1.5"
+          title="Decrease tempo"
+          aria-label="Decrease tempo"
+        >
+          <MinusIcon className="size-3.5" />
+        </button>
+
+        <div className="rack-inset flex items-center gap-1 px-2 py-1">
+          <DraftInput
+            value={String(displayBpm)}
+            onCommit={(raw) => {
+              cancelTapSession();
+              const parsed = parseBpmInput(raw);
+              if (parsed !== null) onBpmChange(parsed);
+            }}
+            normalize={(raw) => {
+              const parsed = parseBpmInput(raw);
+              return parsed === null ? null : String(parsed);
+            }}
+            inputMode="numeric"
+            aria-label="Tempo in beats per minute"
+            className="w-10 bg-transparent text-center font-chart text-sm outline-none"
+          />
+          <span className="rack-label text-[0.625rem] text-muted-foreground">BPM</span>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => stepBpm(1)}
+          disabled={displayBpm >= TEMPO_MAX}
+          className="rack-key p-1.5"
+          title="Increase tempo"
+          aria-label="Increase tempo"
+        >
+          <PlusIcon className="size-3.5" />
+        </button>
       </div>
 
       <button
