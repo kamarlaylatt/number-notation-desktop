@@ -252,8 +252,8 @@ everything measured from it are unaffected.
 Everything comes from `src/globals.css`: semantic OKLch tokens (unchanged names, so
 `bg-card`/`border-border`/`text-muted-foreground` carry the look everywhere), plus a
 shared surface vocabulary in `@layer components` — `.rack-panel`, `.rack-brushed`,
-`.rack-label`, `.rack-key`, `.rack-inset`, `.rack-segment`, `.led`/`.led-on`,
-`.readout`. **Compose those rather than re-deriving a bevel at a call site**; they play
+`.rack-label`, `.rack-key`, `.rack-inset`, `.rack-segment`, `.rack-tabs`,
+`.led`/`.led-on`, `.readout`. **Compose those rather than re-deriving a bevel at a call site**; they play
 the same single-source-of-truth role as `EDITOR_SHELL`. Three font roles are bundled via
 `@fontsource-variable` and imported in `main.tsx`: `font-sans` (Geist, UI),
 `font-display` (Archivo, panel labels), `font-chart` (JetBrains Mono, chord degrees and

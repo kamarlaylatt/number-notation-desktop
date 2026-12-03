@@ -81,8 +81,8 @@ one-line-wrapper shape and "not pure, not Tauri either" justification as
 `use-export-tracking.ts` above. `editor-page.tsx` calls these from two local
 wrapper functions, `changeStructureTab`/`changePreviewMode`, which pair the
 tracking call with the actual `setStructureTab`/`setPreviewMode` state update
-at every call site that changes either one (the Chord/Lyrics segmented
-control, `LyricsList`'s `onGoToEdit`, and `PreviewPanel`'s `onModeChange`) —
+at every call site that changes either one (the Chord/Lyrics folder-tab
+strip, `LyricsList`'s `onGoToEdit`, and `PreviewPanel`'s `onModeChange`) —
 see `src/components/chord-builder/CLAUDE.md`'s `structureTab`/`previewMode`
 section. Unlike `use-export-tracking.ts`, this exists specifically because
 GA4's automatic tracking (Enhanced Measurement, see `analytics.ts`'s doc

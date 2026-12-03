@@ -42,8 +42,8 @@ update the sRGB literals in `index.html`, `src-tauri/tauri.conf.json`
 ## The rack vocabulary lives in `globals.css`, not here
 
 The redesign's shared surface treatments — `.rack-panel`, `.rack-brushed`,
-`.rack-label`, `.rack-key`, `.rack-inset`, `.rack-segment`, `.led`/`.led-on`,
-`.readout`, `.cn-toast` — are in `globals.css`'s `@layer components` block,
+`.rack-label`, `.rack-key`, `.rack-inset`, `.rack-segment`, `.rack-tabs`,
+`.led`/`.led-on`, `.readout`, `.cn-toast` — are in `globals.css`'s `@layer components` block,
 alongside the tokens they read. Reach for those instead of re-deriving a bevel or
 an engraved label at a call site.
 

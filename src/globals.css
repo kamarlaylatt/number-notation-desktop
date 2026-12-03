@@ -327,12 +327,12 @@
   }
 
   /* Segmented hardware toggle: a recessed track with the selected key lit.
-     Four controls share this look and are documented as needing to stay in
-     step — the Edit/Preview tab bar, the Chord/Lyrics control, PreviewPanel's
-     mode switch, and the chord sheet's Common/Advanced switch
-     (chord-builder/CLAUDE.md). Selection is driven by `aria-pressed` on the
-     child buttons, so the state is exposed to assistive tech instead of living
-     only in a class. */
+     Three controls share this look and are documented as needing to stay in
+     step — the Edit/Preview tab bar, PreviewPanel's mode switch, and the chord
+     sheet's Common/Advanced switch (chord-builder/CLAUDE.md). Selection is
+     driven by `aria-pressed` on the child buttons, so the state is exposed to
+     assistive tech instead of living only in a class. The Chord/Lyrics
+     structure switch is deliberately NOT one of them — see .rack-tabs. */
   .rack-segment {
     display: flex;
     overflow: hidden;
@@ -354,6 +354,46 @@
     background-color: var(--primary);
     color: var(--primary-foreground);
     box-shadow: inset 0 1px 0 0 oklch(1 0 0 / 25%);
+  }
+
+  /* Docked folder-tab strip for a *sub-view* switch inside the editor column
+     (currently Chord/Lyrics). Deliberately not .rack-segment: a second-level
+     choice must not read as a second Edit/Preview bar, so these tabs are
+     content-width, sit on a baseline instead of in a filled track, and light
+     by *shape* (a raised faceplate tab) rather than by an amber fill. The
+     selected tab covers the baseline with its own faceplate fill; pair it with
+     `.rack-label` on the buttons for the silkscreened type. Selection is
+     driven by `aria-pressed`, like .rack-segment. */
+  .rack-tabs {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    border-bottom: 1px solid var(--border);
+  }
+  .rack-tabs > button {
+    min-height: 2.25rem;
+    padding: 0.5rem 1rem;
+    border: 1px solid transparent;
+    border-bottom: none;
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    color: var(--muted-foreground);
+    font-size: 0.6875rem;
+    line-height: 1;
+    transition:
+      background-color 120ms ease-out,
+      color 120ms ease-out,
+      border-color 120ms ease-out;
+  }
+  .rack-tabs > button:not([aria-pressed="true"]):hover {
+    background-color: var(--muted);
+    color: var(--foreground);
+  }
+  .rack-tabs > button[aria-pressed="true"] {
+    margin-bottom: -1px;
+    background-color: var(--card);
+    border-color: var(--border);
+    color: var(--foreground);
+    box-shadow: inset 0 1px 0 0 var(--panel-bevel);
   }
 
   /* Status LED. `.led` on its own is the unlit state; add `.led-on` to light it.

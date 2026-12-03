@@ -50,12 +50,16 @@ because it isn't needed there: Preview is always visible in the right column.
   meaning in split mode (both panes are always visible there), and `showTabBar`
   is what hides its toolbar buttons in that mode.
 - `structureTab: "edit" | "lyrics"` — which of Chord/Lyrics is shown, via a
-  small local segmented control at the top of the left/structure column. It,
+  docked folder-tab strip (`.rack-tabs`) at the top of the left/structure
+  column. It is deliberately *not* the `.rack-segment` used by
   `EditorToolbar`'s Edit/Preview tab bar, `PreviewPanel`'s mode switch, and the
-  chord sheet's Common/Advanced switch all share the `.rack-segment` class from
-  `globals.css` rather than four copies of the same conditional class strings; selection is expressed as `aria-pressed`
-  on the child buttons, and the lit state is CSS, not a `cn()` branch. Restyle
-  the class, not the call sites. This control
+  chord sheet's Common/Advanced switch: stacked one above the other at phone
+  width, a second identical segment read as another Edit/Preview bar. The
+  `.rack-tabs` tabs are content-width, sit on a baseline and light by raised
+  tab shape rather than an amber fill, which makes the main/sub-view hierarchy
+  visible. Both classes keep selection in `aria-pressed` on the child buttons
+  and express the lit state in CSS, not a `cn()` branch — restyle the class,
+  not the call sites. This control
   renders whenever `isSplit || tab === "edit"` — i.e. always in split mode,
   and only while the narrow-mode Edit tab is active otherwise — and is the
   single source of truth for Chord vs Lyrics in *both* layouts. There's no
@@ -66,7 +70,7 @@ because it isn't needed there: Preview is always visible in the right column.
 Because the two states are fully independent, callers only ever set the one
 that's actually changing — `setTab` for the toolbar's Edit/Preview buttons and
 the empty-preview "Go to Edit" button, `structureTab`'s own `changeStructureTab`
-wrapper (not the bare `setStructureTab`) for the segmented control and
+wrapper (not the bare `setStructureTab`) for the folder-tab strip and
 `LyricsList`'s `onGoToEdit`. `EditorToolbar` only takes `tab` (for
 its own two buttons) — it doesn't need `structureTab` at all: the time-signature
 selector is shown unconditionally, on both the Chord and Lyrics structure tabs,
@@ -81,8 +85,8 @@ purely a narrow-layout affordance with no reporting value, but every
 raw setter, so a new one (e.g. a future second "Go to Lyrics" entry point)
 should too, or that switch silently won't be counted.
 
-**`ArrangementStrip` renders exactly once**, above the local Chord/Lyrics
-segmented control, rather than once per pane — it holds no local component
+**`ArrangementStrip` renders exactly once**, above the Chord/Lyrics folder-tab
+strip, rather than once per pane — it holds no local component
 state (just a `dnd-kit` sensors hook derived from props), so a single shared
 instance is safe in every layout mode, and it's the same arrangement
 regardless of which of Chord/Lyrics/Preview is currently showing.

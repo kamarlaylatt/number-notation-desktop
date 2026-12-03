@@ -352,8 +352,8 @@ export default function EditorToolbar({
         {/* Row 3: full-width Edit / Preview tab toggle. Hidden entirely in
             the split layout — Preview is always visible there alongside the
             editor, so this toggle isn't needed. Chord vs Lyrics is a
-            sub-choice within Edit, made via the local segmented control in
-            the structure column (see `structureTab`), not here. Stays visible
+            sub-choice within Edit, made via the folder-tab strip in the
+            structure column (see `structureTab`), not here. Stays visible
             while `collapsed`, unlike Row 1's title/menu and Row 2 — it's the
             only way to switch panes in the narrow layout, so hiding it while
             scrolled would strand the user on whichever pane they were on. */}

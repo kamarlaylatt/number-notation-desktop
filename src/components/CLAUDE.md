@@ -111,7 +111,8 @@ renders differently per theme.
   `.rack-panel` (a bevelled faceplate), `.rack-brushed` (header texture),
   `.rack-label` (condensed uppercase silkscreen, uses `--font-display`),
   `.rack-key` (a pressable key), `.rack-inset` (a recessed well for inputs and
-  selects), `.rack-segment` (segmented toggle), `.led`/`.led-on` (plus the
+  selects), `.rack-segment` (segmented toggle), `.rack-tabs` (docked folder tabs
+for a sub-view switch), `.led`/`.led-on` (plus the
   metronome's `.led-beat`/`.led-signal` modifiers), and `.readout`.
   Compose those rather than hand-rolling a bevel; they're the same
   single-source-of-truth idea as `EDITOR_SHELL`.

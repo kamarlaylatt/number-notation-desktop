@@ -218,12 +218,14 @@ export function EditorPage() {
       {/* SectionList and LyricsList stay mounted and are only hidden via CSS,
           so local component state (open pickers, collapsed sections,
           edit-in-progress fields) survives switching tabs instead of
-          resetting on remount. `structureTab` (Chord vs Lyrics) is shown via
-          the same local segmented control (styled like PreviewPanel's mode
-          switch) in both layouts: always in the split layout, and only while
-          the narrow-mode `tab` is "edit" otherwise — `tab` itself only
-          toggles the narrow-mode Edit/Preview pane and has no split-layout
-          meaning, since the preview column is always visible there. */}
+          resetting on remount. `structureTab` (Chord vs Lyrics) is shown as a
+          docked folder-tab strip (`.rack-tabs`, NOT the `.rack-segment` used by
+          the Edit/Preview bar) in both layouts: always in the split layout,
+          and only while the narrow-mode `tab` is "edit" otherwise — `tab`
+          itself only toggles the narrow-mode Edit/Preview pane and has no
+          split-layout meaning, since the preview column is always visible
+          there. Tabs and lists share a tighter `space-y-3` group so the strip
+          reads as docked to the list rather than floating between sections. */}
       <div className="flex-1 py-4">
         <div className={cn(EDITOR_SHELL, isSplit && "flex items-start gap-6")}>
           <div
@@ -242,48 +244,50 @@ export function EditorPage() {
               onReorder={song.reorderArrangement}
             />
 
-            {(isSplit || tab === "edit") && (
-              <div className="rack-segment text-xs">
-                <button
-                  onClick={() => changeStructureTab("edit")}
-                  aria-pressed={structureTab === "edit"}
-                  className="py-1.5"
-                >
-                  Chord
-                </button>
-                <button
-                  onClick={() => changeStructureTab("lyrics")}
-                  aria-pressed={structureTab === "lyrics"}
-                  className="py-1.5"
-                >
-                  Lyrics
-                </button>
+            <div className="space-y-3">
+              {(isSplit || tab === "edit") && (
+                <div className="rack-tabs">
+                  <button
+                    onClick={() => changeStructureTab("edit")}
+                    aria-pressed={structureTab === "edit"}
+                    className="rack-label"
+                  >
+                    Chord
+                  </button>
+                  <button
+                    onClick={() => changeStructureTab("lyrics")}
+                    aria-pressed={structureTab === "lyrics"}
+                    className="rack-label"
+                  >
+                    Lyrics
+                  </button>
+                </div>
+              )}
+
+              <div className={cn(structureTab !== "edit" && "hidden")}>
+                <SectionList
+                  sections={song.sections}
+                  musicKey={song.key}
+                  arrangedSectionIds={arrangedSectionIds}
+                  onAddSection={song.addSection}
+                  onDuplicateSection={song.duplicateSection}
+                  onReorderSections={song.reorderSections}
+                  defaultChordTab={defaultChordTab}
+                  actions={song.sectionActions}
+                />
               </div>
-            )}
 
-            <div className={cn(structureTab !== "edit" && "hidden")}>
-              <SectionList
-                sections={song.sections}
-                musicKey={song.key}
-                arrangedSectionIds={arrangedSectionIds}
-                onAddSection={song.addSection}
-                onDuplicateSection={song.duplicateSection}
-                onReorderSections={song.reorderSections}
-                defaultChordTab={defaultChordTab}
-                actions={song.sectionActions}
-              />
-            </div>
-
-            <div className={cn(structureTab !== "lyrics" && "hidden")}>
-              <LyricsList
-                sections={song.sections}
-                musicKey={song.key}
-                arrangedSectionIds={arrangedSectionIds}
-                actions={song.sectionActions}
-                onAddSection={song.addSection}
-                onReorderSections={song.reorderSections}
-                onGoToEdit={() => changeStructureTab("edit")}
-              />
+              <div className={cn(structureTab !== "lyrics" && "hidden")}>
+                <LyricsList
+                  sections={song.sections}
+                  musicKey={song.key}
+                  arrangedSectionIds={arrangedSectionIds}
+                  actions={song.sectionActions}
+                  onAddSection={song.addSection}
+                  onReorderSections={song.reorderSections}
+                  onGoToEdit={() => changeStructureTab("edit")}
+                />
+              </div>
             </div>
           </div>
 
