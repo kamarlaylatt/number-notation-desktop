@@ -259,14 +259,19 @@ from `'-'` before the color check could see it.
 
 `emptyBar(beats, id, noteValue)` takes both halves of the time signature
 tuple — a `noteValue` of `4` is only the fallback for a genuinely new section,
-not something callers should assume. `use-song-actions.ts`'s `addBar` copies
-the *previous bar's* full `timeSignature` (falling back to the song-level
-`defaultTimeSig` only when the section has no bars yet), and `addSection`
-seeds its first bar from `defaultTimeSig` via `emptySection(id, timeSignature)`
-rather than hardcoding `[4, 4]`. If you add another bar-creation call site
-(e.g. "insert bar at index"), thread the same fallback chain through instead of
-defaulting straight to 4/4 — otherwise changing a section to e.g. 6/8 and
-adding a bar silently drops back to a 4-beat bar.
+not something callers should assume. `withAppendedEmptyBar(section,
+defaultTimeSig)` is the one helper for "add a bar at the end": it copies the
+*previous bar's* full `timeSignature` (falling back to the song-level
+`defaultTimeSig` only when the section has no bars yet) and picks the next bar
+id via `nextBarIdFor`. Both `use-song-actions.ts`'s explicit `addBar` and its
+`updateBeat`'s auto-append (a real chord written into a section's final bar
+appends a blank trailing bar in the same structure patch — see
+`hooks/CLAUDE.md`) go through it, and `addSection` seeds its first bar from
+`defaultTimeSig` via `emptySection(id, timeSignature)` rather than hardcoding
+`[4, 4]`. If you add another bar-creation call site (e.g. "insert bar at
+index"), thread the same fallback chain through instead of defaulting straight
+to 4/4 — otherwise changing a section to e.g. 6/8 and adding a bar silently
+drops back to a 4-beat bar.
 
 ## `UNLINKED_WORD_INDEX` is a sentinel, not a real index
 

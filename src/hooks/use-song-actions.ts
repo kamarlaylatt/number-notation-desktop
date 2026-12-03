@@ -7,11 +7,11 @@ import {
   KEYS,
   UNLINKED_WORD_INDEX,
   cloneSection,
-  emptyBar,
   emptyLyricLine,
   emptySection,
   nextBarIdFor,
   nextLyricLineIdFor,
+  withAppendedEmptyBar,
 } from "@/lib/music";
 import { useEditorStore } from "@/store/editor-store";
 
@@ -110,11 +110,9 @@ export function useSongActions() {
 
   function addBar(sectionId: number) {
     updateData({
-      sections: sections.map((s) => {
-        if (s.id !== sectionId) return s;
-        const [beats, noteValue] = s.bars.at(-1)?.timeSignature ?? defaultTimeSig;
-        return { ...s, bars: [...s.bars, emptyBar(beats, nextBarIdFor(s), noteValue)] };
-      }),
+      sections: sections.map((s) =>
+        s.id === sectionId ? withAppendedEmptyBar(s, defaultTimeSig) : s
+      ),
     });
   }
 
@@ -197,13 +195,20 @@ export function useSongActions() {
     updateData({
       sections: sections.map((s) => {
         if (s.id !== sectionId) return s;
-        return {
-          ...s,
-          bars: s.bars.map((bar, bi) => {
-            if (bi !== barIndex) return bar;
-            return { ...bar, notes: bar.notes.map((n, ni) => (ni === beatIndex ? { chord } : n)) };
-          }),
-        };
+        const bars = s.bars.map((bar, bi) => {
+          if (bi !== barIndex) return bar;
+          return { ...bar, notes: bar.notes.map((n, ni) => (ni === beatIndex ? { chord } : n)) };
+        });
+        // Writing a real chord into the section's final bar consumes the blank
+        // trailing bar the editor keeps there for "keep writing", so append a
+        // fresh one in the same patch (one undo step for chord + bar). Rests
+        // don't grow the section — clearing a beat isn't composing. If the
+        // edited bar already has a blank bar after it, it isn't the final bar,
+        // so nothing extra is added.
+        if (barIndex === bars.length - 1 && chord.note !== "-") {
+          return withAppendedEmptyBar({ ...s, bars }, defaultTimeSig);
+        }
+        return { ...s, bars };
       }),
     });
   }

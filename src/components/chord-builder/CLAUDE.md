@@ -224,6 +224,13 @@ occurrences, in and out).
   below) is the one handler that doesn't re-merge anything — it's only ever
   called with an already-complete `Chord` from `parseChordInput`, so it writes
   it straight through.
+- **The section keeps one blank bar at the end.** Writing a real chord into a
+  section's last bar auto-appends a fresh blank bar (policy lives in
+  `updateBeat`, `hooks/use-song-actions.ts` — see `hooks/CLAUDE.md`), so the
+  "keep writing" flow never needs a "+ Bar" click. If a blank bar already
+  follows the edited one, nothing is added; rest writes don't grow the section.
+  Don't add the same append logic to `section-card.tsx`'s `pick*` handlers — the
+  single `updateBeat` choke point is what keeps it one undo step.
 - Toggling the Base switch off calls `onPickBaseDegree('-')`, which clears both
   `baseDegree` and `baseAccidental` — the switch is not just a visual affordance.
 

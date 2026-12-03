@@ -14,6 +14,7 @@ import {
   renderChord,
   renderCleanLyricLine,
   renderLyricsOnly,
+  withAppendedEmptyBar,
   withNotationStyle,
 } from '@/lib/music'
 
@@ -427,6 +428,34 @@ describe('emptyBar', () => {
     expect(bar.timeSignature).toEqual([3, 4])
     expect(bar.notes).toHaveLength(3)
     expect(bar.notes.every((n) => n.chord.note === '-')).toBe(true)
+  })
+})
+
+describe('withAppendedEmptyBar', () => {
+  it('appends a blank bar inheriting the last bar time signature and next id', () => {
+    const section: Section = {
+      id: 1,
+      name: 'Verse',
+      bars: [emptyBar(4, 2), emptyBar(3, 7)],
+      lyrics: [],
+    }
+    const next = withAppendedEmptyBar(section)
+    expect(next.bars).toHaveLength(3)
+    expect(next.bars[2].id).toBe(8)
+    expect(next.bars[2].timeSignature).toEqual([3, 4])
+    expect(next.bars[2].notes).toHaveLength(3)
+    expect(next.bars[2].notes.every((n) => n.chord.note === '-')).toBe(true)
+    // Immutable: the original section is untouched.
+    expect(section.bars).toHaveLength(2)
+  })
+
+  it('falls back to the song default time signature when the section has no bars', () => {
+    const section: Section = { id: 1, name: 'Intro', bars: [], lyrics: [] }
+    const next = withAppendedEmptyBar(section, [6, 8])
+    expect(next.bars).toHaveLength(1)
+    expect(next.bars[0].id).toBe(1)
+    expect(next.bars[0].timeSignature).toEqual([6, 8])
+    expect(next.bars[0].notes).toHaveLength(6)
   })
 })
 

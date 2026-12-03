@@ -95,7 +95,13 @@ on its own.
 - `use-song-actions.ts` — structure CRUD (sections/bars/beats/key/arrangement/lyrics).
   Pure store glue, zero Tauri. Contains **no** undo/redo code: every mutation here
   reaches `setStructure`, and that setter is what records history (see
-  `store/CLAUDE.md`).
+  `store/CLAUDE.md`). `updateBeat` also owns the editor's **auto-appended trailing
+  bar**: writing a real chord (`chord.note !== "-"`) into a section's *final* bar
+  appends a blank bar via `withAppendedEmptyBar` (`lib/music.ts`) in the same
+  `updateData` patch, so the chord edit and the new bar are one undo step. It
+  deliberately does nothing when the edited bar already has a blank bar after it
+  (it isn't final) or when the write is a rest (clearing a beat shouldn't grow
+  the section) — keep both bail-outs if you touch it.
 - `use-editor-history.ts` — undo/redo. Exposes `{undo, redo, canUndo, canRedo}`
   over the store's `past`/`future`, and owns the app's *only* global keyboard
   shortcut (see below). No Tauri.

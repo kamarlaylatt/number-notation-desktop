@@ -580,6 +580,21 @@ export function nextBarIdFor(section: Section): number {
   return ids.length ? Math.max(...ids) + 1 : 1
 }
 
+/**
+ * Return a copy of `section` with a blank bar appended, inheriting the last
+ * bar's full time signature (falling back to `defaultTimeSig` only when the
+ * section has no bars at all). Shared by the explicit "+ Bar" action and the
+ * editor's auto-append after a chord is written into a section's final bar, so
+ * both create identical bars — don't inline another `emptyBar(...)` call site.
+ */
+export function withAppendedEmptyBar(
+  section: Section,
+  defaultTimeSig: [number, number] = [4, 4]
+): Section {
+  const [beats, noteValue] = section.bars.at(-1)?.timeSignature ?? defaultTimeSig
+  return { ...section, bars: [...section.bars, emptyBar(beats, nextBarIdFor(section), noteValue)] }
+}
+
 export function nextLyricLineIdFor(section: Section): number {
   const ids = section.lyrics.map((l) => l.id)
   return ids.length ? Math.max(...ids) + 1 : 1
