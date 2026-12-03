@@ -2,8 +2,8 @@
 
 Pure domain logic. No React, no Tauri imports. **This is the only directory
 with automated tests** (`music.test.ts`, `song-file.test.ts`, `metronome.test.ts`,
-`pdf-export.test.ts`, `history.test.ts`, `api.test.ts`, `support-prompt.test.ts`,
-run by `npm test`); anything
+`key-preview.test.ts`, `pdf-export.test.ts`, `history.test.ts`, `api.test.ts`,
+`support-prompt.test.ts`, run by `npm test`); anything
 here should stay unit-testable in a plain Node environment.
 
 One file here is a transport wrapper rather than pure logic — `api-client.ts`
@@ -41,6 +41,13 @@ file — `encodeSongFile`/`decodeSongFile` included — is pure and tested.
   No React, AudioContext or `performance.now()` here — the timestamps are
   arguments, so `metronome.test.ts` runs in the node environment. The actual
   Web Audio scheduler is `src/hooks/use-metronome.ts`.
+- `key-preview.ts` — pure pitch math for the audible key preview: `midiToFrequency`
+  (12-TET, A4 = 440 Hz), and `tonicTriadMidi`/`tonicTriadFrequencies` — a named
+  key's major tonic triad voiced from MIDI 60 (C4) plus the key's own semitone
+  offset, returning `null` for "Number"/unknown so the caller can no-op.
+  `keyToSemitone` in `music.ts` is the one key→pitch table reused here rather than
+  a second copy. The Web Audio piano synth is `hooks/use-key-preview.ts`,
+  untested by design like the metronome's scheduler.
 - `pdf-export.ts` — jsPDF layout built on top of `renderArrangement()`. The
   "chords"/"cl" modes draw bars as colored per-token `doc.text()` calls (amber
   for a chord, gray for a rest, mirroring `ChordTokens` on screen) plus

@@ -465,6 +465,18 @@ on every beat.
 - `EditorPage` owns `useMetronomeSettings` (volume/muted/toggleMuted) and passes
   them down; the settings are localStorage, not song data.
 
+## The Key control can be heard
+
+The speaker key at the end of the `KeyControl` cluster (both Row 2 and the
+collapsed Row 1 stand-in) plays the current key's major tonic triad through
+`useKeyPreview()` — pitch math in `lib/key-preview.ts`. Choosing a key or
+pressing ± stays silent; only the explicit speaker key sounds, and it is
+disabled in "Number" mode (no named tonic). `EditorPage` owns the hook and
+passes `onPreviewKey` through `EditorToolbar`, so the toolbar stays
+presentational — don't move the hook or its `AudioContext` into `KeyControl`.
+The speaker key is a fifth 24px control on the collapsed Row 1; the 360px fit
+note under "Toolbar / menu parity" still applies.
+
 ## The toolbar collapses on scroll, in the narrow layout only
 
 `EditorPage` computes `toolbarCollapsed` via `useScrollCollapse({enabled:

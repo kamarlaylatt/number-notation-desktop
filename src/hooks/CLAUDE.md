@@ -90,7 +90,7 @@ comment) only sees route changes — both of these are local component state
 inside `EditorPage`, never touching the URL, so GA has no way to observe them
 on its own.
 
-## Twenty-four hooks — don't blur their jobs
+## Twenty-five hooks — don't blur their jobs
 
 - `use-song-actions.ts` — structure CRUD (sections/bars/beats/key/arrangement/lyrics).
   Pure store glue, zero Tauri. Contains **no** undo/redo code: every mutation here
@@ -190,6 +190,16 @@ on its own.
   Ephemeral playback state only; the song tempo stays in `editor-store.ts`. No
   Tauri. Like `api-client.ts`, the scheduler/AudioContext half is untested by
   design; the deterministic math is `lib/metronome.ts`.
+- `use-key-preview.ts` — one-shot "hear the key" piano chord. `useKeyPreview()`
+  returns `previewKey(key)`, which synthesizes the key's major tonic triad (pitch
+  math in `lib/key-preview.ts`) on a lazily created `AudioContext` — created
+  inside the first key-change event to satisfy the plain-browser autoplay policy,
+  same as `use-metronome.ts`. It fades a retriggered chord out rather than piling
+  chords up, no-ops for "Number" mode, and closes the context on unmount.
+  `EditorPage` owns the hook and passes `previewKey(song.key)` down to the
+  toolbar as `onPreviewKey` — the speaker key beside the Key picker is the only
+  trigger; selecting a key or transposing never plays it. Browser-only and
+  untested by design, like the metronome scheduler.
 - `use-metronome-settings.ts` — `{ volume, muted, setVolume, setMuted, toggleMuted }`
   backed by two `localStorage` keys (`chord-metronome-volume`/
   `chord-metronome-muted`). Same non-song-data reasoning as `use-notation-style.ts`;

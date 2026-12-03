@@ -108,6 +108,13 @@ const KEY_SEMITONE: Record<string, number> = {
   'A': 9, 'A#': 10, 'Bb': 10, 'B': 11, 'Cb': 11,
 }
 
+/** Semitone offset of a key's tonic (C = 0), or `undefined` for "Number"/
+ *  unknown names. Exported so `lib/key-preview.ts` can build the audible
+ *  tonic triad from the one key→pitch table rather than redeclaring it. */
+export function keyToSemitone(key: string): number | undefined {
+  return KEY_SEMITONE[key]
+}
+
 export const DEGREES: Degree[] = ['-', '1', '2', '3', '4', '5', '6', '7']
 
 export const QUALITIES: Quality[] = [

@@ -14,6 +14,7 @@ import {
   RefreshCwIcon,
   SaveIcon,
   Undo2Icon,
+  Volume2Icon,
 } from "lucide-react";
 import { EDITOR_SHELL } from "@/lib/constants";
 import { KEY_OPTIONS, TIME_SIGNATURES, formatKeyLabel } from "@/lib/music";
@@ -36,15 +37,18 @@ export type StructureTab = "edit" | "lyrics";
  *  stand-in inside Row 1 while the toolbar is collapsed (see `collapsed`
  *  below) — extracted so those two spots can't drift apart, not to avoid a
  *  few lines of JSX. It holds no state of its own, so having two DOM
- *  instances (one hidden) is harmless. */
+ *  instances (one hidden) is harmless. The trailing speaker key is an
+ *  explicit, on-demand preview: choosing a key stays silent. */
 function KeyControl({
   musicKey,
   onKeyChange,
   onTranspose,
+  onPreviewKey,
 }: {
   musicKey: string;
   onKeyChange: (key: string) => void;
   onTranspose: (direction: 1 | -1) => void;
+  onPreviewKey: () => void;
 }) {
   return (
     <div className="flex items-center gap-1 shrink-0">
@@ -72,6 +76,16 @@ function KeyControl({
       >
         +
       </button>
+      <button
+        type="button"
+        onClick={onPreviewKey}
+        disabled={musicKey === "Number"}
+        className="rack-key w-6 h-6 flex items-center justify-center"
+        title={musicKey === "Number" ? "Choose a key to hear its chord" : "Hear the key chord"}
+        aria-label="Play the key chord"
+      >
+        <Volume2Icon className="size-3.5" />
+      </button>
     </div>
   );
 }
@@ -84,6 +98,8 @@ interface Props {
   musicKey: string;
   onKeyChange: (key: string) => void;
   onTranspose: (direction: 1 | -1) => void;
+  /** Plays the current key's tonic chord — the speaker key beside the picker. */
+  onPreviewKey: () => void;
   defaultTimeSig: [number, number];
   onDefaultTimeSigChange: (ts: [number, number]) => void;
   style: string;
@@ -160,6 +176,7 @@ export default function EditorToolbar({
   musicKey,
   onKeyChange,
   onTranspose,
+  onPreviewKey,
   defaultTimeSig,
   onDefaultTimeSigChange,
   style,
@@ -209,7 +226,7 @@ export default function EditorToolbar({
               the same line as Undo/Redo/Save instead of a second, near-empty
               row underneath — Row 2 itself is fully hidden in that state. */}
           {collapsed && (
-            <KeyControl musicKey={musicKey} onKeyChange={onKeyChange} onTranspose={onTranspose} />
+            <KeyControl musicKey={musicKey} onKeyChange={onKeyChange} onTranspose={onTranspose} onPreviewKey={onPreviewKey} />
           )}
           {/* `ml-auto` rather than relying on the title's `flex-1` to push this
               group to the right edge: the title is hidden while collapsed, so
@@ -313,7 +330,7 @@ export default function EditorToolbar({
             so this entire row would otherwise be redundant, not just its
             Time/Style children. */}
         <div className={cn("flex flex-wrap items-center gap-3 text-sm", collapsed && "hidden")}>
-          <KeyControl musicKey={musicKey} onKeyChange={onKeyChange} onTranspose={onTranspose} />
+          <KeyControl musicKey={musicKey} onKeyChange={onKeyChange} onTranspose={onTranspose} onPreviewKey={onPreviewKey} />
 
           <div className="flex items-center gap-1.5">
             <span className="rack-label text-[0.6875rem] text-muted-foreground">Time</span>

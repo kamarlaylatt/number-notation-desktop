@@ -104,6 +104,15 @@ must go through `DraftInput` and tap tempo must commit **once per session** —
 `setTempo` records one undo step per call. No Web Audio dependency, CSP entry or
 Tauri capability is involved (oscillators are in-process).
 
+**The Key control can be heard.** A speaker key beside the Key picker plays the
+current key's major tonic triad as a short synthesized piano chord, voiced from
+middle C; selecting a key or pressing ± stays silent. Pure pitch math is
+`src/lib/key-preview.ts` (tested); the one-shot Web Audio synth is
+`src/hooks/use-key-preview.ts` (lazily creates its `AudioContext` inside the
+button's click, untested by design like `use-metronome.ts`). `EditorPage` owns
+the hook and passes `onPreviewKey` down through the presentational toolbar.
+"Number" mode has no named tonic, so the speaker key is disabled there.
+
 **The `.sn` codec is plain TypeScript, not Rust** (`SN1\0` magic + raw deflate via
 the Web Streams `CompressionStream`/`DecompressionStream` APIs, in `song-file.ts`).
 There is no key — this is obfuscation against casual inspection (Notepad, "open

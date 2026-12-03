@@ -16,6 +16,7 @@ import { useChordTabDefault } from "@/hooks/use-chord-tab-default";
 import { useScrollCollapse } from "@/hooks/use-scroll-collapse";
 import { useIsSplitLayout } from "@/hooks/use-media-query";
 import { useMetronomeSettings } from "@/hooks/use-metronome-settings";
+import { useKeyPreview } from "@/hooks/use-key-preview";
 
 import ArrangementStrip from "@/components/chord-builder/arrangement-strip";
 import EditorToolbar, {
@@ -55,6 +56,14 @@ export function EditorPage() {
   const { fontSize } = usePreviewFontSize();
   const { defaultChordTab } = useChordTabDefault();
   const { volume, muted, toggleMuted } = useMetronomeSettings();
+  const previewKey = useKeyPreview();
+
+  // The Key control's speaker key plays the current key's tonic chord on
+  // demand; selecting a key or transposing stays silent. "Number" mode has no
+  // named key, and the key is disabled there.
+  function previewCurrentKey() {
+    previewKey(song.key);
+  }
 
   // Which sections are actually played. Feeds the status LED on each section
   // card, so a section that was written but never placed reads as unlit rather
@@ -184,6 +193,7 @@ export function EditorPage() {
         musicKey={song.key}
         onKeyChange={song.setKey}
         onTranspose={song.transpose}
+        onPreviewKey={previewCurrentKey}
         defaultTimeSig={song.defaultTimeSig}
         onDefaultTimeSigChange={song.setDefaultTimeSig}
         style={style}
