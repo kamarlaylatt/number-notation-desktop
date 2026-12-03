@@ -208,10 +208,14 @@ track the active screen (e.g. show `/recent-songs`) and support back/forward
 there. Vite's dev server and Tauri's bundled `frontendDist` both serve
 `index.html` for any unknown path, so this works under `npm run dev`,
 `npm run tauri dev`, and a production Tauri build without extra config; the
-Tauri window itself always cold-starts at `/` regardless of router type. **A
-future static-host deploy (Netlify/Vercel/etc.) will need an SPA rewrite rule**
-(e.g. `_redirects`/`vercel.json`) so a hard refresh on a non-root path doesn't
-404 — none exists yet, add one at deploy time. `SiteHeader` renders inside the
+Tauri window itself always cold-starts at `/` regardless of router type. **The
+Vercel web deploy relies on `vercel.json`'s SPA rewrite** (`/(.*)` →
+`/index.html`) so a hard refresh on a non-root path doesn't 404; any other
+static host (Netlify/etc.) needs its own equivalent (`_redirects`, etc.).
+`number-notation-desktop` is a Vite-preset project building from `main` in
+`kamarlaylatt/number-notation-desktop` with `VITE_API_BASE_URL`,
+`VITE_APP_VERSION` and `VITE_GA_MEASUREMENT_ID` set as Vercel project env
+vars — a Git-based build never sees the gitignored `.env`. `SiteHeader` renders inside the
 router but outside `<Routes>`, so it stays a fixed cross-page sibling rather than
 being re-rendered per route. See `src/pages/CLAUDE.md`.
 
