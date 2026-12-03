@@ -11,6 +11,7 @@ import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import type { Section } from "@/lib/music";
 import { DRAG_ACTIVATION_DISTANCE } from "@/lib/constants";
 import type { SectionActions } from "@/hooks/use-song-actions";
+import type { ChordTab } from "@/hooks/use-chord-tab-default";
 import SectionCard from "@/components/chord-builder/section-card";
 import {
   DropdownMenu,
@@ -27,6 +28,9 @@ interface Props {
   onAddSection: () => void;
   onDuplicateSection: (id: number) => void;
   onReorderSections: (fromId: number, toId: number) => void;
+  /** Which tab each section's chord picker sheet opens on (a global
+   *  preference, not per-section state) — forwarded to every `SectionCard`. */
+  defaultChordTab: ChordTab;
   actions: SectionActions;
 }
 
@@ -38,6 +42,7 @@ export default function SectionList({
   onAddSection,
   onDuplicateSection,
   onReorderSections,
+  defaultChordTab,
   actions,
 }: Props) {
   const [collapsedSections, setCollapsedSections] = useState<Set<number>>(new Set());
@@ -104,6 +109,7 @@ export default function SectionList({
                 collapsed={collapsedSections.has(section.id)}
                 onToggleCollapsed={() => toggleCollapsed(section.id)}
                 inArrangement={arrangedSectionIds.has(section.id)}
+                defaultChordTab={defaultChordTab}
                 actions={actions}
               />
             ))}

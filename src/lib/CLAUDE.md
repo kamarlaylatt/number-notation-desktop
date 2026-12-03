@@ -21,7 +21,14 @@ file — `encodeSongFile`/`decodeSongFile` included — is pure and tested.
 ## Files and their one job each
 
 - `music.ts` — the data model (`Chord`, `Bar`, `Section`, `MusicStructure`),
-  key/degree math, and `renderArrangement()`.
+  key/degree math, and `renderArrangement()`. Also holds `ESSENTIAL_CHORDS`,
+  the curated groups behind the chord sheet's Common tab (triads, two common
+  sevenths, and the borrowed `4m`/`♭3`/`♭6`/`♭7`) — plain `Chord[]` data with
+  no UI knowledge, so `music.test.ts` golden-tests its rendered labels and
+  checks for duplicates across all twelve keys plus Number mode. Note the
+  entries render as `57` in Number mode (`5` + the `dom7` suffix), which is
+  the app's established display for that chord everywhere, not a new
+  ambiguity invented here.
 - `song-file.ts` — the on-disk JSON shape (`SongFile`), its
   parser/normalizer/serializer, and the `.sn` binary container codec (custom
   magic header + raw DEFLATE via the Web Streams `CompressionStream`/

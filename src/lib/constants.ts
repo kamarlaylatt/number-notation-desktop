@@ -54,6 +54,11 @@ export const PREVIEW_FONT_SIZE_STORAGE_KEY = "chord-preview-font-size";
 /** localStorage keys for the metronome volume/mute preferences (see
  *  `use-metronome-settings.ts`) — global UI state, not song data, so they stay
  *  out of `editor-store.ts`, undo history and dirty tracking. */
+/** Which tab the chord picker sheet opens on (`use-chord-tab-default.ts`).
+ *  A global editor preference, not song data — kept out of `editor-store.ts`
+ *  for the same reason as `NOTATION_STYLE_STORAGE_KEY` above. */
+export const CHORD_TAB_STORAGE_KEY = "chord-picker-default-tab";
+
 export const METRONOME_VOLUME_STORAGE_KEY = "chord-metronome-volume";
 export const METRONOME_MUTED_STORAGE_KEY = "chord-metronome-muted";
 

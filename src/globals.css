@@ -327,11 +327,12 @@
   }
 
   /* Segmented hardware toggle: a recessed track with the selected key lit.
-     Three controls share this look and are documented as needing to stay in
-     step — the Edit/Preview tab bar, the Chord/Lyrics control, and
-     PreviewPanel's mode switch (chord-builder/CLAUDE.md). Selection is driven
-     by `aria-pressed` on the child buttons, so the state is exposed to
-     assistive tech instead of living only in a class. */
+     Four controls share this look and are documented as needing to stay in
+     step — the Edit/Preview tab bar, the Chord/Lyrics control, PreviewPanel's
+     mode switch, and the chord sheet's Common/Advanced switch
+     (chord-builder/CLAUDE.md). Selection is driven by `aria-pressed` on the
+     child buttons, so the state is exposed to assistive tech instead of living
+     only in a class. */
   .rack-segment {
     display: flex;
     overflow: hidden;

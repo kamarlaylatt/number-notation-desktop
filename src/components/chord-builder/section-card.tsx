@@ -16,6 +16,7 @@ import {
 import { DRAG_ACTIVATION_DISTANCE, PANEL_CLOSE_ANIMATION_MS } from '@/lib/constants'
 import type { SectionActions } from '@/hooks/use-song-actions'
 import ChordPickerSheet, { type Panel } from '@/components/chord-builder/chord-picker-sheet'
+import type { ChordTab } from '@/hooks/use-chord-tab-default'
 import { cn } from '@/lib/utils'
 
 interface Props {
@@ -27,6 +28,9 @@ interface Props {
    *  the header — a section you wrote but never placed is easy to miss
    *  otherwise. Derived in `src/pages/editor-page.tsx`, not read from the store here. */
   inArrangement: boolean
+  /** Which tab the picker sheet opens on, from the user's setting. Passed
+   *  straight through to `ChordPickerSheet`; this card never reads it. */
+  defaultChordTab: ChordTab
   actions: SectionActions
 }
 
@@ -36,6 +40,7 @@ export default function SectionCard({
   collapsed,
   onToggleCollapsed,
   inArrangement,
+  defaultChordTab,
   actions,
 }: Props) {
   const [editing, setEditing] = useState(false)
@@ -332,6 +337,7 @@ export default function SectionCard({
           currentChord={currentChord}
           currentTimeSig={currentTimeSig}
           musicKey={musicKey}
+          defaultChordTab={defaultChordTab}
           onClose={closePanel}
           onPickDegree={pickDegree}
           onPickAccidental={pickAccidental}

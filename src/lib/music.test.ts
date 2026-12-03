@@ -3,12 +3,15 @@ import {
   type Chord,
   type MusicStructure,
   type Section,
+  ESSENTIAL_CHORDS,
+  KEY_OPTIONS,
   UNLINKED_WORD_INDEX,
   buildPreviewText,
   cloneSection,
   degreeToNoteName,
   emptyBar,
   formatKeyLabel,
+  isPresetQuality,
   parseChordInput,
   renderArrangement,
   renderChord,
@@ -60,6 +63,37 @@ describe('renderChord', () => {
   it('still renders presets via QUALITY_SUFFIX when quality is a preset name', () => {
     expect(renderChord({ note: '6', quality: 'min' }, 'Number')).toBe('6m')
     expect(renderChord({ note: '5', quality: 'dom7' }, 'C')).toBe('G7')
+  })
+})
+
+describe('ESSENTIAL_CHORDS', () => {
+  it('offers the curated modern-pop set in a named key', () => {
+    const byGroup = Object.fromEntries(
+      ESSENTIAL_CHORDS.map(group => [
+        group.label,
+        group.chords.map(chord => renderChord(chord, 'C')),
+      ]),
+    )
+    expect(byGroup).toEqual({
+      Triads: ['C', 'Dm', 'Em', 'F', 'G', 'Am'],
+      Sevenths: ['G7', 'Cmaj7'],
+      Borrowed: ['Fm', 'E♭', 'A♭', 'B♭'],
+    })
+  })
+
+  it('renders a distinct, non-rest chord in every key', () => {
+    for (const key of KEY_OPTIONS) {
+      const labels = ESSENTIAL_CHORDS.flatMap(group =>
+        group.chords.map(chord => renderChord(chord, key)),
+      )
+      expect(labels).not.toContain('-')
+      expect(new Set(labels).size).toBe(labels.length)
+    }
+  })
+
+  it('uses preset qualities only, so every button keeps a canonical label', () => {
+    for (const group of ESSENTIAL_CHORDS)
+      for (const chord of group.chords) expect(isPresetQuality(chord.quality ?? '')).toBe(true)
   })
 })
 

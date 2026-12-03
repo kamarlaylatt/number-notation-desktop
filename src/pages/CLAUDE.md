@@ -54,14 +54,18 @@ maintain, and the header keeps its one-tap shortcut. Its second control, a
 `useNotationStyle()` (`src/hooks/CLAUDE.md`) — another cross-cutting
 preference kept independent of the song draft for the same reason as theme,
 persisted to its own `localStorage` key rather than `editor-store.ts`. Its
-third control, a `.rack-segment` of four "A" buttons rendered at increasing
+third control, a `.rack-segment` "Common" / "Advanced" pair, reads/writes
+`useChordTabDefault()` — which tab the chord picker sheet opens on;
+`EditorPage` reads the same hook and threads the value down through
+`SectionList`/`SectionCard` to the sheet, which stays presentational. Its
+fourth control, a `.rack-segment` of four "A" buttons rendered at increasing
 sizes (so the control previews its own effect), reads/writes
 `usePreviewFontSize()` the same way — it also scales PDF export (unlike
 Dark Mode/Chord Notation's Switch and two-button segment, this one and the
 notation-style segment above it both needed a responsive stack-below-`sm`
 layout — see `settings-page.tsx` — because a phone-width row otherwise
 squeezes the segment past its min-content width and `.rack-segment` clips
-the overflow rather than wrapping it). Its fourth control is a native range
+the overflow rather than wrapping it). Its fifth control is a native range
 slider reading/writing `useMetronomeSettings()` (`src/hooks/CLAUDE.md`) for the
 metronome click volume — same non-song-data, its-own-localStorage pattern. The
 mute key lives in the editor's transport bar rather than here, so this page

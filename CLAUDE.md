@@ -274,7 +274,9 @@ files are the reference for future work — they decay if left behind.
 - Vitest only picks up `src/**/*.test.ts` in a `node` environment, so component tests
   are not currently possible without config changes; keep logic worth testing in `lib/`.
 - New chord qualities: add to `Quality`, `QUALITY_SUFFIX`, `QUALITY_LABEL`, `QUALITIES`
-  in `music.ts` — the picker and parser pick them up automatically.
+  in `music.ts` — the picker and parser pick them up automatically. Which
+  chords the chord sheet's default Common tab offers as one-tap buttons is a
+  separate, curated list, `ESSENTIAL_CHORDS` in the same file.
 - Every native menu action (File **and** Edit) must also have a toolbar button, because
   Android has no menu bar. The Edit menu's Undo/Redo carry no keyboard accelerator on
   purpose — see `src/components/chord-builder/CLAUDE.md`. The File menu's Save item is

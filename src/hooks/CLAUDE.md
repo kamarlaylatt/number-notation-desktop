@@ -90,7 +90,7 @@ comment) only sees route changes — both of these are local component state
 inside `EditorPage`, never touching the URL, so GA has no way to observe them
 on its own.
 
-## Twenty-three hooks — don't blur their jobs
+## Twenty-four hooks — don't blur their jobs
 
 - `use-song-actions.ts` — structure CRUD (sections/bars/beats/key/arrangement/lyrics).
   Pure store glue, zero Tauri. Contains **no** undo/redo code: every mutation here
@@ -211,6 +211,18 @@ on its own.
   (passes `notationStyle` down to `PreviewPanel`), and `useSongFileIo` itself
   (threads it into `buildSongPdf`/`buildPreviewText` for PDF export and
   clipboard copy).
+- `use-chord-tab-default.ts` — `useChordTabDefault()` returns
+  `{ defaultChordTab, setDefaultChordTab }` for which tab the chord picker
+  sheet opens on (`"common"` — the default — or `"advanced"`), backed by
+  `CHORD_TAB_STORAGE_KEY`. Same non-Tauri, non-song-data shape and per-mount
+  `useState` reasoning as `use-notation-style.ts` above. The `ChordTab` type
+  is exported from here rather than from the sheet because both `SettingsPage`
+  and `chord-picker-sheet.tsx` need it; a component may import that type (the
+  same way `section-list.tsx` imports `SectionActions`), but only a page reads
+  or writes the preference. Consumed by `SettingsPage` (reads+writes) and
+  `EditorPage` (reads, then threads `defaultChordTab` through
+  `SectionList`/`SectionCard` into `ChordPickerSheet`, keeping the sheet
+  presentational).
 - `use-preview-font-size.ts` — `usePreviewFontSize()` returns `{ fontSize,
   setFontSize }` for the on-screen preview's text-size preference (`'base' |
   'lg' | 'xl' | '2xl'`), same `localStorage`-backed, non-Tauri,

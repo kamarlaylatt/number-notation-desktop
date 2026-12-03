@@ -51,9 +51,9 @@ because it isn't needed there: Preview is always visible in the right column.
   is what hides its toolbar buttons in that mode.
 - `structureTab: "edit" | "lyrics"` — which of Chord/Lyrics is shown, via a
   small local segmented control at the top of the left/structure column. It,
-  `EditorToolbar`'s Edit/Preview tab bar, and `PreviewPanel`'s mode switch all
-  share the `.rack-segment` class from `globals.css` rather than three copies of
-  the same conditional class strings; selection is expressed as `aria-pressed`
+  `EditorToolbar`'s Edit/Preview tab bar, `PreviewPanel`'s mode switch, and the
+  chord sheet's Common/Advanced switch all share the `.rack-segment` class from
+  `globals.css` rather than four copies of the same conditional class strings; selection is expressed as `aria-pressed`
   on the child buttons, and the lit state is CSS, not a `cn()` branch. Restyle
   the class, not the call sites. This control
   renders whenever `isSplit || tab === "edit"` — i.e. always in split mode,
@@ -151,9 +151,15 @@ already-complete parsed `Chord` directly. An invalid draft reverts to the curren
 chord's rendered text instead of committing. Pressing Enter on a *valid* draft also
 closes the whole sheet (`onClose()`), since typing a complete chord makes the
 button sections below redundant; Enter on invalid text just blurs, leaving the
-sheet open so the user can fix it. The field also auto-focuses and selects all its
-text on mount (`chordDraftRef.current?.select()` in a mount-only effect) so typing
-immediately starts replacing the current chord.
+sheet open so the user can fix it. The field selects all its text on focus
+(`e.target.select()` in its `onFocus`, the same pattern as the section-rename
+inputs) so typing immediately replaces the current chord. Focus is placed
+there automatically whenever the Advanced pane is showing — an effect keyed on
+`chordTab` calls `select()` on the field, so opening the sheet on Advanced
+(the user's default-tab setting, see above) or switching to it drops the
+cursor in with the whole chord selected. That effect is deliberately not a
+mount-only one: the field only mounts with the Advanced pane, and on a Common
+default it isn't mounted at all when the sheet opens.
 
 One more wrinkle: some chords are enharmonically ambiguous to reconstruct from
 typed letter-name text (e.g. in key `Bb`, both degree `5` flatted and degree `4`
@@ -161,6 +167,47 @@ sharped render as `"E"` — see `parseChordInput`'s tier-priority note). Committ
 therefore no-ops when the draft still equals the current chord's own rendered
 text, so merely focusing and blurring the field (or its auto-select-all on open)
 can never silently flip a chord to its enharmonic sibling.
+
+## The chord panel opens on Common; the old UI is the Advanced tab
+
+The chord panel is two views behind one `.rack-segment` switch, defaulting to
+**Common**: a curated grid of one-tap chords imported from
+`ESSENTIAL_CHORDS` in `@/lib/music` (diatonic triads, `5⁷`/`1maj7`, and the
+borrowed `4m`/`♭3`/`♭6`/`♭7`). The whole pre-tabs UI — Type Chord, Degree,
+Accidental, Quality, Custom Quality, Base — is unchanged and lives behind
+**Advanced**. The time-signature panel deliberately gets no tabs; it renders
+from `panel.type === 'timesig'` and never reads `chordTab`.
+
+- A Common button calls `onPickChord` with an already-complete `Chord` (the
+  same no-merge handler the quick-entry field uses, **not**
+  `pickDegree`/`pickQuality`) and **closes the sheet** — one tap for the common
+  case. Tapping the chord the beat already holds skips the write entirely so it
+  can't spend an undo step, but still closes.
+- The lit button is the current chord, compared by `renderChord` output rather
+  than by field equality: `{ note: '1' }` and `{ note: '1', quality: 'maj' }`
+  are the same chord and must light the same button.
+- **Editing this set is a `music.ts` change, not a component change** —
+  `ESSENTIAL_CHORDS` is domain data, grouped by role (`Triads` / `Sevenths` /
+  `Borrowed`), and `music.test.ts` golden-tests its rendered labels for key `C`
+  plus distinctness across all twelve keys and Number mode.
+- `switchChordTab` commits the Advanced pane's Type Chord draft **only while
+  that input still holds focus** (`chordDraftRef.current ===
+  document.activeElement`). Two engine behaviours meet here: unmounting a
+  focused input fires no blur at all, so the draft would vanish; and WebKit
+  (the desktop macOS webview) does not move focus when a button is clicked, so
+  it is still focused at that moment. In Chromium the click blurs the field
+  first, the blur handler has already committed, and a second commit would push
+  a duplicate undo step from a stale `currentChord` prop — the activeElement
+  check is what separates the two engines. Don't replace it with a
+  `chordDraftFocused` state read; that state update hasn't re-rendered yet when
+  the click handler runs, so it still reads `true`.
+- `chordTab` is local state seeded from the `defaultChordTab` prop. That prop
+  is the user's setting, read once by `EditorPage` from `useChordTabDefault()`
+  (`src/hooks/CLAUDE.md`) and threaded down `SectionList` → `SectionCard` →
+  here so the sheet stays presentational. Because the sheet remounts per beat,
+  every beat's sheet opens on the configured tab — which is the point of the
+  setting; the tab a user picks *within* one sheet never carries over to the
+  next.
 
 ## The picker sheet needs its target to still exist
 
@@ -220,10 +267,11 @@ occurrences, in and out).
   explicitly. If you add a field to `Chord`, you must thread it through *every*
   `pick*` handler in `section-card.tsx` or that field will be silently dropped
   when the user touches an unrelated control. Rests (`note === '-'`) drop all
-  other fields by design. `pickChord` (backing the quick-entry text box, see
-  below) is the one handler that doesn't re-merge anything — it's only ever
-  called with an already-complete `Chord` from `parseChordInput`, so it writes
-  it straight through.
+  other fields by design. `pickChord` (backing the quick-entry text box and the
+  Common tab's one-tap buttons, see below) is the one handler that doesn't
+  re-merge anything — it's only ever called with an already-complete `Chord`
+  from `parseChordInput` or a curated `ESSENTIAL_CHORDS` entry, so it writes it
+  straight through.
 - **The section keeps one blank bar at the end.** Writing a real chord into a
   section's last bar auto-appends a fresh blank bar (policy lives in
   `updateBeat`, `hooks/use-song-actions.ts` — see `hooks/CLAUDE.md`), so the

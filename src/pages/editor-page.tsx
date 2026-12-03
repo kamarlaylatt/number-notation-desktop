@@ -12,6 +12,7 @@ import { useMenuEvents } from "@/hooks/use-menu-events";
 import { useEditorHistory } from "@/hooks/use-editor-history";
 import { useNotationStyle } from "@/hooks/use-notation-style";
 import { usePreviewFontSize } from "@/hooks/use-preview-font-size";
+import { useChordTabDefault } from "@/hooks/use-chord-tab-default";
 import { useScrollCollapse } from "@/hooks/use-scroll-collapse";
 import { useIsSplitLayout } from "@/hooks/use-media-query";
 import { useMetronomeSettings } from "@/hooks/use-metronome-settings";
@@ -52,6 +53,7 @@ export function EditorPage() {
   const fileIo = useSongFileIo();
   const { notationStyle } = useNotationStyle();
   const { fontSize } = usePreviewFontSize();
+  const { defaultChordTab } = useChordTabDefault();
   const { volume, muted, toggleMuted } = useMetronomeSettings();
 
   // Which sections are actually played. Feeds the status LED on each section
@@ -267,6 +269,7 @@ export function EditorPage() {
                 onAddSection={song.addSection}
                 onDuplicateSection={song.duplicateSection}
                 onReorderSections={song.reorderSections}
+                defaultChordTab={defaultChordTab}
                 actions={song.sectionActions}
               />
             </div>

@@ -4,6 +4,7 @@ import {
   type Chord,
   type Degree,
   DEGREES,
+  ESSENTIAL_CHORDS,
   QUALITIES,
   QUALITY_LABEL,
   TIME_SIGNATURES,
@@ -13,6 +14,7 @@ import {
   renderChord,
 } from '@/lib/music'
 import { MAX_QUALITY_LENGTH } from '@/lib/constants'
+import type { ChordTab } from '@/hooks/use-chord-tab-default'
 import { cn } from '@/lib/utils'
 
 export type Panel =
@@ -25,6 +27,9 @@ interface Props {
   currentChord: Chord | null
   currentTimeSig: [number, number] | null
   musicKey: string
+  /** Which tab to open on — the user's setting (`useChordTabDefault()`), read
+   *  by `EditorPage` and threaded down through `SectionList`/`SectionCard`. */
+  defaultChordTab: ChordTab
   onClose: () => void
   onPickDegree: (degree: Degree) => void
   onPickAccidental: (accidental: Accidental | undefined) => void
@@ -42,6 +47,7 @@ export default function ChordPickerSheet({
   currentChord,
   currentTimeSig,
   musicKey,
+  defaultChordTab,
   onClose,
   onPickDegree,
   onPickAccidental,
@@ -64,15 +70,43 @@ export default function ChordPickerSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentChord, musicKey, chordDraftFocused])
 
-  // Focus + select-all on open (the sheet remounts per beat, so this fires each
-  // time it's opened) so typing immediately replaces the whole chord.
-  useEffect(() => {
-    if (panel.type === 'chord') chordDraftRef.current?.select()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
   const chordDraftParsed = panel.type === 'chord' ? parseChordInput(chordDraft, musicKey) : null
   const chordDraftInvalid = panel.type === 'chord' && chordDraft.trim() !== '' && chordDraftParsed === null
+
+  const currentChordLabel = currentChord ? renderChord(currentChord, musicKey) : ''
+
+  const [chordTab, setChordTab] = useState<ChordTab>(defaultChordTab)
+
+  /** The Type Chord field only exists in the Advanced pane and commits on blur,
+   *  but unmounting a focused input fires no blur — and WebKit (the desktop
+   *  macOS webview) doesn't move focus when a button is clicked, so the field
+   *  would still hold focus and a half-typed chord would be silently dropped.
+   *  Commit here only when the field is *still* focused: in Chromium the click
+   *  blurs it first and the blur handler has already committed, so committing
+   *  again would push a second, identical undo step through a stale prop. */
+  function switchChordTab(next: ChordTab) {
+    if (next === chordTab) return
+    if (chordDraftRef.current === document.activeElement) commitChordDraft()
+    setChordTab(next)
+  }
+
+  /** Applying on the Common tab is one tap: set the chord, then close. Tapping
+   *  the chord the beat already holds skips the write (so it can't spend an
+   *  undo step on an unchanged value) but still closes. */
+  function pickEssentialChord(chord: Chord) {
+    if (panel.type !== 'chord' || !currentChord) return
+    if (renderChord(chord, musicKey) !== currentChordLabel) onPickChord(chord)
+    onClose()
+  }
+
+  // Put the cursor straight in the Type Chord field whenever the Advanced pane
+  // is showing — on open when that's the user's default tab, and on every
+  // switch to it — so typing can start without a tap. The field only exists in
+  // the Advanced pane, so this has to run after the tab renders, not on mount:
+  // `select()` both focuses and selects, and the onFocus handler re-selects.
+  useEffect(() => {
+    if (panel.type === 'chord' && chordTab === 'advanced') chordDraftRef.current?.select()
+  }, [chordTab, panel.type])
 
   /** Returns whether the draft is (now) a valid representation of the chord —
    *  true if committed or already unchanged, false if reverted for being
@@ -181,8 +215,65 @@ export default function ChordPickerSheet({
             </div>
           )}
 
-          {/* Chord picker */}
+          {/* Common / Advanced switch. Common is the default: a compact grid
+              of the chords modern songs actually use, one tap to apply. The
+              full step-by-step picker is one tap away under Advanced. */}
           {panel.type === 'chord' && currentChord && (
+            <div className="rack-segment text-sm">
+              <button
+                onClick={() => switchChordTab('common')}
+                aria-pressed={chordTab === 'common'}
+                className="py-1.5"
+              >
+                Common
+              </button>
+              <button
+                onClick={() => switchChordTab('advanced')}
+                aria-pressed={chordTab === 'advanced'}
+                className="py-1.5"
+              >
+                Advanced
+              </button>
+            </div>
+          )}
+
+          {/* Common tab: one-tap chords for the shapes modern songs lean on */}
+          {panel.type === 'chord' && currentChord && chordTab === 'common' && (
+            <div className="space-y-3">
+              {ESSENTIAL_CHORDS.map(group => (
+                <div key={group.label}>
+                  <p className="rack-label text-[0.6875rem] text-muted-foreground mb-2">
+                    {group.label}
+                  </p>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {group.chords.map(chord => {
+                      const label = renderChord(chord, musicKey)
+                      return (
+                        <button
+                          key={label}
+                          onClick={() => pickEssentialChord(chord)}
+                          className={cn(
+                            'rack-key px-2 py-2.5 text-base font-chart',
+                            label === currentChordLabel
+                              ? 'bg-primary text-primary-foreground border-primary'
+                              : 'bg-background hover:bg-muted border-border',
+                          )}
+                        >
+                          {label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              ))}
+              <p className="text-xs text-muted-foreground">
+                Rests, custom qualities and slash chords live in Advanced.
+              </p>
+            </div>
+          )}
+
+          {/* Advanced tab: the full step-by-step picker */}
+          {panel.type === 'chord' && currentChord && chordTab === 'advanced' && (
             <>
               {/* Quick entry: type a whole chord */}
               <div>
@@ -194,7 +285,14 @@ export default function ChordPickerSheet({
                   type="text"
                   value={chordDraft}
                   onChange={e => setChordDraft(e.target.value)}
-                  onFocus={() => setChordDraftFocused(true)}
+                  onFocus={e => {
+                    setChordDraftFocused(true)
+                    // Select-all so typing replaces the whole chord, the way
+                    // the section-rename inputs behave. A mount-time select()
+                    // can't do it any more: this field now lives in the
+                    // Advanced pane and only mounts on a tab switch.
+                    e.target.select()
+                  }}
                   onBlur={() => {
                     setChordDraftFocused(false)
                     commitChordDraft()

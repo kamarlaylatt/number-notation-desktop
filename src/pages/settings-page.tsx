@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { useChordTabDefault } from "@/hooks/use-chord-tab-default";
 import { useMetronomeSettings } from "@/hooks/use-metronome-settings";
 import { useNotationStyle } from "@/hooks/use-notation-style";
 import { usePreviewFontSize, type PreviewFontSize } from "@/hooks/use-preview-font-size";
@@ -28,13 +29,15 @@ const FONT_SIZE_OPTIONS: { value: PreviewFontSize; label: string; className: str
  *  own `ThemeToggle` stays as the one-tap shortcut — both just read/write the
  *  same `next-themes` state, so there's nothing to keep in sync), the
  *  chord-notation-style segmented control (`use-notation-style.ts`), the
- *  preview text-size segmented control (`use-preview-font-size.ts`), and the
- *  metronome volume slider (`use-metronome-settings.ts`) — all separate global
- *  preferences persisted independently of the song draft. */
+ *  chord-picker-tab default segmented control (`use-chord-tab-default.ts`),
+ *  the preview text-size segmented control (`use-preview-font-size.ts`), and
+ *  the metronome volume slider (`use-metronome-settings.ts`) — all separate
+ *  global preferences persisted independently of the song draft. */
 export function SettingsPage() {
   const navigate = useNavigate();
   const { resolvedTheme, setTheme } = useTheme();
   const { notationStyle, setNotationStyle } = useNotationStyle();
+  const { defaultChordTab, setDefaultChordTab } = useChordTabDefault();
   const { fontSize, setFontSize } = usePreviewFontSize();
   const { volume, setVolume } = useMetronomeSettings();
   const [mounted, setMounted] = useState(false);
@@ -104,6 +107,34 @@ export function SettingsPage() {
                 className="py-1.5 px-4"
               >
                 /
+              </button>
+            </div>
+          </div>
+
+          {/* Picker-tab default, stacked below `sm` for the same
+              `.rack-segment`-clips-instead-of-wrapping reason as its
+              neighbours. */}
+          <div className="rack-panel flex flex-col gap-3 p-4 mt-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+            <div>
+              <div className="font-medium">Chord Picker</div>
+              <div className="text-sm text-muted-foreground">
+                Choose which tab the chord picker opens on.
+              </div>
+            </div>
+            <div className="rack-segment text-xs sm:shrink-0">
+              <button
+                onClick={() => setDefaultChordTab("common")}
+                aria-pressed={defaultChordTab === "common"}
+                className="py-1.5 px-3"
+              >
+                Common
+              </button>
+              <button
+                onClick={() => setDefaultChordTab("advanced")}
+                aria-pressed={defaultChordTab === "advanced"}
+                className="py-1.5 px-3"
+              >
+                Advanced
               </button>
             </div>
           </div>

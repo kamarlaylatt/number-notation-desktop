@@ -128,6 +128,42 @@ export const QUALITY_LABEL: Record<Quality, string> = {
   sus2: 'sus2', sus4: 'sus4', add9: 'add9',
 }
 
+/** The curated one-tap set behind the chord picker's Common tab, grouped by
+ *  the role each chord plays in modern songs. Degrees are relative to the
+ *  song's key like every other `Chord`, so one entry covers all twelve keys.
+ *  "Borrowed" holds the chords from the parallel minor (♭3, ♭6, ♭7) plus the
+ *  minor iv (4m) — the colours common in pop but outside the key's own
+ *  diatonic set. Change the Common tab by editing this list, not the sheet. */
+export const ESSENTIAL_CHORDS: { label: string; chords: Chord[] }[] = [
+  {
+    label: 'Triads',
+    chords: [
+      { note: '1', quality: 'maj' },
+      { note: '2', quality: 'min' },
+      { note: '3', quality: 'min' },
+      { note: '4', quality: 'maj' },
+      { note: '5', quality: 'maj' },
+      { note: '6', quality: 'min' },
+    ],
+  },
+  {
+    label: 'Sevenths',
+    chords: [
+      { note: '5', quality: 'dom7' },
+      { note: '1', quality: 'maj7' },
+    ],
+  },
+  {
+    label: 'Borrowed',
+    chords: [
+      { note: '4', quality: 'min' },
+      { note: '3', accidental: 'b', quality: 'maj' },
+      { note: '6', accidental: 'b', quality: 'maj' },
+      { note: '7', accidental: 'b', quality: 'maj' },
+    ],
+  },
+]
+
 export function isPresetQuality(quality: string): quality is Quality {
   return (QUALITIES as string[]).includes(quality)
 }
