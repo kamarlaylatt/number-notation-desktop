@@ -75,9 +75,9 @@ describe('ESSENTIAL_CHORDS', () => {
       ]),
     )
     expect(byGroup).toEqual({
-      Triads: ['C', 'Dm', 'Em', 'F', 'G', 'Am'],
-      Sevenths: ['G7', 'Cmaj7'],
-      Borrowed: ['Fm', 'E♭', 'A♭', 'B♭'],
+      Triads: ['C', 'G', 'Am', 'Em', 'F', 'Dm'],
+      Sevenths: ['C7', 'Cmaj7', 'F7', 'G7'],
+      Borrowed: ['Cm', 'D', 'E', 'E♭', 'Fm', 'A', 'A♭', 'B♭'],
     })
   })
 

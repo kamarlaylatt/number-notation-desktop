@@ -176,8 +176,12 @@ can never silently flip a chord to its enharmonic sibling.
 
 The chord panel is two views behind one `.rack-segment` switch, defaulting to
 **Common**: a curated grid of one-tap chords imported from
-`ESSENTIAL_CHORDS` in `@/lib/music` (diatonic triads, `5⁷`/`1maj7`, and the
-borrowed `4m`/`♭3`/`♭6`/`♭7`). The whole pre-tabs UI — Type Chord, Degree,
+`ESSENTIAL_CHORDS` in `@/lib/music` (diatonic triads, the common sevenths
+`1⁷`/`1maj7`/`4⁷`/`5⁷`, and the borrowed `1m`/`2`/`♭3`/`3`/`4m`/`♭6`/`6`/`♭7`
+— parallel-minor colours plus the major II/III/VI secondary dominants; Triads
+follow pop-progression order `1`/`5`/`6m`/`3m`/`4`/`2m`, while Sevenths and
+Borrowed are ordered by root, C→B, natural before flat on the same letter).
+The whole pre-tabs UI — Type Chord, Degree,
 Accidental, Quality, Custom Quality, Base — is unchanged and lives behind
 **Advanced**. The time-signature panel deliberately gets no tabs; it renders
 from `panel.type === 'timesig'` and never reads `chordTab`.

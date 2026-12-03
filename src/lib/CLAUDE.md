@@ -22,8 +22,13 @@ file — `encodeSongFile`/`decodeSongFile` included — is pure and tested.
 
 - `music.ts` — the data model (`Chord`, `Bar`, `Section`, `MusicStructure`),
   key/degree math, and `renderArrangement()`. Also holds `ESSENTIAL_CHORDS`,
-  the curated groups behind the chord sheet's Common tab (triads, two common
-  sevenths, and the borrowed `4m`/`♭3`/`♭6`/`♭7`) — plain `Chord[]` data with
+  the curated groups behind the chord sheet's Common tab (diatonic triads, the
+  common sevenths `1⁷`/`1maj7`/`4⁷`/`5⁷`, and the borrowed
+  `1m`/`2`/`♭3`/`3`/`4m`/`♭6`/`6`/`♭7` — parallel-minor colours plus the major
+  II/III/VI secondary dominants; Triads follow pop-progression order
+  `1`/`5`/`6m`/`3m`/`4`/`2m`, while Sevenths and Borrowed are ordered by
+  root, C→B, natural before flat on the same letter) — plain
+  `Chord[]` data with
   no UI knowledge, so `music.test.ts` golden-tests its rendered labels and
   checks for duplicates across all twelve keys plus Number mode. Note the
   entries render as `57` in Number mode (`5` + the `dom7` suffix), which is

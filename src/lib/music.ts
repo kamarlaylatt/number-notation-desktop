@@ -136,35 +136,45 @@ export const QUALITY_LABEL: Record<Quality, string> = {
 }
 
 /** The curated one-tap set behind the chord picker's Common tab, grouped by
- *  the role each chord plays in modern songs. Degrees are relative to the
- *  song's key like every other `Chord`, so one entry covers all twelve keys.
- *  "Borrowed" holds the chords from the parallel minor (♭3, ♭6, ♭7) plus the
- *  minor iv (4m) — the colours common in pop but outside the key's own
- *  diatonic set. Change the Common tab by editing this list, not the sheet. */
+ *  the role each chord plays in modern songs. Triads lead in pop-progression
+ *  order (I, V, vi, iii, IV, ii); the Sevenths and Borrowed groups are ordered
+ *  by root note, C→B, natural before its flat on the same letter (e.g. E then
+ *  E♭). Degrees are relative to the song's key like every other
+ *  `Chord`, so one entry covers all twelve keys. "Borrowed" holds the chords
+ *  from the parallel minor (1m, 4m, ♭3, ♭6, ♭7) plus the major II/III/VI
+ *  secondary dominants (2, 3, 6) — the colours common in pop but outside the
+ *  key's own diatonic set. Change the Common tab by editing this list, not
+ *  the sheet. */
 export const ESSENTIAL_CHORDS: { label: string; chords: Chord[] }[] = [
   {
     label: 'Triads',
     chords: [
       { note: '1', quality: 'maj' },
-      { note: '2', quality: 'min' },
-      { note: '3', quality: 'min' },
-      { note: '4', quality: 'maj' },
       { note: '5', quality: 'maj' },
       { note: '6', quality: 'min' },
+      { note: '3', quality: 'min' },
+      { note: '4', quality: 'maj' },
+      { note: '2', quality: 'min' },
     ],
   },
   {
     label: 'Sevenths',
     chords: [
-      { note: '5', quality: 'dom7' },
+      { note: '1', quality: 'dom7' },
       { note: '1', quality: 'maj7' },
+      { note: '4', quality: 'dom7' },
+      { note: '5', quality: 'dom7' },
     ],
   },
   {
     label: 'Borrowed',
     chords: [
-      { note: '4', quality: 'min' },
+      { note: '1', quality: 'min' },
+      { note: '2', quality: 'maj' },
+      { note: '3', quality: 'maj' },
       { note: '3', accidental: 'b', quality: 'maj' },
+      { note: '4', quality: 'min' },
+      { note: '6', quality: 'maj' },
       { note: '6', accidental: 'b', quality: 'maj' },
       { note: '7', accidental: 'b', quality: 'maj' },
     ],
