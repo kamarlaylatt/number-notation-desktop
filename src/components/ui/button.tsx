@@ -19,6 +19,12 @@ const buttonVariants = cva(
           "bg-secondary text-secondary-foreground shadow-[inset_0_1px_0_0_var(--panel-bevel),0_1px_2px_0_var(--panel-shadow)] hover:bg-secondary/80 aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
         ghost:
           "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
+        // A ghost key for a filled primary surface (light-mode SiteHeader).
+        // It inherits primary-foreground and hovers with a translucent wash of
+        // it; `dark:` restores the ordinary ghost treatment, because the header
+        // is a graphite faceplate there, not an amber bar.
+        "on-primary":
+          "text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground aria-expanded:bg-primary-foreground/15 aria-expanded:text-primary-foreground focus-visible:border-primary-foreground focus-visible:ring-primary-foreground/40 dark:text-foreground dark:hover:bg-muted/50 dark:hover:text-foreground dark:aria-expanded:bg-muted dark:aria-expanded:text-foreground dark:focus-visible:border-ring dark:focus-visible:ring-ring/50",
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
         link: "text-primary underline-offset-4 hover:underline",

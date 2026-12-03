@@ -243,6 +243,11 @@ dressed as a piece of pro-audio hardware: graphite rails with lighter panel face
 machined bevels, engraved labels, an amber LED accent. Dark ("blackface") is the primary
 look; light ("silverface") is brushed aluminium with the amber darkened for contrast.
 There is deliberately no runtime template picker — only the existing light/dark toggle.
+The one theme-split surface is `SiteHeader`: light mode paints it in `--primary` as
+a brand bar (logo + wordmark in `primary-foreground`, icon keys via `Button`'s
+`on-primary` variant), while its `dark:` overrides keep the graphite `bg-card`
+faceplate for "blackface". The bar's height is unchanged, so `--header-h` and
+everything measured from it are unaffected.
 
 Everything comes from `src/globals.css`: semantic OKLch tokens (unchanged names, so
 `bg-card`/`border-border`/`text-muted-foreground` carry the look everywhere), plus a

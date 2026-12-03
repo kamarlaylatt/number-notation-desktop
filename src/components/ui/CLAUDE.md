@@ -39,9 +39,14 @@ from `src/globals.css`. Add new primitives by hand.
 - Style with semantic tokens (`bg-popover`, `text-popover-foreground`,
   `border-border`) — never raw colours. Overlays use `z-50`.
 - `button.tsx` is the only `cva` component: variants
-  `default | outline | secondary | ghost | destructive | link`, sizes
+  `default | outline | secondary | ghost | on-primary | destructive | link`, sizes
   `default | xs | sm | lg | icon | icon-xs | icon-sm | icon-lg`. Extend the
-  `cva` map rather than passing one-off classes at call sites. Note that much of
+  `cva` map rather than passing one-off classes at call sites. `on-primary` is
+  the ghost treatment recoloured for a **filled `--primary` surface** (today
+  only the light-mode `SiteHeader` brand bar): it inherits `primary-foreground`,
+  hovers with a translucent wash of it, uses a `primary-foreground` focus ring,
+  and restores the ordinary ghost colours under `dark:` (where that surface is
+  a graphite faceplate instead). Note that much of
   `chord-builder/` uses plain `<button>` with inline Tailwind instead of this
   component; that's existing style, not a bug to fix wholesale — those get the
   same press physics from the `.rack-key` class in `globals.css`.

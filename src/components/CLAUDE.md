@@ -33,6 +33,16 @@ any screen the app cold-starts into, not just the editor. See
 `src/hooks/CLAUDE.md`'s network-hooks section for `use-version-check.ts`,
 the hook behind it.
 
+`SiteHeader` is the one theme-split surface: light mode paints it in `--primary`
+(the burnt amber) as a brand bar — logo in the `.rack-inset` chip, wordmark via
+`.rack-label`, both in `primary-foreground` — while the header's `dark:`
+overrides restore the graphite `bg-card/95` faceplate for "blackface". Its icon
+keys use `Button`'s `on-primary` variant (a ghost recoloured for a filled amber
+surface) so hover/focus states stay legible; don't hand-roll those colours at
+the call site, and don't use `on-primary` on ordinary panel backgrounds. The
+bar is still `h-14` + `--safe-top`, so `--header-h` and everything measured
+from it are unaffected.
+
 `support-prompt-dialog.tsx` is the recurring "support Simple Notation" prompt
 (note the `.rack-label` title styling shared with the other `AlertDialog`s).
 Unlike `VersionCheckDialog` it is dismissible, but only through its own

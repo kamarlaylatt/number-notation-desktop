@@ -32,7 +32,14 @@ export function SiteHeader() {
     // `--safe-top` rather than inlining `env(...)` again, so the header's real
     // height and everything measuring from it can't drift apart.
     // See src/components/CLAUDE.md.
-    <header className="rack-brushed sticky top-0 z-40 border-b bg-card/95 pt-[var(--safe-top)] backdrop-blur-sm">
+    //
+    // Light mode paints the top faceplate in --primary (the burnt amber) as a
+    // brand bar — logo + wordmark in primary-foreground. Dark mode keeps the
+    // graphite faceplate: `dark:` restores the card fill and foreground, so the
+    // "blackface" look is unchanged. `.rack-brushed` stays in both themes for
+    // the machined top/bottom edge. Keys on the bar use `variant="on-primary"`
+    // so their hover/press states stay legible on the amber.
+    <header className="rack-brushed sticky top-0 z-40 border-b border-primary bg-primary pt-[var(--safe-top)] text-primary-foreground backdrop-blur-sm dark:border-border dark:bg-card/95 dark:text-foreground">
       <div className={cn(EDITOR_SHELL, "flex h-14 items-center justify-between")}>
         <div className="flex items-center gap-2.5">
           <span className="rack-inset flex size-7 items-center justify-center text-primary">
@@ -44,7 +51,7 @@ export function SiteHeader() {
         <nav className="flex items-center gap-1.5">
           <ThemeToggle />
           <Button
-            variant="ghost"
+            variant="on-primary"
             size="icon-sm"
             aria-label="Settings"
             onClick={() => navigate("/settings")}
