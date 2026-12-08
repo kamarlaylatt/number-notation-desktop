@@ -10,6 +10,14 @@
  *  one constant rather than each hardcoding it. */
 export const APP_VERSION = import.meta.env.VITE_APP_VERSION || "0.1.0";
 
+/** Public privacy policy, served as a static page from `public/privacy.html`
+ *  with the website deploy — `https://simple-notation-app.vercel.app/privacy.html`.
+ *  Linked from `AboutPage`; Google Play requires the policy to be reachable
+ *  both from the store listing and from inside the app. Change this if the
+ *  site moves to a custom domain. */
+export const PRIVACY_POLICY_URL =
+  "https://simple-notation-app.vercel.app/privacy.html";
+
 /** Duration of the bottom-sheet close animation; keep in sync with the
  *  `duration-[…]` classes on the chord picker sheet. */
 export const PANEL_CLOSE_ANIMATION_MS = 180;

@@ -1,4 +1,12 @@
-import { CopyIcon, Link2Icon, MailIcon, PhoneIcon, XIcon } from "lucide-react";
+import {
+  CopyIcon,
+  ExternalLinkIcon,
+  Link2Icon,
+  MailIcon,
+  PhoneIcon,
+  ShieldCheckIcon,
+  XIcon,
+} from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
 
@@ -8,7 +16,7 @@ import { useContact } from "@/hooks/use-contact";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { useOpenExternal } from "@/hooks/use-open-external";
 import type { ContactInfo } from "@/lib/api";
-import { APP_VERSION, EDITOR_SHELL } from "@/lib/constants";
+import { APP_VERSION, EDITOR_SHELL, PRIVACY_POLICY_URL } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
 interface ContactMethod {
@@ -150,6 +158,22 @@ export function AboutPage() {
                 </div>
               ))}
             </div>
+          </div>
+
+          <div className="rack-panel mt-4 flex flex-col gap-3 p-4">
+            <div className="rack-label text-sm">Legal</div>
+            <a
+              href={PRIVACY_POLICY_URL}
+              onClick={(e) => {
+                e.preventDefault();
+                void openExternal(PRIVACY_POLICY_URL);
+              }}
+              className="rack-inset flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:text-primary"
+            >
+              <ShieldCheckIcon className="size-4 shrink-0 text-muted-foreground" />
+              <span className="flex-1">Privacy Policy</span>
+              <ExternalLinkIcon className="size-3.5 shrink-0 text-muted-foreground" />
+            </a>
           </div>
         </div>
       </div>

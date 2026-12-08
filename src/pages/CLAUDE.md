@@ -132,7 +132,15 @@ button) wired to `useCopyToClipboard()` (`src/hooks/use-copy-to-clipboard.ts`)
 row those two differ, while for email/phone rows they're the same string.
 The `<a>` and the copy `Button` are siblings inside one `rack-inset` row
 rather than the whole row being the link, so a copy click doesn't also
-trigger `openExternal`.
+trigger `openExternal`. Below the contact panel, a third `rack-panel`
+labelled **Legal** carries a single **Privacy Policy** row, opened through
+the same `useOpenExternal()` hook from `PRIVACY_POLICY_URL`
+(`lib/constants.ts`). The policy itself is the static, script-free
+`public/privacy.html`, served by the website deploy at
+`https://simple-notation-app.vercel.app/privacy.html` — Google Play requires
+the same policy to be linked from the store listing *and* from inside the
+app, so this row is the in-app half; keep the URL constant in sync if the
+site moves to a custom domain.
 
 `SupportPage` shows one donation QR code at a time, picked via a native
 `<select>` over `useDonationMethods()`'s list (`GET /api/donation-methods`,
