@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Simple Notation">
+  <!-- Google Play store icon (512x512, full square, no transparency).
+       Google Play applies the rounded mask and drop shadow, so this asset
+       keeps square corners and a full-bleed background. The amber numeral
+       stays inside the 384px keyline safe area. -->
+  <defs>
+    <linearGradient id="plate" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#25292D"/>
+      <stop offset="0.55" stop-color="#1E2124"/>
+      <stop offset="1" stop-color="#191C1F"/>
+    </linearGradient>
+    <linearGradient id="bevel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.08"/>
+      <stop offset="0.28" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.48" r="0.55">
+      <stop offset="0" stop-color="#FFA332" stop-opacity="0.09"/>
+      <stop offset="1" stop-color="#FFA332" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#plate)"/>
+  <rect width="512" height="512" fill="url(#glow)"/>
+  <rect width="512" height="512" fill="url(#bevel)"/>
+
+  <g transform="translate(256 256) scale(1.12) translate(-256 -256)">
+    <g transform="translate(22,-10)" fill="#FFA332">
+      <polygon points="246,132 246,192 192,226 168,182"/>
+      <rect x="246" y="132" width="54" height="200" rx="6"/>
+      <rect x="168" y="372" width="132" height="28" rx="10"/>
+    </g>
+  </g>
+</svg>
