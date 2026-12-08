@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "android:build": "tauri android build --apk",
+    "android:build:aab": "tauri android build --aab",
     "lint": "eslint src",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"

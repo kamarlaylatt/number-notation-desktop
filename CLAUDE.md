@@ -22,7 +22,8 @@ npm run dev              # Vite dev server on :1420 (browser only — Tauri APIs
 npm run tauri dev        # full desktop app (spawns Vite itself)
 npm run tauri android dev  # Android on a connected device/emulator
 npm run tauri build      # desktop bundle
-npm run tauri android build --apk   # signed APK (needs src-tauri/gen/android/keystore.properties)
+npm run android:build      # signed APK (needs src-tauri/gen/android/keystore.properties)
+npm run android:build:aab  # signed .aab for Google Play — same keystore; versionCode from tauri.conf.json's version
 
 npm test                 # Vitest (frontend)
 npm run typecheck        # tsc --noEmit, strict
