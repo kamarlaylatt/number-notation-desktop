@@ -19,7 +19,12 @@ android {
     namespace = "com.user.number_notation_desktop"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
-        applicationId = "com.user.number_notation_desktop"
+        // Must match the package registered in Play Console. This intentionally
+        // differs from the Gradle namespace/Kotlin package (and from
+        // tauri.conf.json's identifier): Tauri's JNI symbols are generated from
+        // the identifier, so renaming the namespace would require changing both
+        // in lockstep. Play only cares about the final applicationId.
+        applicationId = "com.simple_notation"
         minSdk = 24
         targetSdk = 36
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()

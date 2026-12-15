@@ -8,7 +8,7 @@
  *  Shown on `AboutPage` and sent as the `version` query param to
  *  `GET /api/version-check` (`use-version-check.ts`), so the two share this
  *  one constant rather than each hardcoding it. */
-export const APP_VERSION = import.meta.env.VITE_APP_VERSION || "0.1.0";
+export const APP_VERSION = import.meta.env.VITE_APP_VERSION || "0.1.1";
 
 /** Public privacy policy, served as a static page from `public/privacy.html`
  *  with the website deploy — `https://simple-notation-app.vercel.app/privacy.html`.

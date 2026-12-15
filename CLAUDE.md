@@ -315,7 +315,11 @@ files are the reference for future work — they decay if left behind.
   only when the format change is intentional.
 - Manual edits in `src-tauri/gen/android/` do **not** survive `tauri android init` —
   reapply by hand if regenerating. Currently: no `enableEdgeToEdge()` in
-  `MainActivity.kt`; release `signingConfig` in `app/build.gradle.kts`; the rack
+  `MainActivity.kt`; release `signingConfig` in `app/build.gradle.kts`; the Play
+  `applicationId = "com.simple_notation"` in `app/build.gradle.kts` (the Gradle
+  namespace/Kotlin package deliberately stays `com.user.number_notation_desktop`
+  so Tauri's identifier-derived JNI symbols still resolve — Play only cares
+  about the applicationId); the rack
   colours plus `windowBackground`/status-bar items in `res/values/colors.xml`,
   `res/values/themes.xml` and `res/values-night/themes.xml`; and the
   "Simple Notation" labels in `res/values/strings.xml`. (Icons under
