@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import type { PreviewMode } from "@/lib/music";
 
-export type ExportAction = "pdf" | "copy" | "html" | "share-pdf" | "share-html";
+export type ExportAction = "pdf" | "copy" | "html";
 
 /**
  * Prompts for which preview format (Chords / C & L / Clean L / Lyrics) to

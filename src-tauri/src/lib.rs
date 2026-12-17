@@ -100,10 +100,7 @@ fn build_menu(app: &AppHandle, recents: &[String]) -> tauri::Result<Menu<Wry>> {
 
     let mut export_submenu_builder = SubmenuBuilder::new(app, "Export")
         .text("export-pdf", "PDF…")
-        .text("export-html", "HTML…")
-        .separator()
-        .text("share-pdf", "Share PDF…")
-        .text("share-html", "Share HTML…");
+        .text("export-html", "HTML…");
     if is_dev_mode() {
         export_submenu_builder = export_submenu_builder.separator().text("export-json", "JSON… (Dev)");
     }
@@ -358,12 +355,6 @@ pub fn run() {
                         }
                         "export-html" => {
                             let _ = app_handle.emit("menu-export-html", ());
-                        }
-                        "share-pdf" => {
-                            let _ = app_handle.emit("menu-share-pdf", ());
-                        }
-                        "share-html" => {
-                            let _ = app_handle.emit("menu-share-html", ());
                         }
                         "export-json" => {
                             let _ = app_handle.emit("menu-export-json", ());

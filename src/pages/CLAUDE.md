@@ -255,8 +255,8 @@ inside `src/hooks/`.
 `SiteHeader` sits outside `<Routes>` but carries a one-tap Share HTML key
 (before `ThemeToggle`) that needs the editor hub's state — preview mode,
 export tracking, `useSongFileIo`. The key is mobile-only (`isMobilePlatform()`
-from `lib/platform.ts`) as well as editor-route-only, since desktop already has
-the dropdown/menu share entries. Rather than a second `useSongFileIo`
+from `lib/platform.ts`) as well as editor-route-only; desktop has no share
+entry point at all. Rather than a second `useSongFileIo`
 instance in the header (duplicate support-prompt/dev-mode state, and it
 still couldn't know the selected preview mode), `EditorPage` registers a
 stable handler with `App` on mount via its `registerShareHtmlHandler` prop
@@ -268,9 +268,8 @@ registered wrapper reads the latest closure through a ref (the
 `use-menu-events.ts` `handlersRef` shape), because `useSongFileIo`'s
 functions aren't memoised and re-registering on every render would churn
 `App`'s state on every edit. The key shares HTML directly in the currently
-selected preview mode — no format dialog — while the toolbar dropdown's
-"Share HTML…" keeps the dialog; both paths fire the same GA export event
-(`share-html` + mode) from `editor-page.tsx`.
+selected preview mode — no format dialog — and fires the `share-html` GA
+export event from `editor-page.tsx`.
 
 ## Naming and file convention
 

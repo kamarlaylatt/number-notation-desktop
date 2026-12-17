@@ -319,20 +319,6 @@ export function useSongFileIo() {
     return "unsupported";
   }
 
-  async function sharePdf(mode: PreviewMode) {
-    const bytes = buildSongPdf(title, tempo, style, structure, mode, notationStyle, fontSize);
-    const outcome = await shareExportFile(
-      bytes,
-      `${shareBaseName()}.pdf`,
-      "application/pdf",
-      title.trim() || "Untitled song"
-    );
-    if (outcome === "unsupported") {
-      toast.info("Sharing isn't available here — saving the file instead");
-      await savePdf(mode);
-    }
-  }
-
   async function shareHtml(mode: PreviewMode) {
     const html = buildSongHtml(title, tempo, style, structure, mode, notationStyle, fontSize);
     const bytes = new TextEncoder().encode(html);
@@ -534,7 +520,6 @@ export function useSongFileIo() {
     saveSongAs,
     savePdf,
     saveHtml,
-    sharePdf,
     shareHtml,
     exportJson,
     migrateLegacySongs,

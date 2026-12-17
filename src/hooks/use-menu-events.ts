@@ -8,8 +8,6 @@ export interface MenuEventHandlers {
   onOpen: () => void;
   onExportPdf: () => void;
   onExportHtml: () => void;
-  onSharePdf: () => void;
-  onShareHtml: () => void;
   onExportJson: () => void;
   onMigrateLegacySongs: () => void;
   onOpenRecent: (path: string) => void;
@@ -38,8 +36,6 @@ export function useMenuEvents(handlers: MenuEventHandlers) {
       listen("menu-open", () => handlersRef.current.onOpen()),
       listen("menu-export-pdf", () => handlersRef.current.onExportPdf()),
       listen("menu-export-html", () => handlersRef.current.onExportHtml()),
-      listen("menu-share-pdf", () => handlersRef.current.onSharePdf()),
-      listen("menu-share-html", () => handlersRef.current.onShareHtml()),
       listen("menu-export-json", () => handlersRef.current.onExportJson()),
       listen("menu-migrate-legacy-songs", () => handlersRef.current.onMigrateLegacySongs()),
       listen<string>("menu-open-recent", (event) =>

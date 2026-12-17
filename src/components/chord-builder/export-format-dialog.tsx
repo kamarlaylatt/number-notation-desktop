@@ -32,11 +32,7 @@ export default function ExportFormatDialog({ open, action, onResolve }: Props) {
                 ? "export as PDF"
                 : action === "html"
                   ? "export as HTML"
-                  : action === "share-pdf"
-                    ? "share as PDF"
-                    : action === "share-html"
-                      ? "share as HTML"
-                      : "copy"
+                  : "copy"
             }?
           </AlertDialogDescription>
           <div className="mt-4 grid grid-cols-2 gap-2">

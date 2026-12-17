@@ -180,8 +180,8 @@ file — `encodeSongFile`/`decodeSongFile` included — is pure and tested.
   gtag.js, then fire `event`) for the "GA blocked / not configured /
   non-browser ⇒ silent no-op" contract, `GA_MEASUREMENT_ID`, and
   `isGaConfigured()`. `ExportTrackingPayload.exportType` is
-  `"pdf" | "copy" | "html" | "share-pdf" | "share-html"` — share actions
-  record their own values so usage is measurable separately from export. Like `api-client.ts`, a transport wrapper rather than
+  `"pdf" | "copy" | "html" | "share-html"` — the header share action
+  records its own value so usage is measurable separately from export. Like `api-client.ts`, a transport wrapper rather than
   pure logic, and untested by design — script injection and `window.gtag`
   need a real browser. Reads `VITE_GA_MEASUREMENT_ID` once;
   `ensureGtagLoaded()` lazily injects the `gtag.js` `<script>` tag the first

@@ -180,10 +180,10 @@ on its own.
   Rust, once, for the lifetime of the app.
 - `use-unsaved-changes-guard.ts` / `use-export-format-prompt.ts` — promise-based
   "ask the user, then continue" plumbing for a dialog the *caller* renders.
-  `ExportAction` is `"pdf" | "copy" | "html" | "share-pdf" | "share-html"` so
-  PDF/HTML export and share all reuse the same four-mode picker (and
+  `ExportAction` is `"pdf" | "copy" | "html"` so
+  PDF/HTML export and copy all reuse the same four-mode picker (and
   `saveHtml` uses the same `isTauri()` fallback as `savePdf`).
-- `use-song-file-io.ts` also exports `sharePdf(mode)`/`shareHtml(mode)`:
+- `use-song-file-io.ts` also exports `shareHtml(mode)`:
   - Native share on Tauri Android (plus Windows/macOS via
     `tauri-plugin-sharekit`, capability `sharekit:default`): the export bytes
     are written to the app cache dir's `share-source/` subdirectory by Rust
@@ -419,7 +419,7 @@ not extension.
 `savePdf()`/`saveHtml()`/`exportJson()` whether they can use the native `save()` dialog +
 `writeFile()`, or must fall back to a plain browser download (`Blob` +
 `URL.createObjectURL` + a synthetic `<a download>` click, see `downloadBytes()`
-in this file). `sharePdf()`/`shareHtml()` use the same split one level up:
+in this file). `shareHtml()` uses the same split one level up:
 native share via `write_share_file` + `sharekit` on Tauri Android/Windows/
 macOS, Web Share API with files on browsers that support it, then the export
 save/download path as the final fallback. `openFile()` follows the same split: in a browser it opens a

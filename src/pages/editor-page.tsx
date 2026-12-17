@@ -150,27 +150,11 @@ export function EditorPage({
     await fileIo.saveHtml(mode);
   }
 
-  async function requestSharePdf() {
-    const mode = await formatPrompt.promptFormat("share-pdf");
-    if (!mode) return;
-    trackExport({ exportType: "share-pdf", previewType: mode });
-    await fileIo.sharePdf(mode);
-  }
-
-  async function requestShareHtml() {
-    const mode = await formatPrompt.promptFormat("share-html");
-    if (!mode) return;
-    trackExport({ exportType: "share-html", previewType: mode });
-    await fileIo.shareHtml(mode);
-  }
-
   // The header's standalone Share key (SiteHeader, before ThemeToggle):
-  // one tap shares HTML directly, skipping the format dialog the menu's
-  // "Share HTML…" opens — it uses the preview mode already selected here
-  // and fires the same GA event, so the two entry points count alike.
-  // Registered once through a ref (the use-menu-events.ts shape) because
-  // `fileIo`'s functions aren't memoised: registering the closure itself
-  // would churn `App`'s state on every render.
+  // one tap shares HTML directly — it uses the preview mode already selected
+  // here and fires the GA export event. Registered once through a ref (the
+  // use-menu-events.ts shape) because `fileIo`'s functions aren't memoised:
+  // registering the closure itself would churn `App`'s state on every render.
   async function shareHtmlNow() {
     trackExport({ exportType: "share-html", previewType: previewMode });
     await fileIo.shareHtml(previewMode);
@@ -204,8 +188,6 @@ export function EditorPage({
     onOpen: guardedOpen,
     onExportPdf: requestExportPdf,
     onExportHtml: requestExportHtml,
-    onSharePdf: requestSharePdf,
-    onShareHtml: requestShareHtml,
     onExportJson: fileIo.exportJson,
     onMigrateLegacySongs: fileIo.migrateLegacySongs,
     onOpenRecent: guardedLoadRecent,
@@ -263,8 +245,6 @@ export function EditorPage({
         onOpenRecentSongs={() => navigate("/recent-songs")}
         onExportPdf={requestExportPdf}
         onExportHtml={requestExportHtml}
-        onSharePdf={requestSharePdf}
-        onShareHtml={requestShareHtml}
         onExportJson={fileIo.exportJson}
         onMigrateLegacySongs={fileIo.migrateLegacySongs}
         onCopyText={requestCopyText}

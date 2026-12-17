@@ -14,7 +14,6 @@ import {
   Redo2Icon,
   RefreshCwIcon,
   SaveIcon,
-  Share2Icon,
   Undo2Icon,
   Volume2Icon,
 } from "lucide-react";
@@ -116,8 +115,6 @@ interface Props {
   onOpenRecentSongs: () => void;
   onExportPdf: () => void;
   onExportHtml: () => void;
-  onSharePdf: () => void;
-  onShareHtml: () => void;
   onExportJson: () => void;
   onMigrateLegacySongs: () => void;
   onCopyText: () => void;
@@ -197,8 +194,6 @@ export default function EditorToolbar({
   onOpenRecentSongs,
   onExportPdf,
   onExportHtml,
-  onSharePdf,
-  onShareHtml,
   onExportJson,
   onMigrateLegacySongs,
   onCopyText,
@@ -321,14 +316,6 @@ export default function EditorToolbar({
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={onSharePdf}>
-                  <Share2Icon className="size-3.5" />
-                  Share PDF…
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={onShareHtml}>
-                  <Share2Icon className="size-3.5" />
-                  Share HTML…
-                </DropdownMenuItem>
                 <DropdownMenuItem onClick={onCopyText}>
                   <ClipboardCopyIcon className="size-3.5" />
                   Copy text

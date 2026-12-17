@@ -277,7 +277,7 @@ things only matter on mobile:
   compiled out there. `RecentFiles` state and `recents.json` persistence stay
   cross-platform since they're plain file I/O with no menu dependency.
 - **Toolbar parity:** because the File menu doesn't exist on mobile, every
-  menu action (New, Open, Save, Export PDF, Export HTML, Share PDF, Share HTML)
+  menu action (New, Open, Save, Export PDF, Export HTML)
   also has a toolbar button wired to the same handler, so nothing is menu-only.
 - **Manual tweaks in `gen/android/`** (survive regeneration only if reapplied
   by hand):
@@ -362,7 +362,7 @@ Which export format and preview mode a user picks in the export-format dialog
 is tracked with a client-side GA4 event, `gtag('event', 'export', {export_type,
 preview_type})`, instead of a backend endpoint — this is the one piece of
 analytics that talks to a third party rather than `simple-notation-api`.
-`export_type` is `pdf` / `html` / `copy` / `share-pdf` / `share-html`.
+`export_type` is `pdf` / `html` / `copy` / `share-html`.
 
 - **`src/lib/analytics.ts`** owns the whole mechanism: `GA_MEASUREMENT_ID`/
   `isGaConfigured()` (read from `VITE_GA_MEASUREMENT_ID`, empty ⇒ disabled),

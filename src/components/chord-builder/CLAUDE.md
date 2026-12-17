@@ -293,10 +293,11 @@ occurrences, in and out).
 ## Preview modes
 
 `PREVIEW_MODES` from `@/lib/music` drives both the `PreviewPanel` toggle and the
-`ExportFormatDialog` grid, so adding a mode there lights up both (PDF, HTML,
-Share PDF, Share HTML and Copy text); the native Export submenu carries
-Export PDF/HTML and Share PDF/HTML items too, and each has a matching toolbar
-dropdown item. Each of the four views in `preview-panel.tsx`
+`ExportFormatDialog` grid, so adding a mode there lights up both (PDF, HTML
+and Copy text); the native Export submenu carries Export PDF/HTML items too,
+and each has a matching toolbar dropdown item. Sharing is not a menu item —
+it lives only on the mobile header Share key (see below). Each of the four
+views in `preview-panel.tsx`
 formats the output of `renderArrangement()` (or `renderLyricsOnly()`); the
 chord/lyric alignment maths belongs in `lib/music.ts`, not here. `PreviewPanel`
 returns `null` on an empty arrangement, and `EditorPage` separately renders an
@@ -540,13 +541,13 @@ file-level comment and `use-scroll-collapse.ts` for the mechanics.
 Android has no native menu bar, so every File **and Edit** action must be
 reachable from `editor-toolbar.tsx` too. `onSave` is currently wired to both the
 standalone save button and a dropdown item; `New`, `Open`, `Recent Songs`
-(`isTauri()`-gated, see below), `Export PDF`, `Export HTML`, `Share PDF`, `Share HTML`, `Copy text`, and `Export JSON`
+(`isTauri()`-gated, see below), `Export PDF`, `Export HTML`, `Copy text`, and `Export JSON`
 (dev-gated, see below) live in the dropdown. Anything new added to the Rust
-menu needs a toolbar counterpart here. `Share HTML` is the one exception
-with a second, header-level entry point: `SiteHeader`'s standalone Share key
-before `ThemeToggle` (editor route and mobile platform only) shares HTML in
-one tap in the currently selected preview mode, skipping the format dialog —
-see `src/components/CLAUDE.md` and `src/pages/CLAUDE.md` for how `EditorPage`
+menu needs a toolbar counterpart here. Sharing has no menu or toolbar entry —
+its only entry point is `SiteHeader`'s standalone Share HTML key before
+`ThemeToggle` (editor route and mobile platform only), which shares HTML in
+one tap in the currently selected preview mode — see
+`src/components/CLAUDE.md` and `src/pages/CLAUDE.md` for how `EditorPage`
 registers that handler through `App`.
 
 The dropdown is visually grouped by `DropdownMenuSeparator`s into: (1) `New
@@ -555,9 +556,8 @@ song`/`Open song`/`Recent Songs` — ways to change which song is loaded; (2)
 `Migrate Legacy Songs…`) — writing the current song to a file, `Save` back to
 `currentFilePath` and the exports as a new file in the chosen format; `Save`
 is **first** in this group, not last, so the most common file action isn't
-buried under the export formats; (3) `Share PDF`/`Share HTML`/`Copy text` —
-sending the current song out through the OS share sheet or the clipboard
-rather than writing a file the user keeps; (4)
+buried under the export formats; (3) `Copy text` — copying the preview to the
+clipboard rather than writing a file the user keeps; (4)
 `Get the App`/`Feedback`/`Support`/`About` — app-level navigation, not a file operation at
 all (see below). Keep new items in whichever group matches this grouping's
 logic rather than appending to the end of the list.

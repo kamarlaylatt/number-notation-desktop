@@ -98,7 +98,7 @@ function sendEvent(name: string, params: Record<string, unknown>): void {
 }
 
 export interface ExportTrackingPayload {
-  exportType: "pdf" | "copy" | "html" | "share-pdf" | "share-html";
+  exportType: "pdf" | "copy" | "html" | "share-html";
   previewType: PreviewMode;
 }
 
