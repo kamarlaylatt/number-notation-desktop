@@ -178,6 +178,17 @@ allowlist for legacy objects) — so those hosts must stay in `img-src` in
 the placeholder icon is all that ever shows in a built app, with no other
 visible error.
 
+`QrCard` also has a download button beside the method label. It uses the
+`qrDownloadUrl` from `GET /api/donation-methods` (the backend's
+`GET /api/donation-methods/{id}/qr` proxy) via `downloadBinaryUrl()`
+(`lib/api-client.ts`), **not** `qrUrl`: R2 sends no CORS headers, so fetching
+the image directly is refused cross-origin, and a plain `<a href>` would
+replace the webview with a blank page. The helper fetches the proxy as a
+blob, saves it through an object URL + `<a download>` (keeping the uploaded
+filename from `qrUrl`), and revokes the URL right after; failures toast
+instead of silently doing nothing. The endpoint only needs the already
+allowed API host in `connect-src`, so no new CSP entry is required.
+
 Below that, a donation-confirmation form (name, email, description, a
 required screenshot) is local `useState`, same as `FeedbackPage` — and
 submits the same way, via `useDonation()` (`src/hooks/use-donation.ts`,

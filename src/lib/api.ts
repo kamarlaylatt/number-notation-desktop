@@ -145,16 +145,23 @@ export interface FeedbackResponse {
   id: string;
 }
 
-/** `GET /api/donation-methods` → `200 [{ id, label, qrUrl }, …]`, admin-managed
- *  and already filtered/ordered server-side (active, QR uploaded, by sort
- *  order) — nothing here to re-filter or re-sort. `id` is what a submission
- *  sends back as `DonationPayload.donationMethodId`; there's no separate slug
- *  concept the way there used to be (`"kpay"`/`"cbpay"`/`"kplus"`) now that
- *  the method list itself is dynamic rather than a fixed frontend enum. */
+/** `GET /api/donation-methods` → `200 [{ id, label, qrUrl, qrDownloadUrl }, …]`,
+ *  admin-managed and already filtered/ordered server-side (active, QR
+ *  uploaded, by sort order) — nothing here to re-filter or re-sort. `id` is
+ *  what a submission sends back as `DonationPayload.donationMethodId`; there's
+ *  no separate slug concept the way there used to be (`"kpay"`/`"cbpay"`/
+ *  `"kplus"`) now that the method list itself is dynamic rather than a fixed
+ *  frontend enum.
+ *
+ *  `qrUrl` is the public R2 object used by `<img src>`. `qrDownloadUrl` is the
+ *  backend's `GET /api/donation-methods/{id}/qr` proxy: R2 serves the image
+ *  without CORS headers, so a cross-origin `fetch()` of `qrUrl` is refused —
+ *  saving the QR goes through the proxy instead (see `downloadBinaryUrl`). */
 export interface DonationMethodOption {
   id: number;
   label: string;
   qrUrl: string;
+  qrDownloadUrl: string;
 }
 
 /** `POST /api/donations` → `201 { id }`. Sent as `multipart/form-data`

@@ -159,8 +159,10 @@ code path all three share (it also needs no capability and no Rust dependency).
 Everything decidable without a network — URL building, the `ApiError` type, the
 error-to-toast-text mapping — lives beside it in the pure, tested `src/lib/api.ts`;
 `api-client.ts` itself is untested on purpose, exactly like `song-file.ts`'s
-`invoke` wrappers. All five endpoints in `docs/backend-api-endpoints.md` are now
-wired up, each through its own hook in `src/hooks/` — see that directory's
+`invoke` wrappers. All six endpoints in `docs/backend-api-endpoints.md` are now
+wired up — five through their own hook in `src/hooks/`, plus the QR-proxy
+endpoint used directly by `downloadBinaryUrl()` in `src/lib/api-client.ts` —
+see that directory's
 CLAUDE.md for the three hook contracts (user-initiated submission, silent
 background housekeeping, and a fetch with no local fallback) they split into.
 

@@ -1,6 +1,6 @@
 # Backend API endpoints
 
-All five endpoints below are implemented and wired up. They live in
+All six endpoints below are implemented and wired up. They live in
 `simple-notation-api` (a separate repo, Laravel — run locally via Laravel
 Sail — with a Filament admin dashboard over the data they write), not the
 Express/Prisma/better-auth backend `docs/ARCHITECTURE.md` originally
@@ -81,16 +81,33 @@ and a sort order.
 
 ```json
 [
-  { "id": 1, "label": "KPay", "qrUrl": "https://.../storage/donation-methods/....png" },
-  { "id": 2, "label": "CB Pay", "qrUrl": "https://.../storage/donation-methods/....png" }
+  {
+    "id": 1,
+    "label": "KPay",
+    "qrUrl": "https://.../donation-methods/....png",
+    "qrDownloadUrl": "https://<api-host>/api/donation-methods/1/qr"
+  }
 ]
 ```
 
 Only active methods with a QR uploaded are listed, ordered by the admin's
 sort order. `id` is what the client sends back as `donationMethodId` below.
-Read-only, no request body; returns `[]` rather than an error when nothing
-is configured yet — `SupportPage` renders an explicit "no methods available"
-message for that case rather than an empty picker.
+`qrUrl` is the public R2 object used by `<img src>`; `qrDownloadUrl` is the
+backend proxy below, used for saving the image. Read-only, no request body;
+returns `[]` rather than an error when nothing is configured yet —
+`SupportPage` renders an explicit "no methods available" message for that
+case rather than an empty picker.
+
+**`GET /api/donation-methods/{id}/qr`**
+
+Streams the QR image bytes from the configured storage disk with the right
+`Content-Type` and a 1-hour public cache. 404 for an inactive method, one
+without a QR, or a missing file. R2 serves `qrUrl` without CORS headers, so
+a cross-origin `fetch()` of it is refused; this route is on the API host
+(already allowed by CORS and `connect-src`) and is what
+`downloadBinaryUrl()` (`src/lib/api-client.ts`) fetches as a blob before
+handing it to a real `<a download>` — that's how `SupportPage`'s download
+button works on desktop, Android and the website alike.
 
 ---
 

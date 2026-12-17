@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { HandCoinsIcon, ImageUpIcon, QrCodeIcon, XIcon } from "lucide-react";
+import { DownloadIcon, HandCoinsIcon, ImageUpIcon, QrCodeIcon, XIcon } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
@@ -7,15 +7,30 @@ import { Button } from "@/components/ui/button";
 import { useDonation } from "@/hooks/use-donation";
 import { useDonationMethods } from "@/hooks/use-donation-methods";
 import type { DonationMethodOption } from "@/lib/api";
+import { downloadBinaryUrl } from "@/lib/api-client";
 import { EDITOR_SHELL } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
-function QrCard({ label, qrUrl }: DonationMethodOption) {
+function QrCard({ label, qrUrl, qrDownloadUrl }: DonationMethodOption) {
   const [failed, setFailed] = useState(false);
+  const [downloading, setDownloading] = useState(false);
 
   // A method switch swaps `qrUrl` on the same mounted `QrCard` — reset so a
   // previous method's load failure doesn't stick to the newly selected one.
   useEffect(() => setFailed(false), [qrUrl]);
+
+  const handleDownload = async () => {
+    setDownloading(true);
+    try {
+      // Keep the admin-uploaded filename (and its extension) when possible.
+      const filename = qrUrl.split("/").pop() || `${label}-QR.png`;
+      await downloadBinaryUrl(qrDownloadUrl, filename);
+    } catch {
+      toast.error("Couldn't download the QR code — please try again.");
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   return (
     <div className="flex flex-col items-center gap-2">
@@ -31,7 +46,19 @@ function QrCard({ label, qrUrl }: DonationMethodOption) {
           />
         )}
       </div>
-      <div className="rack-label text-sm">{label}</div>
+      <div className="flex items-center gap-1">
+        <div className="rack-label text-sm">{label}</div>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={handleDownload}
+          disabled={downloading}
+          title="Download QR code"
+          aria-label="Download QR code"
+        >
+          <DownloadIcon className="size-4" />
+        </Button>
+      </div>
     </div>
   );
 }
