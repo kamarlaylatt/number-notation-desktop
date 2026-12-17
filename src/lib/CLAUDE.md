@@ -244,11 +244,10 @@ file — `encodeSongFile`/`decodeSongFile` included — is pure and tested.
   succeeds, so cancelled/failed saves don't count.
   `SUPPORT_PROMPT_STORAGE_KEY` in `constants.ts` is the localStorage key.
 - `app-downloads.ts` — the "Get the App" page's (`/download`) download
-  targets: `APP_DOWNLOAD_TARGETS` (android/ios/windows/macos/linux, display
-  order — no web target: the page is for installing the app, so a web-app
-  card would be redundant in every build that can reach it) built once at
-  module load from repo-root `.env`
-  (`VITE_DOWNLOAD_*_URL` — declared in
+  targets: `APP_DOWNLOAD_TARGETS` (android/ios/windows/macos/linux/web,
+  display order — `web` uses `VITE_WEB_APP_URL` and renders as the
+  "Use on Web" card) built once at module load from repo-root `.env`
+  (`VITE_DOWNLOAD_*_URL` and `VITE_WEB_APP_URL` — declared in
   `src/vite-env.d.ts`, documented in `.env.example`; set the same in the
   Vercel project env for the website build). `normalizeDownloadUrl` is the
   pure, tested half: trim, then accept only absolute http(s) — unset/blank/

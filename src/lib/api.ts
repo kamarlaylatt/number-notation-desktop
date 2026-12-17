@@ -156,7 +156,7 @@ export interface FeedbackResponse {
  *  `qrUrl` is the public R2 object used by `<img src>`. `qrDownloadUrl` is the
  *  backend's `GET /api/donation-methods/{id}/qr` proxy: R2 serves the image
  *  without CORS headers, so a cross-origin `fetch()` of `qrUrl` is refused —
- *  saving the QR goes through the proxy instead (see `downloadBinaryUrl`). */
+ *  saving the QR goes through the proxy instead (see `useQrDownload`). */
 export interface DonationMethodOption {
   id: number;
   label: string;

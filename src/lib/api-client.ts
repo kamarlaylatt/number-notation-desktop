@@ -127,29 +127,3 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   return parsed as T;
 }
 
-/** Downloads a binary URL through an object URL so the browser actually
- *  saves it instead of navigating to it (a cross-origin `<a download>` is
- *  ignored, and an external `<a href>` would replace the webview with a
- *  blank page — see `src/pages/CLAUDE.md`). Used for donation QR codes via
- *  the backend's CORS-enabled proxy endpoint; the object URL is revoked
- *  immediately after the click. Throws `ApiError` like `apiRequest` does. */
-export async function downloadBinaryUrl(url: string, filename: string): Promise<void> {
-  let response: Response;
-  try {
-    response = await fetch(url);
-  } catch (err) {
-    throw new ApiError("network", "The network request failed.", { cause: err });
-  }
-  if (!response.ok) {
-    throw new ApiError("http", `Download failed (${response.status}).`, { status: response.status });
-  }
-
-  const objectUrl = URL.createObjectURL(await response.blob());
-  const link = document.createElement("a");
-  link.href = objectUrl;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(objectUrl);
-}

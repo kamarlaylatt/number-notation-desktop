@@ -1,9 +1,7 @@
 /** Platforms the "Get the App" page (`/download`) offers a download for.
- *  No "web" target: the page's whole purpose is installing the app, and a
- *  web-app card/link would be redundant in every build that can reach it
- *  (the browser already *is* the web app; the installed app needs no link
- *  to itself). */
-export type AppDownloadPlatform = "android" | "ios" | "windows" | "macos" | "linux";
+ *  `web` is the browser version — useful from the installed desktop/Android
+ *  app, and a quick way to continue on another device via its QR code. */
+export type AppDownloadPlatform = "android" | "ios" | "windows" | "macos" | "linux" | "web";
 
 /** Where a configured download URL actually points, by host. The download
  *  page uses this to word the button/blurb honestly: store-specific wording
@@ -103,5 +101,10 @@ export const APP_DOWNLOAD_TARGETS: AppDownloadTarget[] = [
     platform: "linux",
     label: "Linux",
     url: normalizeDownloadUrl(import.meta.env.VITE_DOWNLOAD_LINUX_URL),
+  },
+  {
+    platform: "web",
+    label: "Web",
+    url: normalizeDownloadUrl(import.meta.env.VITE_WEB_APP_URL),
   },
 ];

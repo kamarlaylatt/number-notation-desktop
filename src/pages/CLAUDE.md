@@ -180,14 +180,22 @@ visible error.
 
 `QrCard` also has a download button beside the method label. It uses the
 `qrDownloadUrl` from `GET /api/donation-methods` (the backend's
-`GET /api/donation-methods/{id}/qr` proxy) via `downloadBinaryUrl()`
-(`lib/api-client.ts`), **not** `qrUrl`: R2 sends no CORS headers, so fetching
-the image directly is refused cross-origin, and a plain `<a href>` would
-replace the webview with a blank page. The helper fetches the proxy as a
-blob, saves it through an object URL + `<a download>` (keeping the uploaded
-filename from `qrUrl`), and revokes the URL right after; failures toast
-instead of silently doing nothing. The endpoint only needs the already
-allowed API host in `connect-src`, so no new CSP entry is required.
+`GET /api/donation-methods/{id}/qr` proxy) via `useQrDownload()`
+(`hooks/use-qr-download.ts`), **not** `qrUrl`: R2 sends no CORS headers, so
+fetching the image directly is refused cross-origin, and a plain `<a href>`
+would replace the webview with a blank page. The hook fetches the proxy and
+saves it (native Save dialog + `writeFile` in Tauri — required on Android,
+where blob `<a download>` does nothing — or a blob URL + `<a download>` in
+a browser), keeping the uploaded filename from `qrUrl`, and toasts on
+failure. The endpoint only needs the already allowed API host in
+`connect-src`, so no new CSP entry is required.
+
+Tapping the QR image itself opens a full-screen image viewer (`QrViewer`
+in the same file; `viewingQr` state in `SupportPage`) — larger image on a
+white panel, method label, a download button, and an X / Escape / backdrop
+close, matching `DownloadPage`'s `QrViewer` shape. The thumbnail is only
+clickable when the image loaded (`failed` state renders the placeholder
+icon instead).
 
 Below that, a donation-confirmation form (name, email, description, a
 required screenshot) is local `useState`, same as `FeedbackPage` — and
@@ -205,9 +213,10 @@ the existing description/screenshot checks.
 `DownloadPage` (`/download`) is the "Get the App" page: same fixed
 `inset-0 z-50` overlay shape as `AboutPage`, one `rack-panel` card per
 platform from `APP_DOWNLOAD_TARGETS` (`lib/app-downloads.ts` — URLs baked
-from repo-root `.env`'s `VITE_DOWNLOAD_*_URL` at build time, normalized
-there; icon/copy presentation lives in the page's `PLATFORM_META`, not the
-pure target list). Each configured card's button opens its URL through
+from repo-root `.env`'s `VITE_DOWNLOAD_*_URL` and `VITE_WEB_APP_URL` at build
+time, normalized there; icon/copy presentation lives in the page's
+`PLATFORM_META`, not the pure target list — the `web` card is labelled
+"Use on Web"). Each configured card's button opens its URL through
 `useOpenExternal()` and its QR code (`react-qr-code`, inline SVG on a fixed
 white field) encodes the same URL — the Android card's QR is the point for
 a desktop-browser visitor continuing on their phone. Tapping a card's QR

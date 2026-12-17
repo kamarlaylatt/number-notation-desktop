@@ -60,6 +60,12 @@ interface ImportMetaEnv {
   readonly VITE_DOWNLOAD_WINDOWS_URL?: string;
   readonly VITE_DOWNLOAD_MACOS_URL?: string;
   readonly VITE_DOWNLOAD_LINUX_URL?: string;
+
+  /** URL of the browser build of Simple Notation, shown as the "Web" card
+   *  ("Use on Web") on the download page (`/download`). Same env-driven
+   *  normalization and no-CSP-entry reasoning as the `VITE_DOWNLOAD_*` vars
+   *  above. Unset ⇒ Web joins the "Coming soon" panel. */
+  readonly VITE_WEB_APP_URL?: string;
 }
 
 interface ImportMeta {

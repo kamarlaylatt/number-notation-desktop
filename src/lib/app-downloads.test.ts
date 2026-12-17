@@ -76,6 +76,7 @@ describe("APP_DOWNLOAD_TARGETS", () => {
       "windows",
       "macos",
       "linux",
+      "web",
     ]);
   });
 

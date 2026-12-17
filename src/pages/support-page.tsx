@@ -6,14 +6,27 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useDonation } from "@/hooks/use-donation";
 import { useDonationMethods } from "@/hooks/use-donation-methods";
+import { useQrDownload } from "@/hooks/use-qr-download";
 import type { DonationMethodOption } from "@/lib/api";
-import { downloadBinaryUrl } from "@/lib/api-client";
 import { EDITOR_SHELL } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
-function QrCard({ label, qrUrl, qrDownloadUrl }: DonationMethodOption) {
+function qrFilename({ label, qrUrl }: DonationMethodOption): string {
+  // Keep the admin-uploaded filename (and its extension) when possible.
+  return qrUrl.split("/").pop() || `${label}-QR.png`;
+}
+
+function QrCard({
+  method,
+  onViewQr,
+}: {
+  method: DonationMethodOption;
+  onViewQr: () => void;
+}) {
+  const { label, qrUrl, qrDownloadUrl } = method;
   const [failed, setFailed] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const downloadQr = useQrDownload();
 
   // A method switch swaps `qrUrl` on the same mounted `QrCard` — reset so a
   // previous method's load failure doesn't stick to the newly selected one.
@@ -22,11 +35,7 @@ function QrCard({ label, qrUrl, qrDownloadUrl }: DonationMethodOption) {
   const handleDownload = async () => {
     setDownloading(true);
     try {
-      // Keep the admin-uploaded filename (and its extension) when possible.
-      const filename = qrUrl.split("/").pop() || `${label}-QR.png`;
-      await downloadBinaryUrl(qrDownloadUrl, filename);
-    } catch {
-      toast.error("Couldn't download the QR code — please try again.");
+      await downloadQr(qrDownloadUrl, qrFilename(method));
     } finally {
       setDownloading(false);
     }
@@ -38,12 +47,20 @@ function QrCard({ label, qrUrl, qrDownloadUrl }: DonationMethodOption) {
         {failed ? (
           <QrCodeIcon className="size-12 text-muted-foreground" />
         ) : (
-          <img
-            src={qrUrl}
-            alt={`${label} QR code`}
-            className="size-full object-contain"
-            onError={() => setFailed(true)}
-          />
+          <button
+            type="button"
+            onClick={onViewQr}
+            title="View QR code"
+            aria-label={`View ${label} QR code`}
+            className="size-full cursor-zoom-in focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+          >
+            <img
+              src={qrUrl}
+              alt={`${label} QR code`}
+              className="size-full object-contain"
+              onError={() => setFailed(true)}
+            />
+          </button>
         )}
       </div>
       <div className="flex items-center gap-1">
@@ -58,6 +75,84 @@ function QrCard({ label, qrUrl, qrDownloadUrl }: DonationMethodOption) {
         >
           <DownloadIcon className="size-4" />
         </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Full-screen QR image viewer opened by tapping the QR card. Same fixed
+ *  overlay shape as the page itself (rack-brushed sub-header, X close);
+ *  Escape and a backdrop click also close. */
+function QrViewer({
+  method,
+  onClose,
+}: {
+  method: DonationMethodOption;
+  onClose: () => void;
+}) {
+  const downloadQr = useQrDownload();
+  const [failed, setFailed] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const { label, qrUrl, qrDownloadUrl } = method;
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
+  const handleDownload = async () => {
+    setDownloading(true);
+    try {
+      await downloadQr(qrDownloadUrl, qrFilename(method));
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex flex-col bg-background"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${label} QR code`}
+    >
+      <div className="rack-brushed border-b border-border bg-card pt-[var(--safe-top)]">
+        <div className={cn(EDITOR_SHELL, "flex items-center justify-between gap-2 py-3")}>
+          <div className="rack-label text-[0.9375rem]">{label} QR code</div>
+          <Button variant="ghost" size="icon-sm" onClick={onClose} title="Close">
+            <XIcon className="size-4" />
+          </Button>
+        </div>
+      </div>
+
+      <div
+        className="flex flex-1 items-center justify-center overflow-y-auto p-4"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+      >
+        <div className="flex flex-col items-center gap-4 text-center">
+          <div className="flex w-full max-w-72 items-center justify-center rounded-xl bg-white p-3">
+            {failed ? (
+              <QrCodeIcon className="size-16 text-muted-foreground" />
+            ) : (
+              <img
+                src={qrUrl}
+                alt={`${label} QR code`}
+                className="h-auto w-full object-contain"
+                onError={() => setFailed(true)}
+              />
+            )}
+          </div>
+          <p className="rack-label text-base">{label}</p>
+          <Button onClick={handleDownload} disabled={downloading}>
+            <DownloadIcon className="size-4" />
+            {downloading ? "Downloading…" : "Download QR code"}
+          </Button>
+        </div>
       </div>
     </div>
   );
@@ -90,6 +185,7 @@ export function SupportPage() {
   const onClose = () => navigate("/");
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [viewingQr, setViewingQr] = useState<DonationMethodOption | null>(null);
 
   // Defaults to the first method once the list arrives, and re-picks if the
   // selected id ever stops matching one (not expected from a single mount-time
@@ -196,7 +292,9 @@ export function SupportPage() {
                   ))}
                 </select>
 
-                {selected && <QrCard {...selected} />}
+                {selected && (
+                  <QrCard method={selected} onViewQr={() => setViewingQr(selected)} />
+                )}
               </>
             )}
           </div>
@@ -295,6 +393,8 @@ export function SupportPage() {
           </div>
         </div>
       </div>
+
+      {viewingQr && <QrViewer method={viewingQr} onClose={() => setViewingQr(null)} />}
     </div>
   );
 }

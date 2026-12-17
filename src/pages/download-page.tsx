@@ -1,6 +1,7 @@
 import {
   AppleIcon,
   ExternalLinkIcon,
+  GlobeIcon,
   LaptopIcon,
   MonitorIcon,
   SmartphoneIcon,
@@ -81,6 +82,11 @@ const PLATFORM_META: Record<
     icon: TerminalIcon,
     blurb: "The desktop app for Linux — work offline on your song files.",
     buttonLabel: "Download for Linux",
+  },
+  web: {
+    icon: GlobeIcon,
+    blurb: "Use Simple Notation right in your browser — no install needed.",
+    buttonLabel: "Use on Web",
   },
 };
 

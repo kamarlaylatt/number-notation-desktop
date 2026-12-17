@@ -212,7 +212,8 @@ browser builds only — `!isTauri()`, dismissed state in `localStorage` via
 `use-download-banner.ts`) linking to the `/download` route
 (`src/pages/download-page.tsx`), which shows one card per platform with a
 download button and a QR code (`react-qr-code`, inline SVG). The URLs come
-from repo-root `.env` (`VITE_DOWNLOAD_*_URL`),
+from repo-root `.env` (`VITE_DOWNLOAD_*_URL` plus `VITE_WEB_APP_URL` for the
+"Use on Web" card),
 baked in by Vite like `VITE_API_BASE_URL` and normalized in
 `src/lib/app-downloads.ts` — unset/invalid ⇒ that platform joins the page's
 grouped "Coming soon" panel with no QR, and the same variables must be set in Vercel for the website

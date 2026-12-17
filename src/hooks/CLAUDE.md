@@ -90,7 +90,7 @@ comment) only sees route changes — both of these are local component state
 inside `EditorPage`, never touching the URL, so GA has no way to observe them
 on its own.
 
-## Twenty-five hooks — don't blur their jobs
+## The hook roster — don't blur their jobs
 
 - `use-song-actions.ts` — structure CRUD (sections/bars/beats/key/arrangement/lyrics).
   Pure store glue, zero Tauri. Contains **no** undo/redo code: every mutation here
@@ -176,6 +176,16 @@ on its own.
   `writeText` unconditionally (no browser fallback, so "Copy text" silently
   failed with a raw Tauri error outside the webview) before it was brought in
   line with this hook.
+- `use-qr-download.ts` — `useQrDownload()` returns one async function,
+  `downloadQr(url, filename)`, used by `SupportPage`'s QR download button
+  (and the QR viewer). Fetches the backend's CORS-enabled proxy URL, then
+  saves: in Tauri (desktop + Android) through the native Save dialog
+  (`@tauri-apps/plugin-dialog` `save`) and `writeFile`, because blob
+  `<a download>` does nothing inside the Android WebView; in a plain browser
+  through a blob URL + `<a download>`. Toasts success/failure, and a
+  cancelled Save dialog is silent. Another deliberate "one hook per job"
+  exception to the `use-song-file-io.ts` rule, same as `use-open-external.ts`
+  and `use-copy-to-clipboard.ts` above.
 - `use-menu-events.ts` — subscribes to every `menu-*` event emitted from
   Rust, once, for the lifetime of the app.
 - `use-unsaved-changes-guard.ts` / `use-export-format-prompt.ts` — promise-based
