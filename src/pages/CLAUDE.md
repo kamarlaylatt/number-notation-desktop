@@ -15,8 +15,8 @@ A page: (1) has its own route in `App.tsx`'s `<Routes>`, (2) is reached via
 `navigate(...)`, and (3) when shown, the previous screen is fully gone from the
 DOM (unmounted), not layered underneath. Currently: `EditorPage` (`/`),
 `RecentSongsPage` (`/recent-songs`), `SettingsPage` (`/settings`),
-`FeedbackPage` (`/feedback`), `AboutPage` (`/about`), and `SupportPage`
-(`/support`).
+`FeedbackPage` (`/feedback`), `AboutPage` (`/about`), `SupportPage`
+(`/support`), and `DownloadPage` (`/download`).
 
 A page component is the stateful hub for its own screen — the role
 `chord-builder-editor.tsx` used to play for the whole app: it reads the Zustand
@@ -93,17 +93,24 @@ group) as `SupportPage`/`AboutPage` — see the next paragraph — wired through
 `AboutPage` is static — no store, no hooks beyond `navigate`. Unlike Settings,
 it is **not** reached from a `SiteHeader` icon — it, `FeedbackPage`, and
 `SupportPage` share one group at the bottom of `editor-toolbar.tsx`'s ⋮
-dropdown (below a separator, since none of the three is a File/Edit action) and
+dropdown (below a separator, since none of them is a File/Edit action) and
 the native File menu (`src-tauri/src/lib.rs`, after a separator, before
 `Quit`) — `Feedback`, `Support`, `About`, in that order in both places — wired
 through `onFeedback`/`onSupport`/`onAbout` → `navigate("/feedback"|"/support"|"/about")`
-in `editor-page.tsx`. `AboutPage` reuses `AppMark` (exported from
+in `editor-page.tsx`. `DownloadPage` sits at the top of that same dropdown
+group (`Get the App` → `onGetApp` → `navigate("/download")`) but is the one
+member with **no native File menu counterpart** — deliberate: the desktop
+menu only exists inside the installed app, where a download link is largely
+redundant, while the web build that needs it has no menu bar at all. Below
+the app summary, `AboutPage` also carries a "Get the App" panel whose single
+row navigates internally to `/download` — the permanent counterpart to the
+web-only, dismissible under-header banner (see `src/components/CLAUDE.md`). `AboutPage` reuses `AppMark` (exported from
 `site-header.tsx` with a `className` prop) at a larger size rather than a
 second copy of the icon's path data — the same single-source-of-truth
 instinct as `EDITOR_SHELL`. Its `APP_VERSION` constant is kept in sync with
 `package.json`'s and `tauri.conf.json`'s `version` fields by hand; there's no
 build-time injection of it into the frontend today (unlike `APP_MODE`, which is
-baked in via `build.rs`), so bump all three together on a version change. Below the app summary, a second `rack-panel`
+baked in via `build.rs`), so bump all three together on a version change. Below the app summary (and the "Get the App" panel above), a `rack-panel`
 lists contact methods (Facebook page, email, phone) as `rack-inset` link
 rows, sourced from `useContact()` (`src/hooks/use-contact.ts`, `GET
 /api/contact`) via `contactMethodsFrom()` — falling back to
@@ -132,7 +139,7 @@ button) wired to `useCopyToClipboard()` (`src/hooks/use-copy-to-clipboard.ts`)
 row those two differ, while for email/phone rows they're the same string.
 The `<a>` and the copy `Button` are siblings inside one `rack-inset` row
 rather than the whole row being the link, so a copy click doesn't also
-trigger `openExternal`. Below the contact panel, a third `rack-panel`
+trigger `openExternal`. Below the contact panel, a fourth `rack-panel`
 labelled **Legal** carries a single **Privacy Policy** row, opened through
 the same `useOpenExternal()` hook from `PRIVACY_POLICY_URL`
 (`lib/constants.ts`). The policy itself is the static, script-free
@@ -181,6 +188,32 @@ body). The submitted `donationMethodId` is the selected method's `id` from
 to be (`"kpay"`/`"cbpay"`/`"kplus"`) now that the method list itself is
 dynamic; Send stays disabled until a method is actually selected, same as
 the existing description/screenshot checks.
+
+`DownloadPage` (`/download`) is the "Get the App" page: same fixed
+`inset-0 z-50` overlay shape as `AboutPage`, one `rack-panel` card per
+platform from `APP_DOWNLOAD_TARGETS` (`lib/app-downloads.ts` — URLs baked
+from repo-root `.env`'s `VITE_DOWNLOAD_*_URL` at build time, normalized
+there; icon/copy presentation lives in the page's `PLATFORM_META`, not the
+pure target list). Each configured card's button opens its URL through
+`useOpenExternal()` and its QR code (`react-qr-code`, inline SVG on a fixed
+white field) encodes the same URL — the Android card's QR is the point for
+a desktop-browser visitor continuing on their phone. Tapping a card's QR
+opens a full-screen viewer (`QrViewer` in the same file; `viewingQr` state
+in `DownloadPage`) — large QR on white, the raw URL as mono text, and an
+open-link button; X, Escape, or a backdrop click closes it. Button/blurb wording
+follows the configured URL's host (`classifyDownloadLink` in
+`lib/app-downloads.ts`): Google Play / App Store wording only when the host
+really is that store, generic "Download for (platform)" wording for any
+other link (direct APK, project page, TestFlight, …). Unconfigured platforms
+are grouped into a single "Coming soon" panel of compact rows (2-up at `sm`
+and up, no buttons or QRs, hidden entirely once none are pending) rather
+than each spending a full card on a disabled button. The card matching
+`detectPlatform()` (`lib/platform.ts`) carries a "Your device"
+badge. Reached three ways: the web-only under-header banner (`App.tsx`),
+the toolbar ⋮ "Get the App" item (`onGetApp` → `navigate("/download")` in
+`editor-page.tsx`, shown in every build including the installed app), and
+the About page's "Get the App" row. No store, no guard involvement — it
+never touches the draft.
 
 ## Guard coordination across pages
 

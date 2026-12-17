@@ -153,6 +153,14 @@ on its own.
   this hook existed — see `src/pages/CLAUDE.md`). Any future external link
   (a changelog URL, a store listing, etc.) should route through this hook
   rather than a bare `<a href>`, in Tauri or not.
+- `use-download-banner.ts` — `{ bannerDismissed, dismissBanner }` for the
+  under-header "Get the App" banner, backed by
+  `DOWNLOAD_BANNER_DISMISSED_STORAGE_KEY` (`"1"` once dismissed). Same
+  non-song-data, own-`localStorage`-key pattern as `use-notation-style.ts`:
+  seeded synchronously at mount so a returning browser visitor never sees
+  the banner flash, no undo/dirty/`resetDraft` participation. Owned by
+  `App.tsx` (session-long), which also gates the banner itself on
+  `!isTauri()` — this hook only tracks dismissal, not visibility.
 - `use-copy-to-clipboard.ts` — `useCopyToClipboard()` returns one async
   function, `copyToClipboard(text, label?)`, that writes `text` to the
   system clipboard and toasts `label` (default `"Copied"`) on success or the

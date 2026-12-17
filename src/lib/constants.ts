@@ -59,6 +59,12 @@ export const NOTATION_STYLE_STORAGE_KEY = "chord-notation-style";
  *  a global UI preference, not song data. */
 export const PREVIEW_FONT_SIZE_STORAGE_KEY = "chord-preview-font-size";
 
+/** localStorage key recording that the under-header download banner was
+ *  dismissed (`use-download-banner.ts`) — engagement state, not song data,
+ *  so it stays out of `chord-editor-draft`, undo history and dirty tracking
+ *  like the other keys here. `"1"` once dismissed; never shown again. */
+export const DOWNLOAD_BANNER_DISMISSED_STORAGE_KEY = "chord-download-banner-dismissed";
+
 /** localStorage keys for the metronome volume/mute preferences (see
  *  `use-metronome-settings.ts`) — global UI state, not song data, so they stay
  *  out of `editor-store.ts`, undo history and dirty tracking. */

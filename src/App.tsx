@@ -1,12 +1,16 @@
 import { useCallback, useState } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 
+import { DownloadBanner } from "@/components/download-banner";
 import { ThemeProvider } from "@/components/theme-provider";
 import { SiteHeader } from "@/components/site-header";
 import { Toaster } from "@/components/ui/sonner";
 import { VersionCheckDialog } from "@/components/version-check-dialog";
+import { useDownloadBanner } from "@/hooks/use-download-banner";
 import { useVersionCheck } from "@/hooks/use-version-check";
+import { isTauri } from "@/lib/platform";
 import { AboutPage } from "@/pages/about-page";
+import { DownloadPage } from "@/pages/download-page";
 import { EditorPage } from "@/pages/editor-page";
 import { FeedbackPage } from "@/pages/feedback-page";
 import { RecentSongsPage } from "@/pages/recent-songs-page";
@@ -18,6 +22,14 @@ function App() {
   // on navigation (src/pages/CLAUDE.md) but "a check on launch" should mean
   // once per app session, not once per visit back to "/".
   const versionCheck = useVersionCheck();
+
+  // The under-header download banner, likewise session-level (dismissed in
+  // localStorage via useDownloadBanner). Plain-browser builds only: someone
+  // already running the installed desktop/Android app has nothing to
+  // download, so `isTauri()` hides it there permanently — the toolbar menu
+  // and About page keep "Get the App" entries for other-platform links.
+  const { bannerDismissed, dismissBanner } = useDownloadBanner();
+  const showDownloadBanner = !isTauri() && !bannerDismissed;
 
   // The header's one-tap Share HTML key lives outside `<Routes>`, but the
   // action needs `EditorPage`'s hub state (current preview mode, format
@@ -60,6 +72,12 @@ function App() {
             per-route element. */}
         <div id="app-scroll-root" className="h-dvh overflow-y-auto flex flex-col">
           <SiteHeader onShareHtml={shareHtmlHandler} />
+          {/* Non-sticky by design (see download-banner.tsx): in flow under the
+              header, so it scrolls away under the sticky EditorToolbar and
+              neither toolbar offset (`--header-h`, `--editor-chrome-h`) moves.
+              The full-screen pages (About, Download, …) are `fixed z-50` and
+              cover it while open, which is fine — the editor is its home. */}
+          {showDownloadBanner && <DownloadBanner onDismiss={dismissBanner} />}
           <main className="flex flex-1 flex-col">
             <Routes>
               <Route
@@ -71,6 +89,7 @@ function App() {
               <Route path="/feedback" element={<FeedbackPage />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="/support" element={<SupportPage />} />
+              <Route path="/download" element={<DownloadPage />} />
             </Routes>
           </main>
         </div>

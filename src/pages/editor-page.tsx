@@ -273,6 +273,7 @@ export function EditorPage({
         onAbout={() => navigate("/about")}
         onSupport={() => navigate("/support")}
         onFeedback={() => navigate("/feedback")}
+        onGetApp={() => navigate("/download")}
         canUndo={history.canUndo}
         canRedo={history.canRedo}
         isDevMode={fileIo.isDevMode}

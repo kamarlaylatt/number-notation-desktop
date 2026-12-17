@@ -1,5 +1,7 @@
 import {
+  ChevronRightIcon,
   CopyIcon,
+  DownloadIcon,
   ExternalLinkIcon,
   Link2Icon,
   MailIcon,
@@ -125,6 +127,24 @@ export function AboutPage() {
               degrees, assemble them from reusable sections, and export to
               PDF or plain text. Runs on desktop and Android.
             </p>
+          </div>
+
+          {/* Permanent "Get the App" entry, counterpart to the web-only
+              under-header banner (dismissible, web builds only): this row is
+              reachable inside the installed app too, for getting the link on
+              another platform. Internal navigation, unlike the external
+              contact/privacy rows below it. */}
+          <div className="rack-panel mt-4 flex flex-col gap-3 p-4">
+            <div className="rack-label text-sm">Get the App</div>
+            <button
+              type="button"
+              onClick={() => navigate("/download")}
+              className="rack-inset flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-foreground hover:text-primary"
+            >
+              <DownloadIcon className="size-4 shrink-0 text-muted-foreground" />
+              <span className="flex-1">Desktop &amp; Android downloads</span>
+              <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground" />
+            </button>
           </div>
 
           <div className="rack-panel mt-4 flex flex-col gap-3 p-4">

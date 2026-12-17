@@ -4,7 +4,8 @@ Pure domain logic. No React, no Tauri imports. **This is the only directory
 with automated tests** (`music.test.ts`, `song-file.test.ts`, `metronome.test.ts`,
 `key-preview.test.ts`, `recent-files.test.ts`, `pdf-export.test.ts`,
 `html-export.test.ts`, `history.test.ts`,
-`api.test.ts`, `support-prompt.test.ts`, run by `npm test`); anything
+`api.test.ts`, `support-prompt.test.ts`, `app-downloads.test.ts`,
+`platform.test.ts`, run by `npm test`); anything
 here should stay unit-testable in a plain Node environment.
 
 One file here is a transport wrapper rather than pure logic — `api-client.ts`
@@ -242,6 +243,25 @@ file — `encodeSongFile`/`decodeSongFile` included — is pure and tested.
   `use-song-file-io.ts` calls `recordSave` only after a write actually
   succeeds, so cancelled/failed saves don't count.
   `SUPPORT_PROMPT_STORAGE_KEY` in `constants.ts` is the localStorage key.
+- `app-downloads.ts` — the "Get the App" page's (`/download`) download
+  targets: `APP_DOWNLOAD_TARGETS` (android/ios/windows/macos/linux, display
+  order — no web target: the page is for installing the app, so a web-app
+  card would be redundant in every build that can reach it) built once at
+  module load from repo-root `.env`
+  (`VITE_DOWNLOAD_*_URL` — declared in
+  `src/vite-env.d.ts`, documented in `.env.example`; set the same in the
+  Vercel project env for the website build). `normalizeDownloadUrl` is the
+  pure, tested half: trim, then accept only absolute http(s) — unset/blank/
+  invalid collapses to `null`, which puts the platform in the page's grouped
+  "Coming soon" panel with no QR. `classifyDownloadLink` (same file) buckets
+  a configured URL by exact host (`google-play` / `app-store` / `direct`) so
+  the page only uses store wording ("Get on Google Play" / "Download on the
+  App Store") for a real store link and generic "Download for <platform>"
+  wording for any other link. No CSP `connect-src` entry is needed for these hosts —
+  the page opens them via `useOpenExternal()` in the OS browser. Also here
+  for the page's "your device" badge: `detectPlatform(ua)` in
+  `platform.ts` (Android before Linux, iPhone/iPad classified as iOS), tested
+  in `platform.test.ts`.
 - `constants.ts` — shared numeric limits and UI timing constants, several of
   which are duplicated on the Rust side (see below) or in a component's class
   string — check both ends before changing a value here. Also holds two

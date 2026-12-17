@@ -199,6 +199,23 @@ A build aimed at any other host must add that host to `csp` by hand, or every
 request fails with a `connect-src` refusal. See `docs/ARCHITECTURE.md`'s
 Backend API section for the CORS/auth constraints on the server side.
 
+**The download banner and "Get the App" page are env-driven, web-gated.**
+`App.tsx` renders a dismissible banner directly under `SiteHeader` (plain
+browser builds only — `!isTauri()`, dismissed state in `localStorage` via
+`use-download-banner.ts`) linking to the `/download` route
+(`src/pages/download-page.tsx`), which shows one card per platform with a
+download button and a QR code (`react-qr-code`, inline SVG). The URLs come
+from repo-root `.env` (`VITE_DOWNLOAD_*_URL`),
+baked in by Vite like `VITE_API_BASE_URL` and normalized in
+`src/lib/app-downloads.ts` — unset/invalid ⇒ that platform joins the page's
+grouped "Coming soon" panel with no QR, and the same variables must be set in Vercel for the website
+build. These hosts need **no** `connect-src` entry: the page opens them
+via `useOpenExternal()` in the OS browser, so the webview never fetches
+from them. The banner is non-sticky by design (it scrolls away under the
+sticky editor toolbar) so neither `--header-h` nor `--editor-chrome-h`
+moves; the permanent entries to the same page — toolbar ⋮ "Get the App"
+and the About page row — show in every build including the installed app.
+
 **Responsive layout is JS-driven above `lg`, CSS-driven below it.** `EDITOR_SHELL`
 (`src/lib/constants.ts`) is the one column-width string shared by `SiteHeader`,
 `EditorToolbar`, and the editor pane shell — it widens at `md`/`lg` purely via

@@ -9,3 +9,25 @@ export function isTauri(): boolean {
 export function isAndroid(): boolean {
   return typeof navigator !== "undefined" && /android/i.test(navigator.userAgent);
 }
+
+/** Coarse OS of the current browser, for the download page's "your device"
+ *  badge. Deliberately cruder than a full UA parser: it only has to pick
+ *  which platform card to highlight, and a wrong guess just loses a badge. */
+export type DetectedPlatform = "android" | "ios" | "windows" | "macos" | "linux" | "other";
+
+/** Classifies a user-agent string. Android is checked before Linux (Android
+ *  UAs contain "Linux"), and iPhone/iPad UAs — which contain "like Mac OS X"
+ *  — are classified as iOS before the macOS check, so an iPhone browser gets
+ *  the iOS card's "your device" badge instead of macOS's. Takes the UA as an
+ *  argument so the classification is unit-testable without a DOM `navigator`. */
+export function detectPlatform(
+  userAgent: string =
+    typeof navigator !== "undefined" ? navigator.userAgent : ""
+): DetectedPlatform {
+  if (/android/i.test(userAgent)) return "android";
+  if (/iphone|ipad|ipod/i.test(userAgent)) return "ios";
+  if (/windows/i.test(userAgent)) return "windows";
+  if (/macintosh|mac os x/i.test(userAgent)) return "macos";
+  if (/linux/i.test(userAgent)) return "linux";
+  return "other";
+}

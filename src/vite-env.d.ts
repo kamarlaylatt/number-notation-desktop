@@ -42,6 +42,24 @@ interface ImportMetaEnv {
    *  real secret (every old compiled binary shipped it), but keep it out of
    *  git regardless — it's still the value that unlocks real old song files. */
   readonly VITE_LEGACY_SN_XOR_KEY?: string;
+
+  /** Per-platform download URLs for the "Get the App" page (`/download`),
+   *  read once by `src/lib/app-downloads.ts` and baked into the bundle by
+   *  Vite at build time from the repo-root `.env`, same mechanism as
+   *  `VITE_API_BASE_URL` above. Public URLs only — they ship in the bundle,
+   *  so never a secret or a signed/expiring link. Unset/blank/invalid ⇒
+   *  that platform joins the download page's grouped "Coming soon" panel
+   *  with no QR code. Unlike
+   *  `VITE_API_BASE_URL` these hosts need **no** `connect-src` entry: the
+   *  page opens them via `useOpenExternal()` in the OS browser, so the
+   *  webview never fetches from them. Set the same variables in the Vercel
+   *  project env for the website build — a Git-based build never sees the
+   *  gitignored local `.env`. */
+  readonly VITE_DOWNLOAD_ANDROID_URL?: string;
+  readonly VITE_DOWNLOAD_IOS_URL?: string;
+  readonly VITE_DOWNLOAD_WINDOWS_URL?: string;
+  readonly VITE_DOWNLOAD_MACOS_URL?: string;
+  readonly VITE_DOWNLOAD_LINUX_URL?: string;
 }
 
 interface ImportMeta {

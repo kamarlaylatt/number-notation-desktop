@@ -558,22 +558,28 @@ is **first** in this group, not last, so the most common file action isn't
 buried under the export formats; (3) `Share PDF`/`Share HTML`/`Copy text` —
 sending the current song out through the OS share sheet or the clipboard
 rather than writing a file the user keeps; (4)
-`Feedback`/`Support`/`About` — app-level navigation, not a file operation at
+`Get the App`/`Feedback`/`Support`/`About` — app-level navigation, not a file operation at
 all (see below). Keep new items in whichever group matches this grouping's
 logic rather than appending to the end of the list.
 
-`Feedback`, `Support`, and `About` are the three dropdown items that aren't
-File/Edit actions — app-level navigation to `FeedbackPage`
+`Get the App`, `Feedback`, `Support`, and `About` are the four dropdown items that aren't
+File/Edit actions — app-level navigation to `DownloadPage`
+(`src/pages/download-page.tsx`), `FeedbackPage`
 (`src/pages/feedback-page.tsx`), `SupportPage` (`src/pages/support-page.tsx`),
-and `AboutPage` (`src/pages/about-page.tsx`), included here (and in the
-native File menu, after a separator, before `Quit`, in that same order)
-instead of a `SiteHeader` icon, on request. `Feedback` used to be a
+and `AboutPage` (`src/pages/about-page.tsx`). `Feedback`/`Support`/`About`
+are also in the native File menu (after a separator, before `Quit`, in that
+same order) instead of a `SiteHeader` icon, on request; `Get the App` is
+deliberately **toolbar-only** with no native-menu counterpart — the desktop
+menu exists only inside the installed app, where a download link is largely
+redundant, and the web build that needs it has no menu bar. `Feedback` used to be a
 `SiteHeader` icon like Settings still is; it moved into this group rather
-than staying there. All three sit behind the same `DropdownMenuSeparator` at
+than staying there. All four sit behind the same `DropdownMenuSeparator` at
 the bottom of the dropdown to read as "not a file operation" despite living
-in the same menu; `onFeedback`/`onSupport`/`onAbout` are plumbed through
-`EditorPage` to `navigate("/feedback")`/`navigate("/support")`/
-`navigate("/about")` exactly like `onOpenRecentSongs`.
+in the same menu; `onGetApp`/`onFeedback`/`onSupport`/`onAbout` are plumbed through
+`EditorPage` to `navigate("/download")`/`navigate("/feedback")`/`navigate("/support")`/
+`navigate("/about")` exactly like `onOpenRecentSongs`. `Get the App` shows
+in every build (including the installed app); only the under-header banner
+for the same page is web-only (gated on `!isTauri()` in `App.tsx`).
 
 `Undo`/`Redo` are the Edit menu's two items and appear as icon buttons in toolbar
 row 1, before Save — always visible rather than in the dropdown, since they're the

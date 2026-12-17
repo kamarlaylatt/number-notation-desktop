@@ -6,6 +6,7 @@ import {
   FolderOpenIcon,
   EllipsisVertical,
   ClipboardCopyIcon,
+  DownloadIcon,
   HandCoinsIcon,
   HistoryIcon,
   InfoIcon,
@@ -125,6 +126,10 @@ interface Props {
   onAbout: () => void;
   onSupport: () => void;
   onFeedback: () => void;
+  /** App-level navigation like the three above: the "Get the App" page. Shown
+   *  unconditionally (including inside the installed app) as the permanent
+   *  counterpart to the web-only under-header download banner. */
+  onGetApp: () => void;
   canUndo: boolean;
   canRedo: boolean;
   /** Build-time developer flag (APP_MODE=development) — gates the
@@ -202,6 +207,7 @@ export default function EditorToolbar({
   onAbout,
   onSupport,
   onFeedback,
+  onGetApp,
   canUndo,
   canRedo,
   isDevMode,
@@ -328,6 +334,10 @@ export default function EditorToolbar({
                   Copy text
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={onGetApp}>
+                  <DownloadIcon className="size-3.5" />
+                  Get the App
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={onFeedback}>
                   <MessageSquareIcon className="size-3.5" />
                   Feedback

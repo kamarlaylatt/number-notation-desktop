@@ -31,7 +31,16 @@ but not chord-builder-specific (unlike `chord-builder/unsaved-changes-dialog.tsx
 that directory; it's rendered from `App.tsx` instead, since it can interrupt
 any screen the app cold-starts into, not just the editor. See
 `src/hooks/CLAUDE.md`'s network-hooks section for `use-version-check.ts`,
-the hook behind it.
+the hook behind it. Also `download-banner.tsx` — the dismissible "Get the
+App" strip rendered from `App.tsx` directly under `SiteHeader`, likewise
+app-shell and page-independent. Two load-bearing choices: it is
+**non-sticky** (in flow inside `#app-scroll-root`, so it scrolls away under
+the sticky `EditorToolbar` and neither `--header-h` nor `--editor-chrome-h`
+moves — a sticky banner would shift both hand-maintained offsets), and
+`App.tsx` renders it only while `!isTauri()` and not yet dismissed
+(`hooks/use-download-banner.ts`), since an installed-app user has nothing
+to download. It calls `useNavigate` itself for `/download` (the
+`SiteHeader` precedent); only `onDismiss` arrives as a prop.
 
 `SiteHeader` is the one theme-split surface: light mode paints it in `--primary`
 (the burnt amber) as a brand bar — logo in the `.rack-inset` chip, wordmark via
