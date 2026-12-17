@@ -217,6 +217,26 @@ relay. A page that wants a menu event to navigate elsewhere (e.g. `EditorPage`'s
 passes to `useMenuEvents`, same as any other callback. Don't add router-awareness
 inside `src/hooks/`.
 
+## The header Share key is registered by `EditorPage`, held by `App`
+
+`SiteHeader` sits outside `<Routes>` but carries a one-tap Share HTML key
+(before `ThemeToggle`) that needs the editor hub's state — preview mode,
+export tracking, `useSongFileIo`. Rather than a second `useSongFileIo`
+instance in the header (duplicate support-prompt/dev-mode state, and it
+still couldn't know the selected preview mode), `EditorPage` registers a
+stable handler with `App` on mount via its `registerShareHtmlHandler` prop
+and clears it (`null`) on unmount; `App` holds it in state and passes it to
+`SiteHeader`, which renders the key only on `/` while a handler is
+registered. `App` wraps the handler as `() => handler` when storing it —
+storing a bare function would make React invoke it as a state updater. The
+registered wrapper reads the latest closure through a ref (the
+`use-menu-events.ts` `handlersRef` shape), because `useSongFileIo`'s
+functions aren't memoised and re-registering on every render would churn
+`App`'s state on every edit. The key shares HTML directly in the currently
+selected preview mode — no format dialog — while the toolbar dropdown's
+"Share HTML…" keeps the dialog; both paths fire the same GA export event
+(`share-html` + mode) from `editor-page.tsx`.
+
 ## Naming and file convention
 
 One file per page, kebab-case, `-page.tsx` suffix, named export matching the

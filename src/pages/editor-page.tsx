@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { useEditorStore } from "@/store/editor-store";
@@ -33,7 +33,15 @@ import { EDITOR_SHELL } from "@/lib/constants";
 import { type PreviewMode } from "@/lib/music";
 import { cn } from "@/lib/utils";
 
-export function EditorPage() {
+export function EditorPage({
+  registerShareHtmlHandler,
+}: {
+  /** Registers this page's one-tap header Share HTML handler with `App`
+   *  (which passes it to `SiteHeader`) while mounted, and clears it on
+   *  unmount. The header key needs this page's preview mode/format
+   *  tracking/file-IO state, which no component outside the page may reach. */
+  registerShareHtmlHandler: (handler: (() => void) | null) => void;
+}) {
   const title = useEditorStore((s) => s.title);
   const setTitle = useEditorStore((s) => s.setTitle);
   const style = useEditorStore((s) => s.style);
@@ -155,6 +163,25 @@ export function EditorPage() {
     trackExport({ exportType: "share-html", previewType: mode });
     await fileIo.shareHtml(mode);
   }
+
+  // The header's standalone Share key (SiteHeader, before ThemeToggle):
+  // one tap shares HTML directly, skipping the format dialog the menu's
+  // "Share HTML…" opens — it uses the preview mode already selected here
+  // and fires the same GA event, so the two entry points count alike.
+  // Registered once through a ref (the use-menu-events.ts shape) because
+  // `fileIo`'s functions aren't memoised: registering the closure itself
+  // would churn `App`'s state on every render.
+  async function shareHtmlNow() {
+    trackExport({ exportType: "share-html", previewType: previewMode });
+    await fileIo.shareHtml(previewMode);
+  }
+  const shareHtmlNowRef = useRef(shareHtmlNow);
+  shareHtmlNowRef.current = shareHtmlNow;
+
+  useEffect(() => {
+    registerShareHtmlHandler(() => shareHtmlNowRef.current());
+    return () => registerShareHtmlHandler(null);
+  }, [registerShareHtmlHandler]);
 
   async function requestCopyText() {
     const mode = await formatPrompt.promptFormat("copy");

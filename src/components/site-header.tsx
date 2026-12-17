@@ -1,5 +1,5 @@
-import { SettingsIcon } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { SettingsIcon, Share2Icon } from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -22,8 +22,16 @@ export function AppMark({ className = "h-4 w-auto" }: { className?: string }) {
   );
 }
 
-export function SiteHeader() {
+export function SiteHeader({
+  onShareHtml,
+}: {
+  /** One-tap "Share HTML" handler, registered by `EditorPage` through `App`
+   *  while it's mounted — the header itself stays presentational (no store,
+   *  no Tauri) and only renders the key on the editor route. */
+  onShareHtml?: (() => void) | null;
+}) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
 
   return (
     // The rack's top faceplate. `h-14` is load-bearing — it plus the status-bar
@@ -49,6 +57,16 @@ export function SiteHeader() {
         </div>
 
         <nav className="flex items-center gap-1.5">
+          {pathname === "/" && onShareHtml && (
+            <Button
+              variant="on-primary"
+              size="icon-sm"
+              aria-label="Share HTML"
+              onClick={onShareHtml}
+            >
+              <Share2Icon className="size-4" />
+            </Button>
+          )}
           <ThemeToggle />
           <Button
             variant="on-primary"

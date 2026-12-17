@@ -1,3 +1,4 @@
+import { useCallback, useState } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 
 import { ThemeProvider } from "@/components/theme-provider";
@@ -17,6 +18,17 @@ function App() {
   // on navigation (src/pages/CLAUDE.md) but "a check on launch" should mean
   // once per app session, not once per visit back to "/".
   const versionCheck = useVersionCheck();
+
+  // The header's one-tap Share HTML key lives outside `<Routes>`, but the
+  // action needs `EditorPage`'s hub state (current preview mode, format
+  // tracking, `useSongFileIo`). `EditorPage` registers a stable handler here
+  // on mount and clears it on unmount; the header only shows the key while
+  // one is registered (and only on `/`). The `() => handler` wrap stops
+  // React treating the handler itself as a state updater function.
+  const [shareHtmlHandler, setShareHtmlHandler] = useState<(() => void) | null>(null);
+  const registerShareHtmlHandler = useCallback((handler: (() => void) | null) => {
+    setShareHtmlHandler(() => handler);
+  }, []);
 
   return (
     <ThemeProvider
@@ -47,10 +59,13 @@ function App() {
             `<Routes>` since it's fixed chrome across every page, not a
             per-route element. */}
         <div id="app-scroll-root" className="h-dvh overflow-y-auto flex flex-col">
-          <SiteHeader />
+          <SiteHeader onShareHtml={shareHtmlHandler} />
           <main className="flex flex-1 flex-col">
             <Routes>
-              <Route path="/" element={<EditorPage />} />
+              <Route
+                path="/"
+                element={<EditorPage registerShareHtmlHandler={registerShareHtmlHandler} />}
+              />
               <Route path="/recent-songs" element={<RecentSongsPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/feedback" element={<FeedbackPage />} />

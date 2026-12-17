@@ -1,5 +1,4 @@
 import {
-  DownloadIcon,
   FileJsonIcon,
   FilePlusIcon,
   FileCodeIcon,
@@ -291,6 +290,10 @@ export default function EditorToolbar({
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={onSave}>
+                  <SaveIcon className="size-3.5" />
+                  Save
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={onExportPdf}>
                   <FileTextIcon className="size-3.5" />
                   Export PDF
@@ -298,18 +301,6 @@ export default function EditorToolbar({
                 <DropdownMenuItem onClick={onExportHtml}>
                   <FileCodeIcon className="size-3.5" />
                   Export HTML
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={onSharePdf}>
-                  <Share2Icon className="size-3.5" />
-                  Share PDF…
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={onShareHtml}>
-                  <Share2Icon className="size-3.5" />
-                  Share HTML…
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={onCopyText}>
-                  <ClipboardCopyIcon className="size-3.5" />
-                  Copy text
                 </DropdownMenuItem>
                 {isDevMode && (
                   <DropdownMenuItem onClick={onExportJson}>
@@ -323,9 +314,18 @@ export default function EditorToolbar({
                     Migrate Legacy Songs…
                   </DropdownMenuItem>
                 )}
-                <DropdownMenuItem onClick={onSave}>
-                  <DownloadIcon className="size-3.5" />
-                  Save
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={onSharePdf}>
+                  <Share2Icon className="size-3.5" />
+                  Share PDF…
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={onShareHtml}>
+                  <Share2Icon className="size-3.5" />
+                  Share HTML…
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={onCopyText}>
+                  <ClipboardCopyIcon className="size-3.5" />
+                  Copy text
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={onFeedback}>
