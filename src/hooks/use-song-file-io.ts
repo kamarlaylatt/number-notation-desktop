@@ -6,6 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { toast } from "sonner";
 import { buildPreviewText, type PreviewMode } from "@/lib/music";
 import { buildSongPdf } from "@/lib/pdf-export";
+import { buildSongHtml } from "@/lib/html-export";
 import { isAndroid, isTauri } from "@/lib/platform";
 import { decodeLegacyXorSongFile } from "@/lib/legacy-sn-migration";
 import { recentFileDisplayName } from "@/lib/recent-files";
@@ -222,6 +223,131 @@ export function useSongFileIo() {
     }
   }
 
+  async function saveHtml(mode: PreviewMode) {
+    const html = buildSongHtml(title, tempo, style, structure, mode, notationStyle, fontSize);
+    const bytes = new TextEncoder().encode(html);
+
+    if (!isTauri()) {
+      downloadBytes(bytes, `${baseName}.html`, "text/html");
+      toast.success("HTML downloaded");
+      return;
+    }
+
+    try {
+      const path = await save({
+        defaultPath: `${baseName}.html`,
+        filters: [{ name: "HTML", extensions: ["html"] }],
+      });
+      if (!path) return; // user cancelled
+      await writeFile(path, bytes);
+      toast.success("HTML exported");
+    } catch (err) {
+      toast.error(`Could not export HTML: ${String(err)}`);
+    }
+  }
+
+  /** Filename for the native share temp file. Keeps the title readable but
+   *  strips separators/control characters so it's always a plain basename. */
+  function shareBaseName(): string {
+    return (
+      title
+        .trim()
+        .replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_")
+        .trim()
+        .slice(0, 80) || "song"
+    );
+  }
+
+  /** Hands a generated export to the OS share sheet when possible:
+   *  - Tauri Android/Windows/macOS: write it to the cache dir via Rust, then
+   *    `tauri-plugin-sharekit` (Android `Intent.ACTION_SEND` + FileProvider,
+   *    Windows DataTransferManager, macOS NSSharingServicePicker).
+   *  - Plain browser / mobile web: Web Share API with a `File` when the
+   *    browser supports sharing files.
+   *  - Anything else (Tauri Linux, desktop browser without file share):
+   *    returns `"unsupported"` so the caller can fall back to save/download. */
+  async function shareExportFile(
+    bytes: Uint8Array,
+    filename: string,
+    mimeType: string,
+    titleForShare: string
+  ): Promise<"shared" | "cancelled" | "unsupported" | "failed"> {
+    const nativeShare =
+      isTauri() &&
+      (isAndroid() || /Windows|Macintosh|Mac OS X/i.test(navigator.userAgent));
+    if (nativeShare) {
+      try {
+        const path = await invoke<string>("write_share_file", {
+          filename,
+          bytes: Array.from(bytes),
+        });
+        await invoke("plugin:sharekit|share_file", {
+          url: path,
+          mimeType,
+          title: titleForShare,
+        });
+        toast.success("Shared");
+        return "shared";
+      } catch (err) {
+        const message = String(err);
+        if (/cancel/i.test(message)) return "cancelled";
+        if (/unsupported platform|not found/i.test(message)) return "unsupported";
+        toast.error(`Could not share: ${message}`);
+        return "failed";
+      }
+    }
+
+    if (
+      typeof navigator !== "undefined" &&
+      typeof navigator.share === "function"
+    ) {
+      try {
+        const file = new File([bytes as BlobPart], filename, { type: mimeType });
+        const data: ShareData = { files: [file], title: titleForShare };
+        if (typeof navigator.canShare === "function" && !navigator.canShare(data)) {
+          return "unsupported";
+        }
+        await navigator.share(data);
+        return "shared";
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return "cancelled";
+        // Text-only Web Share implementations reject `files`; treat as
+        // unsupported so the caller still saves the export.
+        return "unsupported";
+      }
+    }
+    return "unsupported";
+  }
+
+  async function sharePdf(mode: PreviewMode) {
+    const bytes = buildSongPdf(title, tempo, style, structure, mode, notationStyle, fontSize);
+    const outcome = await shareExportFile(
+      bytes,
+      `${shareBaseName()}.pdf`,
+      "application/pdf",
+      title.trim() || "Untitled song"
+    );
+    if (outcome === "unsupported") {
+      toast.info("Sharing isn't available here — saving the file instead");
+      await savePdf(mode);
+    }
+  }
+
+  async function shareHtml(mode: PreviewMode) {
+    const html = buildSongHtml(title, tempo, style, structure, mode, notationStyle, fontSize);
+    const bytes = new TextEncoder().encode(html);
+    const outcome = await shareExportFile(
+      bytes,
+      `${shareBaseName()}.html`,
+      "text/html",
+      title.trim() || "Untitled song"
+    );
+    if (outcome === "unsupported") {
+      toast.info("Sharing isn't available here — saving the file instead");
+      await saveHtml(mode);
+    }
+  }
+
   /** Developer-only: dumps the current draft as plain, readable JSON (the
    *  same shape `.sn` files decode into) rather than the compressed/XOR'd
    *  on-disk format — useful for inspecting or diffing a song's raw data. */
@@ -407,6 +533,9 @@ export function useSongFileIo() {
     saveSong,
     saveSongAs,
     savePdf,
+    saveHtml,
+    sharePdf,
+    shareHtml,
     exportJson,
     migrateLegacySongs,
     copyPreviewText,

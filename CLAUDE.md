@@ -103,7 +103,12 @@ transport in `chord-builder/metronome-bar.tsx`, mounted inside the sticky
 are not walked (this is a practice metronome, not arrangement playback). BPM entry
 must go through `DraftInput` and tap tempo must commit **once per session** —
 `setTempo` records one undo step per call. No Web Audio dependency, CSP entry or
-Tauri capability is involved (oscillators are in-process).
+Tauri capability is involved (oscillators are in-process). Exported standalone
+HTML embeds its own inline-JS copy of the metronome (fixed at the song's exported
+BPM/time signature, with an icon-only Play/Stop button beside the header Tempo
+readout + beat dots and no external assets) and another Play button beside the
+Key selector that sounds the selected key's major tonic triad; PDF export has
+no sound.
 
 **The Key control can be heard.** A speaker key beside the Key picker plays the
 current key's major tonic triad as a short synthesized piano chord, voiced from
@@ -113,6 +118,9 @@ middle C; selecting a key or pressing ± stays silent. Pure pitch math is
 button's click, untested by design like `use-metronome.ts`). `EditorPage` owns
 the hook and passes `onPreviewKey` down through the presentational toolbar.
 "Number" mode has no named tonic, so the speaker key is disabled there.
+Exported standalone HTML has its own inline-JS Play button beside the Key
+selector that plays the selected key's major tonic triad with the same
+middle-C voicing/partials; PDF export has no sound.
 
 **The `.sn` codec is plain TypeScript, not Rust** (`SN1\0` magic + raw deflate via
 the Web Streams `CompressionStream`/`DecompressionStream` APIs, in `song-file.ts`).

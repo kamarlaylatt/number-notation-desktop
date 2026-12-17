@@ -13,7 +13,7 @@ plain text.
 | State | Zustand (persisted to localStorage) |
 | Drag & drop | @dnd-kit |
 | PDF | jsPDF |
-| Shell | Tauri 2 (Rust) with plugins: `dialog`, `fs`, `clipboard-manager`; native window menu on desktop, `tauri android` for Android |
+| Shell | Tauri 2 (Rust) with plugins: `dialog`, `fs`, `clipboard-manager`, `sharekit`; native window menu on desktop, `tauri android` for Android |
 | Song file compression | `flate2` (Rust) — raw deflate, no npm equivalent needed since it never runs in the frontend |
 | Backend | `simple-notation-api` (separate repo, Laravel) over plain `fetch` — no HTTP plugin; base URL from `VITE_API_BASE_URL` |
 | Build | Vite 7; Vitest for tests (frontend) + `cargo test` (Rust); ESLint (flat config) |
@@ -28,6 +28,9 @@ src/
                      parser, plus thin async wrappers that invoke the Rust
                      .sn encode/decode commands (see below)
     pdf-export.ts   jsPDF layout on top of renderArrangement()
+    html-export.ts  Self-contained HTML/CSS/JS sheet on top of
+                     renderArrangement(), with inline key change and
+                     preview-style scroll controls
     api.ts          Pure HTTP helpers: URL building, the ApiError type,
                      error-to-toast-text mapping. Unit-tested.
     api-client.ts   apiRequest() — the `fetch` transport for
@@ -202,6 +205,11 @@ click is playing even when the toolbar collapses.
 No dependency, CSP entry, Tauri capability or Rust change is needed: the clicks
 are generated in-process by `OscillatorNode`s. A future sampled click would need
 `media-src 'self' data: blob:` in both `csp` and `devCsp`.
+`buildSongHtml` embeds a standalone copy of this scheduler (fixing the BPM and
+`defaultTimeSig[0]` beats at export time, with an icon-only Play/Stop button
+beside the header's Tempo readout + beat dots and no tap/volume controls) so an
+exported HTML chart can click out the song's tempo offline without the editor.
+PDF export has no audio.
 
 ## Rendering pipeline
 
@@ -213,6 +221,11 @@ three consumers format the same data differently:
 - `buildPreviewText` — plain text for the clipboard (`Name\n|| C G | Am ||`)
 - `PreviewPanel` — same, but chords padded for column alignment
 - `buildSongPdf` — Courier text wrapped at bar boundaries to the page width
+- `buildSongHtml` — a standalone HTML page (inline CSS/JS) with the same
+  modes, an interactive view-only key selector (with an icon-only Play button
+  beside it that sounds that key's major tonic triad), preview-style scroll
+  keys, and a self-contained Web Audio metronome at the song's BPM/time
+  signature
 
 Changing how bars render happens in exactly one place.
 
@@ -264,8 +277,8 @@ things only matter on mobile:
   compiled out there. `RecentFiles` state and `recents.json` persistence stay
   cross-platform since they're plain file I/O with no menu dependency.
 - **Toolbar parity:** because the File menu doesn't exist on mobile, every
-  menu action (New, Open, Save, Export PDF) also has a toolbar button wired to
-  the same handler, so nothing is menu-only.
+  menu action (New, Open, Save, Export PDF, Export HTML, Share PDF, Share HTML)
+  also has a toolbar button wired to the same handler, so nothing is menu-only.
 - **Manual tweaks in `gen/android/`** (survive regeneration only if reapplied
   by hand):
   - `MainActivity.kt` — does **not** call `enableEdgeToEdge()`. The default
@@ -349,6 +362,7 @@ Which export format and preview mode a user picks in the export-format dialog
 is tracked with a client-side GA4 event, `gtag('event', 'export', {export_type,
 preview_type})`, instead of a backend endpoint — this is the one piece of
 analytics that talks to a third party rather than `simple-notation-api`.
+`export_type` is `pdf` / `html` / `copy` / `share-pdf` / `share-html`.
 
 - **`src/lib/analytics.ts`** owns the whole mechanism: `GA_MEASUREMENT_ID`/
   `isGaConfigured()` (read from `VITE_GA_MEASUREMENT_ID`, empty ⇒ disabled),
@@ -414,7 +428,8 @@ analytics that talks to a third party rather than `simple-notation-api`.
     page and is unreachable under `body { overflow: hidden }`). See
     `src/components/ui/CLAUDE.md`.
 - **Capabilities** are minimal: dialog, dialog-scoped fs read/write, clipboard
-  write. No shell, no opener, and no HTTP *plugin* — networking is the webview's
+  write, opener, and `sharekit:default` for the native share sheet. No shell
+  and no HTTP *plugin* — networking is the webview's
   own `fetch`, which needs no capability and no Rust dependency, and is bounded
   by `connect-src` above instead of by an allowlist in
   `capabilities/default.json`.

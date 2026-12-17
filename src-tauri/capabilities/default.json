@@ -9,6 +9,7 @@
     "fs:allow-write-file",
     "fs:allow-read-file",
     "clipboard-manager:allow-write-text",
-    "opener:default"
+    "opener:default",
+    "sharekit:default"
   ]
 }

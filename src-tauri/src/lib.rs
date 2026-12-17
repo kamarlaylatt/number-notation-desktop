@@ -98,9 +98,14 @@ fn build_menu(app: &AppHandle, recents: &[String]) -> tauri::Result<Menu<Wry>> {
             .build()?
     };
 
-    let mut export_submenu_builder = SubmenuBuilder::new(app, "Export").text("export-pdf", "PDF…");
+    let mut export_submenu_builder = SubmenuBuilder::new(app, "Export")
+        .text("export-pdf", "PDF…")
+        .text("export-html", "HTML…")
+        .separator()
+        .text("share-pdf", "Share PDF…")
+        .text("share-html", "Share HTML…");
     if is_dev_mode() {
-        export_submenu_builder = export_submenu_builder.text("export-json", "JSON… (Dev)");
+        export_submenu_builder = export_submenu_builder.separator().text("export-json", "JSON… (Dev)");
     }
     let export_submenu = export_submenu_builder.build()?;
 
@@ -235,6 +240,37 @@ fn add_recent_file(app: AppHandle, state: State<RecentFiles>, path: String) -> R
 /// Full list of recent song paths, for the frontend's Recent Songs page (the
 /// native "Recents" submenu builds its own list straight from Rust state, but
 /// the frontend has no other way to read it).
+/// Generous cap for generated HTML/PDF share temp files (song files are
+/// capped much lower by `MAX_SN_FILE_BYTES`; a large chart PDF is still tiny).
+const MAX_SHARE_FILE_BYTES: usize = 10_000_000;
+
+/// Writes a generated export into the app cache directory so the native
+/// share sheet (Android FileProvider / Windows / macOS) can read it without a
+/// save dialog. Returns the absolute path. `filename` must be a plain
+/// basename (`pdf`/`html` only) — the frontend builds it from the song title;
+/// reject anything path-like rather than trusting it.
+#[tauri::command]
+fn write_share_file(app: AppHandle, filename: String, bytes: Vec<u8>) -> Result<String, String> {
+    if bytes.len() > MAX_SHARE_FILE_BYTES {
+        return Err("Export is too large to share.".into());
+    }
+    let not_path_like = !filename.is_empty()
+        && filename.len() <= 120
+        && !filename.chars().any(|c| c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|'))
+        && (filename.ends_with(".pdf") || filename.ends_with(".html"));
+    if !not_path_like {
+        return Err("invalid share filename".into());
+    }
+    let dir = app
+        .path()
+        .app_cache_dir()
+        .map_err(|e| format!("could not resolve cache dir: {e}"))?;
+    fs::create_dir_all(&dir).map_err(|e| format!("could not create cache dir: {e}"))?;
+    let path = dir.join(&filename);
+    fs::write(&path, &bytes).map_err(|e| format!("could not write share file: {e}"))?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
 #[tauri::command]
 fn get_recent_files(state: State<RecentFiles>) -> Vec<String> {
     lock_recents(&state).clone()
@@ -266,12 +302,14 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_sharekit::init())
         .invoke_handler(tauri::generate_handler![
             add_recent_file,
             get_recent_files,
             clear_recent_files,
             read_song_file,
             write_song_file,
+            write_share_file,
             get_app_mode
         ])
         .setup(|app| {
@@ -311,6 +349,15 @@ pub fn run() {
                         }
                         "export-pdf" => {
                             let _ = app_handle.emit("menu-export-pdf", ());
+                        }
+                        "export-html" => {
+                            let _ = app_handle.emit("menu-export-html", ());
+                        }
+                        "share-pdf" => {
+                            let _ = app_handle.emit("menu-share-pdf", ());
+                        }
+                        "share-html" => {
+                            let _ = app_handle.emit("menu-share-html", ());
                         }
                         "export-json" => {
                             let _ = app_handle.emit("menu-export-json", ());

@@ -27,7 +27,17 @@ export default function ExportFormatDialog({ open, action, onResolve }: Props) {
         <AlertDialogPopup>
           <AlertDialogTitle>Choose a format</AlertDialogTitle>
           <AlertDialogDescription>
-            Which preview format do you want to {action === "pdf" ? "export as PDF" : "copy"}?
+            Which preview format do you want to ${
+              action === "pdf"
+                ? "export as PDF"
+                : action === "html"
+                  ? "export as HTML"
+                  : action === "share-pdf"
+                    ? "share as PDF"
+                    : action === "share-html"
+                      ? "share as HTML"
+                      : "copy"
+            }?
           </AlertDialogDescription>
           <div className="mt-4 grid grid-cols-2 gap-2">
             {PREVIEW_MODES.map((m) => (

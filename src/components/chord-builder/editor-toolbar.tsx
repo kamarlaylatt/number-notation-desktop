@@ -2,6 +2,7 @@ import {
   DownloadIcon,
   FileJsonIcon,
   FilePlusIcon,
+  FileCodeIcon,
   FileTextIcon,
   FolderOpenIcon,
   EllipsisVertical,
@@ -13,6 +14,7 @@ import {
   Redo2Icon,
   RefreshCwIcon,
   SaveIcon,
+  Share2Icon,
   Undo2Icon,
   Volume2Icon,
 } from "lucide-react";
@@ -113,6 +115,9 @@ interface Props {
   onOpen: () => void;
   onOpenRecentSongs: () => void;
   onExportPdf: () => void;
+  onExportHtml: () => void;
+  onSharePdf: () => void;
+  onShareHtml: () => void;
   onExportJson: () => void;
   onMigrateLegacySongs: () => void;
   onCopyText: () => void;
@@ -187,6 +192,9 @@ export default function EditorToolbar({
   onOpen,
   onOpenRecentSongs,
   onExportPdf,
+  onExportHtml,
+  onSharePdf,
+  onShareHtml,
   onExportJson,
   onMigrateLegacySongs,
   onCopyText,
@@ -286,6 +294,18 @@ export default function EditorToolbar({
                 <DropdownMenuItem onClick={onExportPdf}>
                   <FileTextIcon className="size-3.5" />
                   Export PDF
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={onExportHtml}>
+                  <FileCodeIcon className="size-3.5" />
+                  Export HTML
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={onSharePdf}>
+                  <Share2Icon className="size-3.5" />
+                  Share PDF…
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={onShareHtml}>
+                  <Share2Icon className="size-3.5" />
+                  Share HTML…
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={onCopyText}>
                   <ClipboardCopyIcon className="size-3.5" />

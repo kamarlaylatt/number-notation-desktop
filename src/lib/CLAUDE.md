@@ -2,7 +2,8 @@
 
 Pure domain logic. No React, no Tauri imports. **This is the only directory
 with automated tests** (`music.test.ts`, `song-file.test.ts`, `metronome.test.ts`,
-`key-preview.test.ts`, `recent-files.test.ts`, `pdf-export.test.ts`, `history.test.ts`,
+`key-preview.test.ts`, `recent-files.test.ts`, `pdf-export.test.ts`,
+`html-export.test.ts`, `history.test.ts`,
 `api.test.ts`, `support-prompt.test.ts`, run by `npm test`); anything
 here should stay unit-testable in a plain Node environment.
 
@@ -101,6 +102,48 @@ file — `encodeSongFile`/`decodeSongFile` included — is pure and tested.
   `renderChord`/`renderNumberChord`/`formatKeyLabel` in `music.ts` are correct
   as Unicode and must stay that way for on-screen display and the clipboard
   path; only the PDF path needs the vector substitution.
+- `html-export.ts` — `buildSongHtml(...) -> string`, a single self-contained
+  HTML file (inline CSS + inline JS, no external requests) built on
+  `renderArrangement()`/`renderCleanLyricLine()`/`renderLyricsOnly()` and the
+  same four preview modes. Header mirrors the PDF masthead (title, key, time,
+  clamped tempo, optional style); body typography scales from `HTML_SIZING`,
+  the pixel counterpart of `preview-panel.tsx`'s `FONT_SIZE_CLASSES` (keep
+  them in step when adding a size). Every sounding chord token carries a
+  `data-chord` JSON attribute (`note`/`accidental`/quality suffix/bass) and
+  the inline runtime transposes chord labels when the view-only `#key-select`
+  changes — the header's `#key-label` keeps the song's original key — using
+  the pitch/spelling tables
+  serialized from `music.ts`'s exported `KEY_SEMITONE`/`DEGREE_SEMITONE`/
+  `NOTE_NAMES_*`/`FLAT_KEYS` so spelling matches `renderChord` exactly
+  (covered across all 12 keys in `html-export.test.ts`). The key selector is
+  omitted in Lyrics mode, Number mode, and empty arrangements. `CleanLyricLine`
+  carries parallel `wordChordIndices`/`trailingChordIndices` specifically so
+  this file can attach each chord's raw metadata without re-deriving word
+  placement. Also embeds the preview's `PreviewScrollControls` behavior
+  (tap = 60% glide over 2 s, hold = 24 px/s creep, edge disable, hidden when
+  not scrollable, `prefers-reduced-motion`) wired to the document scroll, plus
+  a Print / Save PDF button and `@media print` styles, plus an always-visible
+  `<details>` help block (browser/Open-with alternatives, print shortcuts)
+  and a `<noscript>` notice telling a recipient whose viewer blocks scripts
+  that the static chart is still readable and which browser to open it in.
+  The header's **Tempo** readout carries an icon-only Play/Stop button + beat
+  dots (inline play/stop SVGs, both `no-print`) running a self-contained
+  metronome that mirrors `use-metronome.ts`'s engine inline (same 25 ms
+  scheduler, 120 ms lookahead, 1000 Hz downbeat / 700 Hz other beats, 0.5 peak
+  gain, clamped song BPM, beats from `defaultTimeSig[0]`, stop on
+  `visibilitychange`/`pagehide`). Unlike the editor transport it has no BPM
+  field, tap tempo, volume/mute or persisted settings — it plays the exported
+  song's fixed tempo and is hidden in print along with the key selector and
+  print button. Next to the Key selector, an icon-only Play button
+  (`#key-chord-button`, wrapped with it in `.toolbar-key`, omitted whenever
+  the selector is) plays the selected key's major tonic triad from the same
+  middle-C voicing/frequencies and piano-like partials as `key-preview.ts` /
+  `use-key-preview.ts`; its title follows the selected option and it is
+  hidden in print.
+  All user text is
+  entity-escaped; the runtime reads metadata via `JSON.parse` and writes with
+  `textContent`. The hook's `saveHtml` follows `savePdf`'s Tauri-save /
+  browser-download fallback.
 - `history.ts` — the undo/redo stack transitions (`recordEdit`, `applyUndo`,
   `applyRedo`, `pushSnapshot`) and `HISTORY_LIMIT`. Pure and total: it takes the
   two stacks plus the current `SongSnapshot` and returns new ones, never reading
@@ -135,7 +178,9 @@ file — `encodeSongFile`/`decodeSongFile` included — is pure and tested.
   file's doc comment). All three share one `sendEvent()` helper (load
   gtag.js, then fire `event`) for the "GA blocked / not configured /
   non-browser ⇒ silent no-op" contract, `GA_MEASUREMENT_ID`, and
-  `isGaConfigured()`. Like `api-client.ts`, a transport wrapper rather than
+  `isGaConfigured()`. `ExportTrackingPayload.exportType` is
+  `"pdf" | "copy" | "html" | "share-pdf" | "share-html"` — share actions
+  record their own values so usage is measurable separately from export. Like `api-client.ts`, a transport wrapper rather than
   pure logic, and untested by design — script injection and `window.gtag`
   need a real browser. Reads `VITE_GA_MEASUREMENT_ID` once;
   `ensureGtagLoaded()` lazily injects the `gtag.js` `<script>` tag the first
@@ -235,7 +280,9 @@ Three consumers format its `RenderedSection[]` output differently —
 JSX with `BarSeparator` rules — see `chord-builder/CLAUDE.md`), `buildSongPdf`
 (colored per-token Courier text plus filled-rectangle separators, wrapped at
 bar boundaries by a running width sum instead of one string's
-`getTextWidth()`) — but none of them re-derive chord labels,
+`getTextWidth()`) — plus `buildSongHtml` (per-token spans/rules in standalone
+HTML with `data-chord` metadata for its inline key-change runtime) — but none
+of them re-derive chord labels,
 time-signature-change detection, or lyric/bar linking themselves. If you're about to compute a chord label or "does this bar change
 time signature" logic inside a component or `pdf-export.ts`, that logic
 probably belongs in `renderArrangement()` (or a helper it calls) instead, so all
@@ -258,7 +305,8 @@ out words/chords. This means the "dash vs slash" notation-style preference
 `withNotationStyle(chords, style)` is applied at each consumer's own join
 point, *after* any such filtering: `barText()` (used only by
 `buildPreviewText()`'s default "chords" mode and its `cl` mode),
-`buildSongPdf()`'s `chords`/`cl` modes, and `preview-panel.tsx`'s `ChordsView`/
+`buildSongPdf()`'s `chords`/`cl` modes, `buildSongHtml()`'s `chords`/`cl`
+modes, and `preview-panel.tsx`'s `ChordsView`/
 `ChordsAndLyricsView` (via the shared `ChordTokens` helper). `RenderedBar.chords`/
 `RenderedLyricLine.chords` themselves always keep the raw `'-'` sentinel — only
 the "Chords" and "C & L" views ever display rests as filler, so "Clean L" and

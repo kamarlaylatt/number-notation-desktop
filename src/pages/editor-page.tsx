@@ -135,6 +135,27 @@ export function EditorPage() {
     await fileIo.savePdf(mode);
   }
 
+  async function requestExportHtml() {
+    const mode = await formatPrompt.promptFormat("html");
+    if (!mode) return;
+    trackExport({ exportType: "html", previewType: mode });
+    await fileIo.saveHtml(mode);
+  }
+
+  async function requestSharePdf() {
+    const mode = await formatPrompt.promptFormat("share-pdf");
+    if (!mode) return;
+    trackExport({ exportType: "share-pdf", previewType: mode });
+    await fileIo.sharePdf(mode);
+  }
+
+  async function requestShareHtml() {
+    const mode = await formatPrompt.promptFormat("share-html");
+    if (!mode) return;
+    trackExport({ exportType: "share-html", previewType: mode });
+    await fileIo.shareHtml(mode);
+  }
+
   async function requestCopyText() {
     const mode = await formatPrompt.promptFormat("copy");
     if (!mode) return;
@@ -155,6 +176,9 @@ export function EditorPage() {
     onSaveAs: fileIo.saveSongAs,
     onOpen: guardedOpen,
     onExportPdf: requestExportPdf,
+    onExportHtml: requestExportHtml,
+    onSharePdf: requestSharePdf,
+    onShareHtml: requestShareHtml,
     onExportJson: fileIo.exportJson,
     onMigrateLegacySongs: fileIo.migrateLegacySongs,
     onOpenRecent: guardedLoadRecent,
@@ -211,6 +235,9 @@ export function EditorPage() {
         onOpen={guardedOpen}
         onOpenRecentSongs={() => navigate("/recent-songs")}
         onExportPdf={requestExportPdf}
+        onExportHtml={requestExportHtml}
+        onSharePdf={requestSharePdf}
+        onShareHtml={requestShareHtml}
         onExportJson={fileIo.exportJson}
         onMigrateLegacySongs={fileIo.migrateLegacySongs}
         onCopyText={requestCopyText}

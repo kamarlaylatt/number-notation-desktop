@@ -89,20 +89,22 @@ export type Key = typeof KEYS[number]
 // 'Number' displays chords as scale degrees (1, 6m, ♭7, 57…) instead of note names
 export const KEY_OPTIONS = ['Number', ...KEYS] as const
 
-// Semitone offset of each scale degree above the key's root
-const DEGREE_SEMITONE: Record<Exclude<Degree, '-'>, number> = {
+// Semitone offset of each scale degree above the key's root. Exported so
+// `html-export.ts` can serialize the same table into the standalone file's
+// inline key-change runtime rather than keeping a second copy.
+export const DEGREE_SEMITONE: Record<Exclude<Degree, '-'>, number> = {
   '1': 0, '2': 2, '3': 4, '4': 5, '5': 7, '6': 9, '7': 11,
 }
 
 // Note names to use when deriving chords in a given key
-const NOTE_NAMES_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
-const NOTE_NAMES_FLAT  = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B']
+export const NOTE_NAMES_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
+export const NOTE_NAMES_FLAT  = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B']
 
 // F, Bb, Eb, Ab, Db, Gb use flat names for derived notes
-const FLAT_KEYS = new Set(['F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb'])
+export const FLAT_KEYS = new Set(['F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb'])
 
 // Map any key name (including legacy sharp names) to semitone 0–11
-const KEY_SEMITONE: Record<string, number> = {
+export const KEY_SEMITONE: Record<string, number> = {
   'C': 0, 'C#': 1, 'Db': 1, 'D': 2, 'D#': 3, 'Eb': 3,
   'E': 4, 'F': 5, 'F#': 6, 'Gb': 6, 'G': 7, 'G#': 8, 'Ab': 8,
   'A': 9, 'A#': 10, 'Bb': 10, 'B': 11, 'Cb': 11,
@@ -186,7 +188,7 @@ export function isPresetQuality(quality: string): quality is Quality {
 }
 
 // Presets render via QUALITY_SUFFIX; anything else is custom text rendered verbatim.
-function qualitySuffix(quality?: string): string {
+export function qualitySuffix(quality?: string): string {
   if (!quality) return ''
   return isPresetQuality(quality) ? QUALITY_SUFFIX[quality] : quality
 }
@@ -557,6 +559,13 @@ export interface CleanLyricLine {
   /** Chords assigned to the free slot after the last word (wordIndex ===
    *  words.length) — for chords that fall past the end of the line. */
   trailingChords: string[]
+  /** Parallel to each word's `chordsAbove`: index into the raw chord sequence
+   *  (linked bars in section order, rests excluded). `html-export.ts` uses
+   *  these to attach each displayed chord's original `Chord` metadata for the
+   *  standalone file's interactive key change without re-deriving placement. */
+  wordChordIndices: number[][]
+  /** Parallel to `trailingChords` — same raw sequence indices. */
+  trailingChordIndices: number[]
 }
 
 /**
@@ -573,21 +582,26 @@ export function renderCleanLyricLine(line: LyricLine, bars: RenderedBar[]): Clea
   const words = lyricWords(line.text)
   const linkedBars = barsForLink(line.link, bars)
   const chords = linkedBars.flatMap((bar) => bar.chords.filter((c) => c !== '-'))
-  const chordsByWordIndex = new Map<number, string[]>()
-  const trailingChords: string[] = []
+  const chordsByWordIndex = new Map<number, { chord: string; index: number }[]>()
+  const trailing: { chord: string; index: number }[] = []
   chords.forEach((chord, i) => {
     const wordIndex = line.chordWordIndices?.[i] ?? i
     if (wordIndex >= 0 && wordIndex < words.length) {
       const list = chordsByWordIndex.get(wordIndex)
-      if (list) list.push(chord)
-      else chordsByWordIndex.set(wordIndex, [chord])
+      if (list) list.push({ chord, index: i })
+      else chordsByWordIndex.set(wordIndex, [{ chord, index: i }])
     } else if (wordIndex === words.length) {
-      trailingChords.push(chord)
+      trailing.push({ chord, index: i })
     }
   })
   return {
-    words: words.map((word, i) => ({ word, chordsAbove: chordsByWordIndex.get(i) ?? [] })),
-    trailingChords,
+    words: words.map((word, i) => ({
+      word,
+      chordsAbove: (chordsByWordIndex.get(i) ?? []).map((c) => c.chord),
+    })),
+    trailingChords: trailing.map((c) => c.chord),
+    wordChordIndices: words.map((_word, i) => (chordsByWordIndex.get(i) ?? []).map((c) => c.index)),
+    trailingChordIndices: trailing.map((c) => c.index),
   }
 }
 

@@ -293,11 +293,14 @@ occurrences, in and out).
 ## Preview modes
 
 `PREVIEW_MODES` from `@/lib/music` drives both the `PreviewPanel` toggle and the
-`ExportFormatDialog` grid, so adding a mode there lights up both. Each of the
-four views in `preview-panel.tsx` formats the output of `renderArrangement()` (or
-`renderLyricsOnly()`); the chord/lyric alignment maths belongs in `lib/music.ts`,
-not here. `PreviewPanel` returns `null` on an empty arrangement, and
-`EditorPage` separately renders an empty state — both guards exist.
+`ExportFormatDialog` grid, so adding a mode there lights up both (PDF, HTML,
+Share PDF, Share HTML and Copy text); the native Export submenu carries
+Export PDF/HTML and Share PDF/HTML items too, and each has a matching toolbar
+dropdown item. Each of the four views in `preview-panel.tsx`
+formats the output of `renderArrangement()` (or `renderLyricsOnly()`); the
+chord/lyric alignment maths belongs in `lib/music.ts`, not here. `PreviewPanel`
+returns `null` on an empty arrangement, and `EditorPage` separately renders an
+empty state — both guards exist.
 
 `PreviewPanel` also takes a `notationStyle` prop (from `EditorPage`'s
 `useNotationStyle()`, `src/hooks/CLAUDE.md`) for the "dash vs slash"
@@ -537,13 +540,13 @@ file-level comment and `use-scroll-collapse.ts` for the mechanics.
 Android has no native menu bar, so every File **and Edit** action must be
 reachable from `editor-toolbar.tsx` too. `onSave` is currently wired to both the
 standalone save button and a dropdown item; `New`, `Open`, `Recent Songs`
-(`isTauri()`-gated, see below), `Export PDF`, `Copy text`, and `Export JSON`
+(`isTauri()`-gated, see below), `Export PDF`, `Export HTML`, `Share PDF`, `Share HTML`, `Copy text`, and `Export JSON`
 (dev-gated, see below) live in the dropdown. Anything new added to the Rust
 menu needs a toolbar counterpart here.
 
 The dropdown is visually grouped by `DropdownMenuSeparator`s into: (1) `New
 song`/`Open song`/`Recent Songs` — ways to change which song is loaded; (2)
-`Export PDF`/`Copy text`/`Export JSON`/`Save` — ways to get the current song
+`Export PDF`/`Export HTML`/`Share PDF`/`Share HTML`/`Copy text`/`Export JSON`/`Save` — ways to get the current song
 *out*, whether as a different format or back to `currentFilePath`; `Save` is
 last in this group (`isTauri()`-gated, see below) since it's the one that
 writes to disk rather than to the clipboard/a download; (3)
@@ -615,7 +618,7 @@ unconditionally now — none of the three is gated on `isTauri()` any more.
 bytes (`downloadSongFile()`, same shape as `Export PDF`'s fallback) instead
 of the native `save()` dialog, and `openFile()` falls back to a hidden
 `<input type="file">` instead of the dialog plugin — see `hooks/CLAUDE.md`'s
-"Browser fallback for PDF/JSON export, and now Open (and Save)". None of
+"Browser fallback for PDF/HTML/JSON export, and now Open (and Save)". None of
 this was ever blocked on the `.sn` codec itself, which has had no Tauri
 dependency since it moved to plain JS (see root `CLAUDE.md`) — only on
 wiring a browser-side equivalent for each dialog.

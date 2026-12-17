@@ -168,10 +168,26 @@ on its own.
   `writeText` unconditionally (no browser fallback, so "Copy text" silently
   failed with a raw Tauri error outside the webview) before it was brought in
   line with this hook.
-- `use-menu-events.ts` — subscribes to the eleven `menu-*` events emitted from
+- `use-menu-events.ts` — subscribes to every `menu-*` event emitted from
   Rust, once, for the lifetime of the app.
 - `use-unsaved-changes-guard.ts` / `use-export-format-prompt.ts` — promise-based
   "ask the user, then continue" plumbing for a dialog the *caller* renders.
+  `ExportAction` is `"pdf" | "copy" | "html" | "share-pdf" | "share-html"` so
+  PDF/HTML export and share all reuse the same four-mode picker (and
+  `saveHtml` uses the same `isTauri()` fallback as `savePdf`).
+- `use-song-file-io.ts` also exports `sharePdf(mode)`/`shareHtml(mode)`:
+  - Native share on Tauri Android (plus Windows/macOS via
+    `tauri-plugin-sharekit`, capability `sharekit:default`): the export bytes
+    are written to the app cache dir by Rust (`write_share_file`, plain
+    basename + `.pdf`/`.html` only, 10 MB cap), then
+    `invoke("plugin:sharekit|share_file", { url, mimeType, title })` opens the
+    OS share sheet. Android's share sheet uses the existing FileProvider
+    (`res/xml/file_paths.xml`'s `<cache-path path="."/>`).
+  - Plain browsers use the Web Share API with a `File` when
+    `navigator.canShare({ files })` allows it.
+  - Tauri Linux / browsers without file sharing (including share failures)
+    fall back to `savePdf`/`saveHtml` with a "saving the file instead" toast.
+  - Cancelling the share sheet is silent; other native errors toast.
 - `use-scroll-collapse.ts` — `useScrollCollapse({enabled})` returns whether the
   toolbar should be in its compact form. Reads scroll position from
   `#app-scroll-root` (the `id` on `App.tsx`'s root div), not `window` — see the
@@ -386,13 +402,16 @@ and `application/octet-stream` used instead). `decodeSongFile` still works
 regardless of what the user picks, since format detection is by magic bytes,
 not extension.
 
-## Browser fallback for PDF/JSON export, and now Open and Save
+## Browser fallback for PDF/HTML/JSON export, and now Open and Save
 
 `isTauri()` (`lib/platform.ts`, checks `window.__TAURI_INTERNALS__`) tells
-`savePdf()`/`exportJson()` whether they can use the native `save()` dialog +
+`savePdf()`/`saveHtml()`/`exportJson()` whether they can use the native `save()` dialog +
 `writeFile()`, or must fall back to a plain browser download (`Blob` +
 `URL.createObjectURL` + a synthetic `<a download>` click, see `downloadBytes()`
-in this file). `openFile()` follows the same split: in a browser it opens a
+in this file). `sharePdf()`/`shareHtml()` use the same split one level up:
+native share via `write_share_file` + `sharekit` on Tauri Android/Windows/
+macOS, Web Share API with files on browsers that support it, then the export
+save/download path as the final fallback. `openFile()` follows the same split: in a browser it opens a
 hidden `<input type="file" accept=".sn,.json">` (`pickBrowserFile()`, same
 file) instead of the dialog plugin, reads the chosen `File` via
 `arrayBuffer()`, and hands the bytes to the same `applyLoadedSong()` the
