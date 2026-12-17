@@ -261,10 +261,16 @@ fn write_share_file(app: AppHandle, filename: String, bytes: Vec<u8>) -> Result<
     if !not_path_like {
         return Err("invalid share filename".into());
     }
-    let dir = app
+    let cache_dir = app
         .path()
         .app_cache_dir()
         .map_err(|e| format!("could not resolve cache dir: {e}"))?;
+    // Keep the source one level below the cache root: tauri-plugin-sharekit
+    // copies the file into `activity.cacheDir/<basename>` as its share temp
+    // file. If the source already sat directly in the cache root under that
+    // same name, its output stream would truncate the input file and share a
+    // 0-byte attachment (which Telegram/Messenger reject as unsupported).
+    let dir = cache_dir.join("share-source");
     fs::create_dir_all(&dir).map_err(|e| format!("could not create cache dir: {e}"))?;
     let path = dir.join(&filename);
     fs::write(&path, &bytes).map_err(|e| format!("could not write share file: {e}"))?;

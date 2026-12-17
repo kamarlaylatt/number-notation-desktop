@@ -178,11 +178,14 @@ on its own.
 - `use-song-file-io.ts` also exports `sharePdf(mode)`/`shareHtml(mode)`:
   - Native share on Tauri Android (plus Windows/macOS via
     `tauri-plugin-sharekit`, capability `sharekit:default`): the export bytes
-    are written to the app cache dir by Rust (`write_share_file`, plain
-    basename + `.pdf`/`.html` only, 10 MB cap), then
+    are written to the app cache dir's `share-source/` subdirectory by Rust
+    (`write_share_file`, plain basename + `.pdf`/`.html` only, 10 MB cap), then
     `invoke("plugin:sharekit|share_file", { url, mimeType, title })` opens the
     OS share sheet. Android's share sheet uses the existing FileProvider
-    (`res/xml/file_paths.xml`'s `<cache-path path="."/>`).
+    (`res/xml/file_paths.xml`'s `<cache-path path="."/>`). The subdirectory is
+    deliberate: sharekit copies the source to `activity.cacheDir/<basename>`,
+    so keeping the source out of the cache root prevents the copy from
+    truncating itself into a 0-byte file that share targets reject.
   - Plain browsers use the Web Share API with a `File` when
     `navigator.canShare({ files })` allows it.
   - Tauri Linux / browsers without file sharing (including share failures)
