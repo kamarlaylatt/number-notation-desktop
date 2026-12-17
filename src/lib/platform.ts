@@ -31,3 +31,15 @@ export function detectPlatform(
   if (/linux/i.test(userAgent)) return "linux";
   return "other";
 }
+
+/** True on phone/tablet platforms (Android/iOS), including their browsers —
+ *  used to show mobile-only affordances such as the header Share key. Unlike
+ *  a viewport breakpoint this survives landscape phones and doesn't appear
+ *  in a narrow desktop window. */
+export function isMobilePlatform(
+  userAgent: string =
+    typeof navigator !== "undefined" ? navigator.userAgent : ""
+): boolean {
+  const platform = detectPlatform(userAgent);
+  return platform === "android" || platform === "ios";
+}

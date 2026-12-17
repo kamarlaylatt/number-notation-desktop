@@ -544,9 +544,9 @@ standalone save button and a dropdown item; `New`, `Open`, `Recent Songs`
 (dev-gated, see below) live in the dropdown. Anything new added to the Rust
 menu needs a toolbar counterpart here. `Share HTML` is the one exception
 with a second, header-level entry point: `SiteHeader`'s standalone Share key
-before `ThemeToggle` (editor route only) shares HTML in one tap in the
-currently selected preview mode, skipping the format dialog — see
-`src/components/CLAUDE.md` and `src/pages/CLAUDE.md` for how `EditorPage`
+before `ThemeToggle` (editor route and mobile platform only) shares HTML in
+one tap in the currently selected preview mode, skipping the format dialog —
+see `src/components/CLAUDE.md` and `src/pages/CLAUDE.md` for how `EditorPage`
 registers that handler through `App`.
 
 The dropdown is visually grouped by `DropdownMenuSeparator`s into: (1) `New

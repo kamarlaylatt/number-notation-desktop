@@ -261,7 +261,8 @@ file — `encodeSongFile`/`decodeSongFile` included — is pure and tested.
   the page opens them via `useOpenExternal()` in the OS browser. Also here
   for the page's "your device" badge: `detectPlatform(ua)` in
   `platform.ts` (Android before Linux, iPhone/iPad classified as iOS), tested
-  in `platform.test.ts`.
+  in `platform.test.ts`; `isMobilePlatform(ua)` reuses that classification for
+  device-only UI such as the header Share key.
 - `constants.ts` — shared numeric limits and UI timing constants, several of
   which are duplicated on the Rust side (see below) or in a component's class
   string — check both ends before changing a value here. Also holds two

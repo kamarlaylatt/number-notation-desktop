@@ -254,7 +254,9 @@ inside `src/hooks/`.
 
 `SiteHeader` sits outside `<Routes>` but carries a one-tap Share HTML key
 (before `ThemeToggle`) that needs the editor hub's state — preview mode,
-export tracking, `useSongFileIo`. Rather than a second `useSongFileIo`
+export tracking, `useSongFileIo`. The key is mobile-only (`isMobilePlatform()`
+from `lib/platform.ts`) as well as editor-route-only, since desktop already has
+the dropdown/menu share entries. Rather than a second `useSongFileIo`
 instance in the header (duplicate support-prompt/dev-mode state, and it
 still couldn't know the selected preview mode), `EditorPage` registers a
 stable handler with `App` on mount via its `registerShareHtmlHandler` prop

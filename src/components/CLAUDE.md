@@ -51,12 +51,14 @@ surface) so hover/focus states stay legible; don't hand-roll those colours at
 the call site, and don't use `on-primary` on ordinary panel backgrounds. The
 bar is still `h-14` + `--safe-top`, so `--header-h` and everything measured
 from it are unaffected. The bar also carries a standalone Share key before
-`ThemeToggle` — editor-route only (`pathname === "/"`) and only while
-`EditorPage` has registered its handler through `App` (`registerShareHtmlHandler`,
-see `src/pages/CLAUDE.md`); the header stays presentational and never reaches
-into the store or Tauri itself. It is a *second* entry point to "Share HTML"
-besides the toolbar dropdown's (which still asks for a preview mode): the
-header key is one-tap and shares in the mode already selected.
+`ThemeToggle` — editor-route only (`pathname === "/"`), mobile devices only
+(`isMobilePlatform()` in `lib/platform.ts`, so desktop builds keep the
+dropdown/menu entries), and only while `EditorPage` has registered its handler
+through `App` (`registerShareHtmlHandler`, see `src/pages/CLAUDE.md`); the
+header stays presentational and never reaches into the store or Tauri itself.
+It is a *second* entry point to "Share HTML" besides the toolbar dropdown's
+(which still asks for a preview mode): the header key is one-tap and shares in
+the mode already selected.
 
 `support-prompt-dialog.tsx` is the recurring "support Simple Notation" prompt
 (note the `.rack-label` title styling shared with the other `AlertDialog`s).

@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { EDITOR_SHELL } from "@/lib/constants";
+import { isMobilePlatform } from "@/lib/platform";
 import { cn } from "@/lib/utils";
 
 /** The app mark, matching public/icon.svg: a jianpu "1" — the numeral plus the
@@ -57,7 +58,7 @@ export function SiteHeader({
         </div>
 
         <nav className="flex items-center gap-1.5">
-          {pathname === "/" && onShareHtml && (
+          {pathname === "/" && onShareHtml && isMobilePlatform() && (
             <Button
               variant="on-primary"
               size="icon-sm"
