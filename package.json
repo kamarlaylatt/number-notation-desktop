@@ -10,6 +10,7 @@
     "tauri": "tauri",
     "android:build": "tauri android build --apk",
     "android:build:aab": "tauri android build --aab",
+    "windows:build": "tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc",
     "lint": "eslint src",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"

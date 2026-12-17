@@ -169,9 +169,11 @@ instead of a local path, and still resets its own `failed` state on that
 prop changing, for the same reason as before: switching the picker reuses
 the same mounted `QrCard` rather than unmounting it, so without the reset a
 load failure on one method would incorrectly stick after switching to a
-method whose image loads fine. The `qrUrl` is a remote Cloudflare R2 object
-(`https://pub-09e77772218042148d0c6c2217941b38.r2.dev/…`), so that host must
-stay in `img-src` in **both** `csp` and `devCsp`
+method whose image loads fine. The `qrUrl` is a remote Cloudflare R2 object —
+production currently returns `https://pub-ef242f54b3fb4f41b3b84e792a31a3b2.r2.dev/…`
+(the older `pub-09e77772218042148d0c6c2217941b38.r2.dev` bucket is kept in the
+allowlist for legacy objects) — so those hosts must stay in `img-src` in
+**both** `csp` and `devCsp`
 (`src-tauri/tauri.conf.json`) — otherwise the webview refuses the image and
 the placeholder icon is all that ever shows in a built app, with no other
 visible error.

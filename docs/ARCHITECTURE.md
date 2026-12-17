@@ -394,9 +394,12 @@ analytics that talks to a third party rather than `simple-notation-api`.
   *attributes*) and `connect-src ipc: http://ipc.localhost` for Tauri IPC.
   `devCsp` additionally allows the Vite dev server for HMR and the local backend
   on `http://localhost` (the Laravel Sail default). Both CSPs also allow the
-  Laravel Cloud dev API host (`https://simple-notation-api-develop-inu5mr.laravel.cloud`),
-  which is what the repo-root `.env` currently sets `VITE_API_BASE_URL` to —
-  a build against any other host needs that host added to `csp` (see below).
+  Laravel Cloud API hosts — the production host
+  (`https://simple-notation-api-production-zltqqu.laravel.cloud`) that the
+  repo-root `.env` currently sets `VITE_API_BASE_URL` to, plus the dev host
+  (`https://simple-notation-api-develop-inu5mr.laravel.cloud`) for local
+  overrides. A build against any other host needs that host added to `csp`
+  (see below).
   Tauri auto-nonces its injected init scripts — don't set
   `dangerousDisableAssetCspModification`.
   - **`connect-src` is the *only* thing bounding outbound requests**, since the
@@ -409,13 +412,20 @@ analytics that talks to a third party rather than `simple-notation-api`.
     the host the repo-root `.env` points `VITE_API_BASE_URL` at); a build aimed
     at any other host must add that host to `csp` or fail with a `connect-src`
     refusal in the console — the intended loud failure rather than a silent one.
+    Both hosts currently listed are the production
+    (`https://simple-notation-api-production-zltqqu.laravel.cloud`, the one in
+    the repo-root `.env`) and dev (`https://simple-notation-api-develop-inu5mr.laravel.cloud`)
+    Laravel Cloud APIs.
   - **`img-src` bounds remote images.** `SupportPage` renders the
     admin-managed donation QR codes straight from `qrUrl` as an `<img src>`,
-    and those objects live on Cloudflare R2
-    (`https://pub-09e77772218042148d0c6c2217941b38.r2.dev`) — that host is in
-    `img-src` in both `csp` and `devCsp`. A different bucket host must be
-    added there too, or the image fails silently and degrades to `QrCard`'s
-    placeholder icon (there is no toast or console-independent signal for it).
+    and those objects live on Cloudflare R2. The production
+    `GET /api/donation-methods` currently returns QR URLs on
+    `https://pub-ef242f54b3fb4f41b3b84e792a31a3b2.r2.dev`; the older
+    `https://pub-09e77772218042148d0c6c2217941b38.r2.dev` bucket is kept in the
+    allowlist too. Both are in `img-src` in `csp` and `devCsp`. Any future
+    bucket change must be added there by hand and the app rebuilt, or the image
+    fails silently and degrades to `QrCard`'s placeholder icon (there is no
+    toast or console-independent signal for it).
   - **`'unsafe-inline'` buys nothing for injected `<style>` elements in a
     bundled app, and the difference is invisible in dev.** `tauri build` nonces
     every `<style>` in `index.html` (the anti-flash background block) and adds

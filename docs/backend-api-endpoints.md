@@ -8,8 +8,11 @@ described this spec as targeting; that plan changed after this doc was
 written, and the shape below is what actually shipped. Each endpoint is
 called from its own hook in `src/hooks/` (see that directory's CLAUDE.md),
 and `http://localhost` (the Sail dev port) is in `devCsp`'s `connect-src` in
-`src-tauri/tauri.conf.json` — the production `csp` still carries no host,
-since no production backend URL is decided yet.
+`src-tauri/tauri.conf.json`. The repo-root `.env` now points
+`VITE_API_BASE_URL` at the production Laravel Cloud host
+(`https://simple-notation-api-production-zltqqu.laravel.cloud`), and that host
+is in `connect-src` in **both** `csp` and `devCsp` — the dev host is kept there
+too so local overrides still work.
 
 This file remains the reference for each endpoint's exact request/response
 shape — that part didn't change.

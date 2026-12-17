@@ -21,7 +21,8 @@ is the reference for the on-disk format and every parsing/sanitization rule.
 npm run dev              # Vite dev server on :1420 (browser only — Tauri APIs unavailable)
 npm run tauri dev        # full desktop app (spawns Vite itself)
 npm run tauri android dev  # Android on a connected device/emulator
-npm run tauri build      # desktop bundle
+npm run tauri build      # desktop bundle (host platform)
+npm run windows:build    # Windows MSI/NSIS bundle via cargo-xwin cross-compilation — needs cargo-xwin + the x86_64-pc-windows-msvc target; downloads the Windows SDK on first run
 npm run android:build      # signed APK (needs src-tauri/gen/android/keystore.properties)
 npm run android:build:aab  # signed .aab for Google Play — same keystore; versionCode from tauri.conf.json's version
 
@@ -193,8 +194,12 @@ a place for a secret) and the `connect-src` list in **both** `csp` and `devCsp`
 in `tauri.conf.json`. The CSP is static JSON and the base URL is an env var, so
 neither can be derived from the other. `devCsp` allows the Vite dev server and
 the Laravel Sail dev host (`http://localhost`); both `csp` and `devCsp` also
-carry the Laravel Cloud dev API host that the repo-root `.env` currently points
-`VITE_API_BASE_URL` at (`https://simple-notation-api-develop-inu5mr.laravel.cloud`).
+carry the Laravel Cloud API hosts — the repo-root `.env` currently points
+`VITE_API_BASE_URL` at the production host
+(`https://simple-notation-api-production-zltqqu.laravel.cloud`), and the dev host
+(`https://simple-notation-api-develop-inu5mr.laravel.cloud`) is kept alongside it.
+Forgetting to update the CSP when changing `VITE_API_BASE_URL` silently blocks every
+API call in the desktop and Android webviews.
 A build aimed at any other host must add that host to `csp` by hand, or every
 request fails with a `connect-src` refusal. See `docs/ARCHITECTURE.md`'s
 Backend API section for the CORS/auth constraints on the server side.
@@ -356,9 +361,12 @@ files are the reference for future work — they decay if left behind.
 - Keep `VITE_API_BASE_URL`'s host and `connect-src` in `tauri.conf.json`'s
   `csp`/`devCsp` in sync — a host that isn't in both is refused by the webview.
   Remote donation QR images are `<img src>` loads bounded by **`img-src`**, not
-  `connect-src`: the R2 public-bucket host
-  (`https://pub-09e77772218042148d0c6c2217941b38.r2.dev`) must stay in
+  `connect-src`: the R2 public-bucket hosts the backend actually returns
+  (`https://pub-ef242f54b3fb4f41b3b84e792a31a3b2.r2.dev`, and the older
+  `https://pub-09e77772218042148d0c6c2217941b38.r2.dev`) must stay in
   `img-src` in both CSPs, or `SupportPage` silently shows its placeholder icon.
+  The `qrUrl` values come from the API response, so a backend bucket change
+  requires updating the CSP by hand and rebuilding.
 - `src-tauri/vendor/tauri-plugin-dialog/` is a patched fork of the upstream crate
   (wired via `[patch.crates-io]` in `src-tauri/Cargo.toml`), fixing Save-after-Open
   on Android — see docs/ARCHITECTURE.md's Android platform support section. Any
